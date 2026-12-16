@@ -329,3 +329,7 @@ assert.ok(A.enemyRisk(6, Sim.config()).effects.includes("оглушение"));
   seq[1].objects[0].tone = [0, 170];
   assert.equal(A.follow(seq, 500).length, 0);
 }
+
+assert.equal(A.nearCard("Plasrna"), "");
+assert.equal(A.nearCard("Plasna Blast"), "1.2");
+assert.equal(A.nearCard("Unknown words"), "");
