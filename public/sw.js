@@ -3,6 +3,7 @@ const id = "doodle-lab-70.0-REVISION";
 const files = [
   "./",
   "index.html",
+  "vision/inspect.mjs",
   "style.css",
   "catalog.js",
   "charts.js",
@@ -62,8 +63,9 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET" || !req.url.startsWith(self.registration.scope))
     return;
   const path = req.url.slice(self.registration.scope.length).split("#")[0];
-  // Keep the optional local OCR runtime available after first use.
-  if (["ocr/tesseract.min.js", "ocr/worker.min.js", "ocr/tesseract-core-lstm.wasm.js",
+  // Keep the optional OCR and ONNX runtimes available after first use.
+  if (["vision/ort.webgpu.bundle.min.mjs", "vision/ort-wasm-simd-threaded.jsep.wasm",
+       "vision/coach.onnx", "ocr/tesseract.min.js", "ocr/worker.min.js", "ocr/tesseract-core-lstm.wasm.js",
        "ocr/eng.traineddata", "ocr/rus.traineddata"].includes(path)) {
     event.respondWith((async () => {
       const cache = await caches.open(id);

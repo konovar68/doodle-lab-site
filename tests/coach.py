@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 exec(Path("tests/check.py").read_text().split("def check_catalog")[0])
 with sync_playwright() as pw:
@@ -17,6 +18,12 @@ with sync_playwright() as pw:
     expect(page.locator("#aiAccount .aiFirst")).to_contain_text("Первый шаг",timeout=60000)
     page.click('.aiNav [data-tab="battle"]')
     page.set_input_files("#aiFile",["tests/hp-drop.webm","tests/hp-drop.webm"])
+    page.wait_for_function("document.querySelector('#aiPlayer').readyState>=2")
+    page.click("#aiZoom summary")
+    page.click("#aiZoom button")
+    expect(page.locator("#aiZoom [role=status]")).to_contain_text(re.compile("WebGPU|WebAssembly"), timeout=60000)
+    assert page.evaluate("document.documentElement.scrollWidth <= 360")
+    page.click("#aiZoom summary")
     page.click("#aiBatch")
     page.wait_for_function("document.querySelector('#aiBatch').textContent==='Разобрать все' && document.querySelectorAll('#aiQueue [data-index]')[1].textContent.includes('50%')",timeout=30000)
     assert not errors,errors
