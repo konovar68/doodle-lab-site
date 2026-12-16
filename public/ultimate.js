@@ -733,6 +733,179 @@ const Ultimate = (() => {
         })();
     },
   ];
+
+  const goals = [
+    "Победа и стена",
+    "Урон в секунду",
+    "Контроль",
+    "Без потерь стены",
+    "Урон боссам",
+  ];
+  function grade(build, goal, count, test = false) {
+    const sample = test
+      ? { ...build, seed: 1 + ((build.seed + 999) % 99999999) }
+      : build;
+    const r = Planner.evaluate(sample, count);
+    return {
+      ...r,
+      build,
+      metric: [r.wins, r.dps, r.control * 100, r.clean, r.boss][goal],
+    };
+  }
+  const rankPlans = (a, b) =>
+    b.metric - a.metric ||
+    Planner.compare(a, b) ||
+    a.steps.length - b.steps.length;
+  async function searchPlan(c, wallet, pool, goal, depth, step) {
+    const start = { ...grade(c, goal, 3), steps: [], wallet },
+      seen = new Set([Planner.encode(c)]),
+      all = [start];
+    let beam = [start],
+      trials = 1;
+    for (let d = 0; d < depth; d++) {
+      const next = [];
+      for (const row of beam) {
+        const cfg = row.build;
+        const moves = Planner.offers(cfg, row.wallet).filter(
+          (x) => x.affordable,
+        );
+        if (d === 0)
+          for (const id of pool)
+            if (!cfg.skills.includes(id)) {
+              for (const old of cfg.skills)
+                moves.push({
+                  name: tree(old).ru + " → " + tree(id).ru,
+                  build: {
+                    ...cfg,
+                    skills: cfg.skills.map((x) => (x === old ? id : x)),
+                  },
+                  remaining: row.wallet,
+                });
+              if (cfg.skills.length < cfg.slots)
+                moves.push({
+                  name: "Добавить " + tree(id).ru,
+                  build: { ...cfg, skills: [...cfg.skills, id] },
+                  remaining: row.wallet,
+                });
+            }
+        for (const m of moves) {
+          const k = Planner.encode(m.build);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          next.push({
+            ...grade(m.build, goal, 3),
+            wallet: m.remaining,
+            steps: [...row.steps, m.name],
+          });
+          if (++trials % 5 === 0 && !(await step(trials))) return null;
+        }
+      }
+      beam = next.sort(rankPlans).slice(0, 5);
+      all.push(...beam);
+    }
+    const best = all.sort(rankPlans)[0],
+      free = all.filter((x) => x.wallet === wallet).sort(rankPlans)[0];
+    const finalists = [...new Set([start, free, best])].map((r) => ({
+      ...r,
+      ...grade(r.build, goal, 12, true),
+    }));
+    return { trials, finalists };
+  }
+  api.searchPlan = searchPlan;
+  pages.solver = [
+    "Стратегия",
+    (root, { read, c, change, onStop }) => {
+      const allowed = read("allowed", null),
+        pool = Sim.trees
+          .map((t) => t.source)
+          .filter(
+            (id) =>
+              (c.hm || id <= 15) &&
+              (!Array.isArray(allowed) || allowed.includes(id)),
+          ),
+        wallet = Planner.budget(read("wallet", {}));
+      const q = draw(
+        root,
+        "solver",
+        "Стратегия на этап",
+        "Сравните перестановку навыков с покупками за имеющиеся ресурсы. Поиск учитывает текущие волны и ограничения ХМ.",
+        `<div class="tokens"><a href="#mission">Доступные навыки</a><a href="#advisor">Бюджет</a><a href="#arena">Волны</a><a href="#analysis">Карты с экрана</a></div>
+    <div class="labgrid"><section class="sheet"><h2>Этап ${c.stage} · ${c.hm ? "ХМ" : "Обычный"}</h2><p>${c.skills.map((id) => tree(id).ru).join(" · ")}</p>
+    ${select(
+      "Цель",
+      "priority",
+      goals.map((s, i) => [i, s]),
+      0,
+    )}
+    ${select(
+      "Шагов",
+      "depth",
+      [
+        [1, "Один"],
+        [2, "До двух"],
+        [3, "До трёх"],
+        [4, "До четырёх"],
+      ],
+      2,
+    )}
+    <p>Проверяем одну бесплатную замену или добавление в начале и улучшения за ресурсы. Оставляем до пяти вариантов после каждого шага. Первичный отбор на трёх сценариях, проверка лидеров на 12 других одинаковых сценариях.</p>
+    <button class="btn" id="solvePath">Найти варианты</button> <button id="cancelPath" hidden>Остановить</button><p id="countPaths" role="status"></p></section>
+    <section class="sheet"><h2>Проверка результата</h2><div id="frontier">Урон по боссам сравнивайте на волнах с боссом. Без потерь засчитываются только победы без урона стене, даже если её позже отремонтировали.</div></section></div>`,
+      );
+      let cancel = false;
+      onStop(() => (cancel = true));
+      q("cancelPath").onclick = () => (cancel = true);
+      q("solvePath").onclick = async () => {
+        if (c.skills.some((id) => !pool.includes(id))) {
+          q("countPaths").textContent =
+            "В билде есть недоступный навык. Проверьте список доступных.";
+          return;
+        }
+        const goal = +q("priority").value;
+        cancel = false;
+        q("solvePath").disabled = true;
+        q("cancelPath").hidden = false;
+        q("frontier").replaceChildren();
+        const out = await searchPlan(
+          c,
+          wallet,
+          pool,
+          goal,
+          +q("depth").value,
+          async (n) => {
+            q("countPaths").textContent = "Проверено · " + n;
+            await wait();
+            return !cancel;
+          },
+        );
+        q("solvePath").disabled = false;
+        q("cancelPath").hidden = true;
+        q("countPaths").textContent = out
+          ? "Проверено вариантов · " + out.trials
+          : "Поиск остановлен";
+        if (!out) return;
+        const base = out.finalists[0];
+        q("frontier").innerHTML =
+          out.finalists
+            .map((r, i) => {
+              const cost = Object.keys(wallet)
+                .filter((k) => wallet[k] > r.wallet[k])
+                .map((k) => Planner.units[k] + " −" + (wallet[k] - r.wallet[k]))
+                .join(" · ");
+              return `<h3>${i ? cost || "Без затрат" : "Сейчас"}</h3>${r.steps.map((s) => `<p>→ ${s}</p>`).join("")}<b>${goals[goal]} · ${r.metric.toFixed(2)}</b><p>${Planner.score(r)}</p>${i ? (rankPlans(r, base) < 0 ? "Улучшение на проверке" : "Выигрыш не подтверждён") + `<p><button data-test-plan="${i}">Испытать без списания</button></p>` : ""}`;
+            })
+            .join("") +
+          (out.finalists.length === 1 ? "Преимущества не найдено." : "");
+        root.querySelectorAll("[data-test-plan]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              change(out.finalists[+b.dataset.testPlan].build);
+              location.hash = "lab";
+            }),
+        );
+      };
+    },
+  ];
   // MORE
   return api;
 })();

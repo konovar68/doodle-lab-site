@@ -787,3 +787,29 @@ for (const [k, v] of [
     U.heat(thermalTest, 0, k).reduce((a, n) => a + n, 0),
     v,
   );
+
+const bossScenario = Sim.config({
+  waves: 2,
+  arena: { mode: 2 },
+  attack: 1000,
+  skills: [9, 10, 1],
+});
+assert.equal(
+  Sim.run(bossScenario).damage,
+  Sim.run(bossScenario).events.bossDamage,
+);
+U.searchPlan(
+  bossScenario,
+  Plan.budget({ coins: 500, shards: 75 }),
+  [1, 9, 10],
+  4,
+  2,
+  () => true,
+).then((o) => {
+  assert(o.trials >= 1);
+  assert(
+    o.finalists.every(
+      (r) => Object.values(r.wallet).every((n) => n >= 0) && r.count === 12,
+    ),
+  );
+});

@@ -36,7 +36,9 @@ const Planner = (() => {
   }
 
   function evaluate(build, count = 3, options) {
-    let damage = 0,
+    let clean = 0,
+      boss = 0,
+      damage = 0,
       active = 0,
       held = 0;
     let wins = 0,
@@ -51,6 +53,8 @@ const Planner = (() => {
         },
         options,
       );
+      clean += +(r.won && !r.wallLoss);
+      boss += r.events.bossDamage;
       damage += r.damage;
       active += r.activeTicks;
       held += r.controlledTicks;
@@ -62,6 +66,8 @@ const Planner = (() => {
     return {
       build,
       wins,
+      clean,
+      boss: boss / count,
       dps: (10 * damage) / Math.max(1, ticks),
       control: held / Math.max(1, active),
       wall: wall / count,
