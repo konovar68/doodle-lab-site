@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 28.0</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 29.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -1420,14 +1420,15 @@ const Lab = (() => {
     shell(
       "lab",
       `<div class="labgrid"><div><section class="arena">
- <label class="inline"><input id="spatial" type="checkbox" ${c.spatial ? "checked" : ""}> Бой 3.0 · траектории и столкновения</label>
+ <label class="inline"><input id="spatial" type="checkbox" ${c.spatial ? "checked" : ""}> Бой 4.0 · траектории и столкновения</label>
  <div class="hud"><b id="wave"></b><b id="hp"></b><span id="clock"></span></div>
  <canvas width="1240" height="820" aria-label="Бой на стене"></canvas>
  <div class="hud"><span id="score"></span><span>Учебная модель</span></div>
  <input id="timeline" aria-label="Шаг боя" type="range" min="0" value="0">
+ <div class="tokens"><button id="stepBack">−0,1 с</button><button id="stepAhead">+0,1 с</button><a href="#physics">Упреждение</a><a href="#film">Видео</a></div>
  <div class="transport">${btn("play", "Старт", "btn")}${btn("redo", "Сначала")}${[1, 2, 5, 10].map((v) => btn("x" + v, "×" + v)).join("")}</div>
  <label class="inline"><input type="checkbox" id="manual" ${manual ? "checked" : ""}> Выбирать улучшения между волнами</label>
- <div id="trend"></div></section><details class="sheet"><summary>Как устроен бой 3.0</summary>
+ <div id="trend"></div></section><details class="sheet"><summary>Как устроен бой 4.0</summary>
  <p>Голубая льдинка означает заморозку, искры — оглушение, жёлтый разряд — паралич. Зелёная стрелка показывает отбрасывание, огонёк — горение. Оглушение и паралич используют общую механику остановки.</p><p>Полетевший снаряд пересекает поле за несколько шагов и может промахнуться. Пробивание учитывает разные цели на линии полёта. Цепь переходит к ближайшей цели в пределах дальности. Взрыв поражает противников внутри круга. Пересечение двух взрывов даёт два попадания.</p>
  <p>Для Огненной сферы с уровня 21 и Обжигающего импульса включено горение на 2 секунды. В модели каждые полсекунды наносится 10% прошедшего урона. Повторный удар обновляет время действия. Коэффициенты, размеры и скорости экспериментальные. <a href="#skill/15/13">Книга огня</a> · <a href="#skill/16/7">Импульс</a></p>
  <p>Снятие флажка возвращает прежнюю модель. Для сверки записей используйте один режим.</p></details><div id="picks"></div><div id="result"></div></div>${settings()}</div>`,
@@ -1454,6 +1455,8 @@ const Lab = (() => {
       pos = Math.min(r.frames.length - 1, Math.max(0, i));
       show();
     };
+    $("#stepBack").onclick = () => seek(pos - 1);
+    $("#stepAhead").onclick = () => seek(pos + 1);
     let plot = timeline(r, seek);
     function show() {
       const f = r.frames[pos];

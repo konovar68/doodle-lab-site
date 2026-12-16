@@ -85,5 +85,5 @@ const Reader = (() => {
       input.value = "";
     }
   });
-  return { picker };
+  return { picker, recognize };
 })();

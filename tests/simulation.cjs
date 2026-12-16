@@ -966,3 +966,33 @@ assert.equal(
 assert.equal(X.waitDays({ coins: 50 }, { coins: 15 }, { coins: 7 }), 5);
 assert.equal(X.waitDays({ coins: 30 }, { coins: 0 }, { coins: 0 }), Infinity);
 assert.deepEqual(X.interval(15, 30), [33, 67]);
+
+assert.equal(Sim.leadTicks(100, 0, -10, 0, 40), 2);
+assert.equal(Sim.leadTicks(100, 0, 50, 0, 40), 0);
+const leadTest = Sim.config({
+  ...phases,
+  spatial: true,
+  physics: { lead: true, moving: true, cadence: 4 },
+});
+assert.deepEqual(Plan.decode(Plan.encode(leadTest)), leadTest);
+assert.deepEqual(
+  { ...Sim.run(leadTest, { capture: true }), frames: [] },
+  Sim.run(leadTest),
+);
+assert.equal(
+  X.stripHealth([255, 0, 0, 255, 0, 0, 0, 255], [255, 0, 0], 50),
+  50,
+);
+assert.equal(
+  X.losses(
+    [
+      [0, 100],
+      [2, 50],
+      [3, 52],
+    ],
+    [[1, 4]],
+  )[0].wave,
+  4,
+);
+assert.equal(X.readSequence("7 8 1\n8 41 0"), null);
+assert.equal(X.readSequence("7 8 1\n8 4 0")[0][4], 1);

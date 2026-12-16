@@ -643,6 +643,8 @@ const Expedition = (() => {
         `<div class="labgrid">
    <section class="sheet"><h2>Параметры · ${c.physics ? "активны" : "отключены"}</h2><form id="physForm">
    <label class="inline"><input id="moving" type="checkbox" ${p.moving ? "checked" : ""}> Учитывать движение цели при попадании</label>
+   <label class="inline"><input id="lead" type="checkbox" ${p.lead ? "checked" : ""}> Упреждение по скорости цели</label>
+   <label>Интервал появления врагов, шагов по 0,1 с<input type="number" id="cadence" min="1" max="50" placeholder="Авто" value="${p.cadence || ""}"></label>
    <small>Для прямых траекторий рассчитываем первый контакт за шаг, учитывая смещение обоих объектов. Эксперимент включает пространственную симуляцию.</small>
    ${select("Фаза босса при 50% HP", "phase", opts(["Нет", "Щит на 2 удара", "Снятие контроля и скорость ×1,5", "Вызов помощника"]), p.phase)}
    ${select("Стихия", "element", opts(["Все", "Магия", "Электричество", "Огонь", "Лёд", "Ветер", "Физический урон"]), p.element)}
@@ -665,6 +667,8 @@ const Expedition = (() => {
           spatial: true,
           physics: {
             moving: q("moving").checked,
+            lead: q("lead").checked,
+            cadence: +q("cadence").value,
             ...Object.fromEntries(
               ["phase", "element", "resist", "combo"].map((k) => [
                 k,
@@ -1763,6 +1767,297 @@ const Expedition = (() => {
       };
     },
   ];
+
+  // Sample an explicitly marked horizontal HP strip, comparing against the filled color.
+  function stripHealth(rgba, ref, tol) {
+    let filled = 0;
+    for (let i = 0; i < rgba.length; i += 4)
+      if (
+        Math.hypot(
+          rgba[i] - ref[0],
+          rgba[i + 1] - ref[1],
+          rgba[i + 2] - ref[2],
+        ) <= tol
+      )
+        filled++;
+    return Math.round((400 * filled) / rgba.length);
+  }
+  function losses(points, marks) {
+    const rows = [];
+    for (let i = 1; i < points.length; i++) {
+      const [at, v] = points[i],
+        drop = points[i - 1][1] - v;
+      if (drop >= 3)
+        rows.push({
+          at,
+          drop,
+          wave: marks.filter((x) => x[0] <= at).at(-1)?.[1] || 0,
+        });
+    }
+    return rows.sort((a, b) => b.drop - a.drop || a.at - b.at);
+  }
+  Object.assign(api, { stripHealth, losses });
+  pages.film = [
+    "Разбор видео",
+    (root, { onStop, c, change }) => {
+      const q = mount(
+        root,
+        "Разбор видео",
+        "Файл остаётся на устройстве. Для постоянной горизонтальной полосы HP с однотонной заливкой. Перекрытия, вспышки и смена экрана могут исказить оценку.",
+        `
+    <div class="labgrid"><section class="sheet">
+    <label>Запись боя<input type="file" id="movie" accept="video/*"></label>
+    <video id="screen" controls playsinline muted style="width:100%;max-height:46vh"></video>
+    <p>Поставьте на паузу в начале боя. Нажмите кнопку и отметьте на кадре сначала левый край внутри заливки, затем правую границу всей шкалы.</p>
+    <button id="still">Выбрать кадр</button> <button id="readStill">Распознать текст кадра</button>
+    <canvas id="sampleHP" hidden style="width:100%;cursor:crosshair"></canvas><p id="filmState" role="status"></p><textarea id="stillText" hidden rows="4" aria-label="Текст кадра"></textarea>
+    </section><section class="sheet">
+    <h2>Потери стены</h2><label>Допуск цвета<input id="colorTol" type="range" min="15" max="160" value="70"></label>
+    <label>Номер волны<input id="waveNum" type="number" value="1" min="1" max="20"></label>
+    <button id="markWave">Отметить начало на видео</button> <button id="clearWave">Сбросить метки</button><div id="marks"></div>
+    <p>До 180 замеров от выбранного кадра до конца. Без меток показываем только время. Проверьте скачки на записи.</p>
+    <button class="btn" id="analyseVideo">Найти потери</button><button id="cancelVideo">Остановить</button>
+    <div id="filmResults"></div><p><a href="#calibrate">Записать итог боя</a> · <a href="#validation">Сверить серии</a></p>
+    <h2>Последовательность волн</h2><p>Введите наблюдения, по строке на волну. Номер врага, количество, признак босса последним (0 или 1). Скорость и HP остаются модельными.</p>
+    <details><summary>Номера врагов</summary>${Sim.monsters.map((m, i) => `<p>${i + 1} · ${m[0]}</p>`).join("")}</details>
+    <textarea id="waveSequence" rows="4" placeholder="7 8 0&#10;8 3 1"></textarea><button id="loadSequence">Сравнить с текущими волнами</button><div id="seqResult"></div></section></div>`,
+      );
+      const v = q("screen"),
+        canvas = q("sampleHP"),
+        ctx = canvas.getContext("2d", { willReadFrequently: true }),
+        state = q("filmState");
+      let file = "",
+        a,
+        b,
+        start = 0,
+        job = 0,
+        marks = [];
+      const stop = () => {
+        job++;
+        v.pause();
+      };
+      function release() {
+        stop();
+        v.removeAttribute("src");
+        v.load();
+        if (file) URL.revokeObjectURL(file);
+        file = "";
+      }
+      onStop(release);
+      function markList() {
+        q("marks").textContent = marks
+          .map(([at, n]) => clock(Math.floor(at)) + " → " + n)
+          .join(" · ");
+        q("filmResults").replaceChildren();
+      }
+      q("movie").onchange = (e) => {
+        release();
+        marks = [];
+        markList();
+        a = b = null;
+        canvas.hidden = q("stillText").hidden = true;
+        state.textContent = "";
+        if (e.target.files[0])
+          v.src = file = URL.createObjectURL(e.target.files[0]);
+      };
+      v.onerror = () => {
+        if (file)
+          state.textContent =
+            "Не удалось открыть видео. Попробуйте другой формат.";
+      };
+      const ready = () =>
+        v.readyState >= 2 && Number.isFinite(v.duration) && v.duration > 0;
+      function grab() {
+        stop();
+        if (!ready()) {
+          state.textContent = "Сначала откройте видео.";
+          return false;
+        }
+        const scale = Math.min(1, 1440 / Math.max(v.videoWidth, v.videoHeight));
+        canvas.width = Math.round(v.videoWidth * scale);
+        canvas.height = Math.round(v.videoHeight * scale);
+        canvas.hidden = false;
+        ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+        a = b = null;
+        start = v.currentTime;
+        state.textContent = "Отметьте левый край шкалы.";
+        return true;
+      }
+      q("still").onclick = grab;
+      q("readStill").hidden =
+        document.documentElement.hasAttribute("data-offline");
+      q("readStill").onclick = async () => {
+        if (!grab()) return;
+        const token = job;
+        q("readStill").disabled = true;
+        try {
+          const blob = await new Promise((resolve) => canvas.toBlob(resolve));
+          const text = await Reader.recognize(blob, state);
+          if (token !== job) return;
+          q("stillText").value = text;
+          q("stillText").hidden = false;
+          state.textContent = "Сверьте текст с видео.";
+        } catch {
+          state.textContent = "Ошибка распознавания.";
+        } finally {
+          q("readStill").disabled = false;
+        }
+      };
+      canvas.onclick = (e) => {
+        const r = canvas.getBoundingClientRect(),
+          x = Math.floor(((e.clientX - r.left) * canvas.width) / r.width),
+          y = Math.floor(((e.clientY - r.top) * canvas.height) / r.height);
+        if (!a || b || x <= a.x) {
+          if (b && !grab()) return;
+          a = { x, y, ref: ctx.getImageData(x, y, 1, 1).data.slice(0, 3) };
+          b = null;
+          state.textContent = "Отметьте правый край шкалы.";
+        } else {
+          b = x;
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(a.x, a.y - 4, b - a.x, 8);
+          state.textContent = "Ширина шкалы · " + (b - a.x) + " px";
+        }
+      };
+      q("markWave").onclick = () => {
+        if (!ready() || !q("waveNum").reportValidity() || !q("waveNum").value)
+          return;
+        stop();
+        const n = +q("waveNum").value;
+        marks = marks.filter(([t, w]) => w !== n && t !== v.currentTime);
+        marks.push([v.currentTime, n]);
+        marks.sort((x, y) => x[0] - y[0]);
+        q("waveNum").value = Math.min(n + 1, 20);
+        markList();
+      };
+      q("clearWave").onclick = () => {
+        stop();
+        marks = [];
+        markList();
+      };
+      q("cancelVideo").onclick = () => {
+        stop();
+        state.textContent = "Остановлено";
+      };
+      function seek(t) {
+        if (Math.abs(v.currentTime - t) < 0.001 && v.readyState >= 2)
+          return Promise.resolve();
+        return new Promise((ok, fail) => {
+          const done = () => {
+            clearTimeout(timer);
+            v.removeEventListener("seeked", done);
+            v.readyState >= 2 ? ok() : fail();
+          };
+          const timer = setTimeout(() => {
+            v.removeEventListener("seeked", done);
+            fail();
+          }, 7000);
+          v.addEventListener("seeked", done);
+          v.currentTime = t;
+        });
+      }
+      q("analyseVideo").onclick = async () => {
+        if (!ready() || !a || !b || b - a.x < 10 || v.duration - start < 0.2) {
+          state.textContent = "Выберите кадр и отметьте шкалу.";
+          return;
+        }
+        stop();
+        const id = job,
+          n = Math.min(179, Math.ceil((v.duration - start) * 2)),
+          points = [],
+          tol = +q("colorTol").value;
+        const scratch = document.createElement("canvas");
+        scratch.width = canvas.width;
+        scratch.height = canvas.height;
+        const dc = scratch.getContext("2d", { willReadFrequently: true });
+        q("filmResults").replaceChildren();
+        v.controls = false;
+        canvas.style.pointerEvents = "none";
+        try {
+          for (let i = 0; i <= n; i++) {
+            const t = start + ((v.duration - start - 0.05) * i) / n;
+            await seek(t);
+            if (id !== job) return;
+            dc.drawImage(v, 0, 0, canvas.width, canvas.height);
+            points.push([
+              t,
+              stripHealth(
+                dc.getImageData(a.x, a.y, b - a.x, 1).data,
+                a.ref,
+                tol,
+              ),
+            ]);
+            state.textContent = `${i + 1} / ${n + 1}`;
+          }
+          const rows = losses(points, marks);
+          state.textContent = "Замеров · " + points.length;
+          q("filmResults").innerHTML =
+            `<p>Заполнение · ${points[0][1]}% → ${points.at(-1)[1]}%</p>` +
+            (rows
+              .slice(0, 10)
+              .map(
+                (p) =>
+                  `<p><button data-jump="${p.at}">${clock(Math.floor(p.at))}</button> · волна ${p.wave || "?"} · −${p.drop} п. п.</p>`,
+              )
+              .join("") || "Потерь от 3 п. п. не обнаружено.");
+          for (const el of root.querySelectorAll("[data-jump]"))
+            el.onclick = () => {
+              v.currentTime = +el.dataset.jump;
+            };
+          v.currentTime = rows[0]?.at ?? start;
+        } catch {
+          if (id === job) state.textContent = "Не удалось прочитать кадр.";
+        } finally {
+          v.controls = true;
+          canvas.style.pointerEvents = "";
+        }
+      };
+      q("waveSequence").oninput = () => q("seqResult").replaceChildren();
+      q("loadSequence").onclick = () => {
+        const rows = readSequence(q("waveSequence").value);
+        if (!rows) {
+          q("seqResult").textContent =
+            "Нужно от 2 до 20 строк, от 1 до 40 целей в каждой.";
+          return;
+        }
+        const next = Sim.config({
+          ...c,
+          waves: rows.length,
+          arena: { mode: 0, rows },
+        });
+        q("seqResult").innerHTML =
+          `<p>A · ${scoreLine(Planner.evaluate(c, 6))}</p><p>B · ${scoreLine(Planner.evaluate(next, 6))}</p><button id="useWaves">Применить к бою</button>`;
+        q("useWaves").onclick = () => {
+          change(next);
+          location.hash = "lab";
+        };
+      };
+    },
+  ];
+  function readSequence(text) {
+    const rows = text
+      .trim()
+      .split(/\r?\n/)
+      .map((x) => x.trim().split(/\s+/).map(Number));
+    if (
+      rows.length < 2 ||
+      rows.length > 20 ||
+      rows.some(
+        (r) =>
+          r.length !== 3 ||
+          !r.every(Number.isInteger) ||
+          r[0] < 1 ||
+          r[0] > Sim.monsters.length ||
+          r[1] < 1 ||
+          r[1] > 40 ||
+          ![0, 1].includes(r[2]),
+      )
+    )
+      return null;
+    return rows.map(([m, n, b]) => [m, n, 100, 100, b, 0]);
+  }
+  api.readSequence = readSequence;
 
   // MORE
   return api;

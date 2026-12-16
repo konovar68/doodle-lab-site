@@ -1,4 +1,4 @@
-// Doodle Lab 28.0 • independent experimental model, 2026-12-16.
+// Doodle Lab 29.0 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -535,6 +535,10 @@ const Sim = (() => {
               element: integer(obj.physics.element, 0, 6),
               combo: integer(obj.physics.combo, 0, 100),
               moving: obj.physics.moving === true,
+              ...(obj.physics.lead === true ? { lead: true } : {}),
+              ...(obj.physics.cadence
+                ? { cadence: integer(obj.physics.cadence, 1, 50) }
+                : {}),
             }
           : null,
       fort:
@@ -782,6 +786,20 @@ const Sim = (() => {
     return (mx - t * dx) ** 2 + (my - t * dy) ** 2 <= radius ** 2 ? t : null;
   }
   // Use relative displacement and solve for first contact, including tangency.
+  // Solve |relative position + velocity * t| = projectile speed * t.
+  function leadTicks(x, y, vx, vy, speed) {
+    const a = vx * vx + vy * vy - speed * speed,
+      b = 2 * (x * vx + y * vy),
+      d = x * x + y * y,
+      disc = b * b - 4 * a * d;
+    if (disc < 0 || !d || speed <= 0) return 0;
+    if (Math.abs(a) < 1e-8) return b < 0 ? -d / b : 0;
+    const times = [
+      (-b - Math.sqrt(disc)) / (2 * a),
+      (-b + Math.sqrt(disc)) / (2 * a),
+    ].filter((t) => t >= 0);
+    return times.length ? Math.min(...times) : 0;
+  }
   function movingContact(x, y, dx, dy, m, radius) {
     const a = x - 620 * m.x,
       b = y - 294 * m.y,
@@ -1010,11 +1028,25 @@ const Sim = (() => {
       if (!alive.length) return;
       const target = alive[r % alive.length];
       const x = 310,
-        y = 294,
-        dx = 620 * target.x - x,
+        y = 294;
+      let dx = 620 * target.x - x,
         dy = 294 * target.y - y;
-      const distance = Math.max(1, Math.hypot(dx, dy));
       const speed = p.i === 15 ? 44 : 62;
+      if (
+        c.physics?.lead &&
+        tick >= target.stop &&
+        [2, 4, 5, 9, 10, 12, 15, 16, 17, 18, 19].includes(p.i)
+      ) {
+        const vy =
+          target.speed *
+          (tick < target.rageUntil ? 2 : tick < target.slow ? 0.35 : 1);
+        const vx =
+          row?.[5] === 1 ? 0.095 * 11 * Math.cos(target.y * 11) * vy : 0;
+        const eta = leadTicks(dx, dy, 620 * vx, 294 * vy, speed);
+        dx = Math.max(-291, Math.min(291, dx + eta * 620 * vx));
+        dy = Math.min(0, dy + eta * 294 * vy);
+      }
+      const distance = Math.max(1, Math.hypot(dx, dy));
       const angle =
         Math.atan2(dy, dx) +
         ((r % p.projectiles) - (p.projectiles - 1) / 2) * 0.048;
@@ -1467,7 +1499,7 @@ const Sim = (() => {
           c.arena?.mode === 2
             ? 1
             : (row?.[1] ?? 6 + wave + Math.floor(c.stage / 2)),
-        gap = Math.max(5, 13 - Math.floor(c.stage / 3));
+        gap = c.physics?.cadence || Math.max(5, 13 - Math.floor(c.stage / 3));
       flying.length = 0;
       let next = 0;
       for (let t = 0; t < 1500; t++) {
@@ -1713,6 +1745,7 @@ const Sim = (() => {
   return {
     samples,
     benchmark,
+    leadTicks,
     movingContact,
     segmentContact,
     chainPath,
