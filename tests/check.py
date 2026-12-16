@@ -252,7 +252,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-6.4-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-6.5-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -338,6 +338,19 @@ def check(page, base):
     assert not audit['differences'], audit
     print('Ordered pairs including prerequisites', audit['tested'])
     check_catalog(page)
+    page.goto(base+'#buildpath/10/6')
+    page.click('[data-target="10.5"]')
+    expect(page.locator('#planresult')).to_contain_text('Карт · 5')
+    page.click('#empty')
+    page.click('[data-target="10.5"]')
+    expect(page.locator('[data-target="10.6"]')).to_be_disabled()
+    page.click('#empty')
+    page.select_option('#branch','12')
+    page.click('[data-target="12.17"]')
+    expect(page.locator('#planresult')).to_contain_text('Арктическая сосулька')
+    expect(page.locator('#planresult')).to_contain_text('Навыков · 3')
+    page.click('#empty')
+    page.goto(base+'#atlas')
     for w in [320,360,390,600,768,1024,1440]:
         page.set_viewport_size({"width":w,"height":820})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth && document.querySelector('nav').scrollWidth<=document.querySelector('nav').clientWidth"), w

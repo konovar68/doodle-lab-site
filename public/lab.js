@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 6.4</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 6.5</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -1353,6 +1353,16 @@ const Lab = (() => {
   }
   return {
     plan,
+    context: () => ({
+      c,
+      change,
+      read,
+      save,
+      esc,
+      onStop: (fn) => {
+        stop = fn;
+      },
+    }),
     calibrate,
     gems,
     enemies,

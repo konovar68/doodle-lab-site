@@ -1,5 +1,5 @@
 // The Pages workflow replaces the revision on every deployment.
-const id = "doodle-lab-6.4-REVISION";
+const id = "doodle-lab-6.5-REVISION";
 const files = [
   "./",
   "index.html",
@@ -13,6 +13,7 @@ const files = [
   "qrcode.js",
   "planner.js",
   "lab.js",
+  "toolkit.js",
   "app.js",
   "manifest.webmanifest",
   "assets/logo.svg",

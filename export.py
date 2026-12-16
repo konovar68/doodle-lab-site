@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 from build import build, catalog, public
 
 files = public / 'files'
-prefix = 'DoodleLab-6.4-'
+prefix = 'DoodleLab-6.5-'
 site = 'https://konovar68.github.io/doodle-lab-site/'
 
 

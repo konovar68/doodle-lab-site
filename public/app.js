@@ -223,7 +223,7 @@ function detail(t, id) {
  ${n.excludes.length ? `<p class="warn">${t.hard ? "По данным игроков, несовместимо с" : "Несовместимо с"} ${n.excludes.map(link).join(", ")}</p>` : ""}
  <div class="actions">${other ? button(`#skill/${other}` + (n.linkedNode ? "/" + n.linkedNode[1] : ""), allTrees[other - 1].ru + " ↗") : n.perk ? button(`#calc/${t.source}/${n.id}`, "Проверить сочетание") : ""}
  ${n.level && n.role === "upgrade" ? `<a class="cost-link" href="#upgrade/mage/0/${n.level}">Стоимость до ур. ${n.level} →</a>` : ""}
- ${t.hard ? button("#hmplan/" + t.source + "/" + n.id, "Проверить путь") : ""}<button id="locate">Показать на схеме ↑</button></div>`;
+ ${t.hard ? button("#hmplan/" + t.source + "/" + n.id, "Проверить путь") : ""}${!other && n.role !== "note" ? button("#buildpath/" + t.source + "/" + n.id, "В конструктор") : ""}<a href="https://github.com/konovar68/doodle-lab-site/issues/new?title=${encodeURIComponent(t.ru + " · " + n.ru)}&body=${encodeURIComponent(location.href.split("#")[0].startsWith("https://konovar68.github.io/") ? location.href + "\nВерсия игры, порядок карт и скриншот" : t.source + "." + n.id + " · Версия игры, порядок карт и скриншот")}">Сообщить об ошибке ↗</a><button id="locate">Показать на схеме ↑</button></div>`;
   for (const el of document.querySelectorAll("[data-card],[data-node]"))
     el.classList.toggle(
       "selected",
@@ -512,11 +512,11 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="files/DoodleLab-6.4-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="files/DoodleLab-${suffix.endsWith(".apk") ? "6.4" : "6.5"}-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "Версия 6.4.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 6.4.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
@@ -621,6 +621,12 @@ function route() {
     ...Object.fromEntries(
       Object.keys(Planner.tabs).map((k) => [k, () => Lab.plan(k)]),
     ),
+    ...Object.fromEntries(
+      Object.keys(Toolkit.pages).map((k) => [
+        k,
+        () => Toolkit.show(k, key, card),
+      ]),
+    ),
     atlas,
     lab: Lab.battle,
     calibrate: Lab.calibrate,
@@ -666,6 +672,8 @@ function route() {
   current = next;
   window.scrollTo(0, 0);
   pages[active]();
+  if (!Object.hasOwn(Toolkit.pages, active))
+    main.insertAdjacentHTML("afterbegin", Toolkit.menu(active));
   $("#correction").href =
     "https://github.com/konovar68/doodle-lab-site/issues/new?body=" +
     encodeURIComponent(

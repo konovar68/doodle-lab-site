@@ -2005,3 +2005,18 @@ footer > div + div {
   overflow-wrap: anywhere;
   max-width: 100%;
 }
+
+.toolnav,.tokens{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.toolnav a,.tokens button{padding:7px 13px;border:1px solid var(--border);border-radius:24px;color:var(--text);font-size:14px;background:var(--surface,white);text-decoration:none}
+.toolnav a[aria-current=page]{background:#5336bd;color:white}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:9px;margin:12px 0}
+.pick{height:auto;display:block;text-align:left;padding:13px;white-space:normal;line-height:1.4;border-radius:14px}
+.pick.needed{border-color:#168e82;background:#13897412}
+.pick[aria-pressed=true]{color:white;background:#096c62}
+.pick:disabled{opacity:.68}
+#workbench small,.pick small{display:block;font-size:13px;font-weight:500;line-height:1.5;margin:4px 0}
+#workbench .sheet{min-width:0;overflow-wrap:anywhere}
+#workbench button{white-space:normal;height:auto;min-height:36px}
+#workbench h2{margin-bottom:10px}
+#workbench .route button{min-width:34px;padding:3px}
+#workbench .route li{margin:9px 0}
