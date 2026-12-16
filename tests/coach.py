@@ -25,6 +25,16 @@ with sync_playwright() as pw:
     page.click("#aiTwinBook [data-remove]")
     assert page.locator("#aiTwinBook [data-copies] summary").count()==0
     page.click("#aiTwinBook summary")
+    page.click("#aiWorkshop summary")
+    page.select_option("#aiWorkshop [name=mode]","1")
+    page.fill("#aiWorkshop [name=slots]","1")
+    page.fill("#aiWorkshop [name=size]","1")
+    page.click("#aiWorkshop details summary")
+    page.select_option("#aiWorkshop [data-src='20'] select","1")
+    page.click("#aiWorkshop .btn")
+    expect(page.locator("#aiWorkshop [data-best]")).to_contain_text("Проверено наборов · 1",timeout=30000)
+    assert page.locator("#aiWorkshop [data-best] a").count()==1
+    page.click("#aiWorkshop summary")
     page.click("#aiDiary summary")
     page.click("#aiRecord")
     page.wait_for_selector("#aiTrend [data-erase]")

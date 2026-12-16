@@ -2217,7 +2217,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 76.0 · " + title,
+      "Doodle AI Coach 77.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2340,7 +2340,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 76.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 77.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2356,7 +2356,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-76.0.txt",
+            "Doodle-Coach-77.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -5452,7 +5452,7 @@ const AICoach = (() => {
   function grid(skills) {
     return `<table class="gemMatrix"><thead><tr><th>Цель</th>${skills.map((k) => `<th>${spell(k)}</th>`).join("")}<th>Иммунитет к эффектам</th></tr></thead><tbody>${Sim.monsters.map((m, i) => `<tr><th>${m[0]}<br><small>${m[7]}</small></th>${skills.map((k) => `<td>${matchup(i + 1, k)}</td>`).join("")}<td>${enemyRisk(i + 1, { skills }).effects.join(", ") || "—"}</td></tr>`).join("")}</tbody></table>`;
   }
-  async function robustBuild(c, targets, allowed, check) {
+  async function robustBuild(c, targets, allowed, check, customSets) {
     const pool = Sim.trees
       .map((t) => t.source)
       .filter(
@@ -5462,7 +5462,7 @@ const AICoach = (() => {
       );
     if (!pool.length) return { text: ["В профиле нет доступных навыков."] };
     const size = Math.min(c.slots, c.skills.length, pool.length);
-    const sets = combinations(c, pool, size, 56);
+    const sets = customSets || combinations(c, pool, size, 56);
     const scenarios = targets.length ? targets : [0];
     const assess = (skills, count, seed) => {
       const build = Sim.config({ ...c, skills, seed });
@@ -5521,6 +5521,7 @@ const AICoach = (() => {
             ]
           : ["Других сочетаний нет."]),
       ],
+      candidate: best?.build,
       build: improve ? best.build : null,
       targets,
     };
@@ -6484,7 +6485,7 @@ const AICoach = (() => {
           rows
             .map(
               (x, i) =>
-                `<p><b>${!i && x.result ? "Лучший результат · " : ""}${label(x.key)}</b><br>${x.result ? score(x.result) : x.why}</p>`,
+                `<p><b>${!i && x.result ? "Среди рассчитанных · " : ""}${label(x.key)}</b><br>${x.result ? score(x.result) : x.why}</p>`,
             )
             .join("") +
           "<small>8 одинаковых сценариев для каждой карты. Симуляция без дальнейших улучшений.</small>";
@@ -6870,6 +6871,150 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { twinData, twinDiff });
+
+  function stageSets(c, pool, pinned, size) {
+    const all = [...new Set(pool)].filter(
+      (x) => Number.isInteger(x) && x >= 1 && x <= (c.hm ? 23 : 15),
+    );
+    const locked = [...new Set(pinned)];
+    if (
+      !Number.isInteger(size) ||
+      size > c.slots ||
+      size < 1 ||
+      locked.some((x) => !all.includes(x)) ||
+      locked.length > size ||
+      all.length < size
+    )
+      return [];
+    if (locked.length === size) return [locked];
+    const free = all.filter((x) => !locked.includes(x));
+    return combinations(
+      { ...c, skills: [] },
+      free,
+      size - locked.length,
+      72,
+    ).map((row) => [...locked, ...row]);
+  }
+  function stageWorkshop(env) {
+    const { $, read, esc } = env;
+    const box = $("Workshop"),
+      c = env.c,
+      allowed = read("allowed", null);
+    box.innerHTML = `<summary>Подбор под этап и ХМ</summary>
+ <p>Выберите обязательные навыки и исключите недоступные. Проверим до 72 сочетаний и отдельно сравним финалистов на 12 боях против каждой выбранной цели.</p>
+ <form><div class="fields">
+ <label>Этап<input type="number" required min="1" max="100" name="stage" value="${c.stage}"></label>
+ <label>Режим<select name="mode">${options(["Обычный", "ХМ"], +c.hm)}</select></label>
+ <label>Навыков<input type="number" required min="1" max="5" name="size" value="${c.skills.length}"></label></div>
+ <fieldset data-hm><legend>Ограничения ХМ</legend><div class="fields">${[
+   ["slots", "Слоты", 1, 5, 4],
+   ["limit", "Улучшения", 0, 19, 4],
+   ["reduction", "Снижение урона, %", 0, 85, 20],
+ ]
+   .map(
+     ([k, name, min, max, v]) =>
+       `<label>${name}<input required type="number" min="${min}" max="${max}" name="${k}" value="${c.hm ? c[k] : v}"></label>`,
+   )
+   .join("")}</div></fieldset>
+ <details><summary>Навыки и ограничения</summary>${Sim.trees.map((t) => `<label data-src="${t.source}">${t.ru}<select>${options(["Доступен", "Обязателен", "Исключить"], Array.isArray(allowed) && !allowed.includes(t.source) ? 2 : 0)}</select></label>`).join("")}</details>
+ <details><summary>Противники · до четырёх</summary><p data-info></p>${Sim.monsters.map((m, i) => `<label><input type="checkbox" value="${i + 1}"> ${m[0]}</label>`).join("")}</details>
+ <button class="btn">Подобрать сборку</button><button type="button" hidden>Остановить</button></form>
+ <small role="status"></small><div data-best></div>`;
+    const form = box.querySelector("form"),
+      q = (s) => box.querySelector(s),
+      field = (k) => +form.elements.namedItem(k).value,
+      controls = [...form.querySelectorAll("[data-src]")],
+      enemies = [...form.querySelectorAll("[type=checkbox]")],
+      stop = q("[type=button]"),
+      status = q("[role]"),
+      out = q("[data-best]");
+    let revision = 0;
+    function reset(refresh) {
+      revision++;
+      out.replaceChildren();
+      status.textContent = "";
+      stop.hidden = true;
+      const hm = !!field("mode");
+      q("[data-hm]").hidden = !hm;
+      q("[data-hm]").disabled = !hm;
+      controls.forEach((l) => (l.hidden = +l.dataset.src > 15 && !hm));
+      if (refresh) {
+        const ids = Expedition.chapter(field("stage"), hm)
+          .ids.filter((id) => Sim.traits(id))
+          .slice(0, 4);
+        q("[data-info]").textContent = ids.length
+          ? "Отмечены цели из сообщений игроков. Сверьте состав."
+          : "Состав не установлен. Без отметок будут волны симулятора.";
+        enemies.forEach((l) => (l.checked = ids.includes(+l.value)));
+      }
+    }
+    reset(true);
+    form.oninput = (e) => reset(["mode", "stage"].includes(e.target.name));
+    stop.onclick = () => reset(false);
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      reset(false);
+      const ticket = revision;
+      const build = Sim.config({
+        ...c,
+        arena: null,
+        trial: 0,
+        stage: field("stage"),
+        hm: !!field("mode"),
+        slots: field("slots"),
+        limit: field("limit"),
+        reduction: field("reduction"),
+      });
+      const targets = enemies.filter((x) => x.checked).map((x) => +x.value);
+      const pick = (test) =>
+        controls
+          .filter((x) => !x.hidden && test(+x.querySelector("select").value))
+          .map((x) => +x.dataset.src);
+      const sets = stageSets(
+        build,
+        pick((v) => v !== 2),
+        pick((v) => v === 1),
+        field("size"),
+      );
+      if (targets.length > 4 || !sets.length) {
+        status.textContent =
+          "Проверьте слоты, число целей и обязательные навыки.";
+        return;
+      }
+      stop.hidden = false;
+      const result = await robustBuild(
+        build,
+        targets,
+        null,
+        async (text) => {
+          if (ticket !== revision || !box.isConnected) return false;
+          status.textContent = text;
+          await new Promise((ok) => setTimeout(ok, 1));
+          return ticket === revision && box.isConnected;
+        },
+        sets,
+      );
+      if (ticket !== revision || !result) return;
+      stop.hidden = true;
+      status.textContent = "";
+      const best = result.candidate;
+      out.innerHTML =
+        lines(result.text.map(esc)) +
+        (best
+          ? `<a href="#hero/${Planner.encode(best)}">Открыть лучший допустимый вариант</a><p>Проверено на выборке. Начальный набор для сравнения может не соответствовать вашим новым ограничениям.</p>`
+          : "");
+    };
+  }
+  stages.push({
+    setup(env) {
+      env
+        .$("Dashboard")
+        .insertAdjacentHTML("beforeend", '<details id="aiWorkshop"></details>');
+      env.syncTools = () => stageWorkshop(env);
+      env.syncTools();
+    },
+  });
+  Object.assign(api, { stageSets });
 
   return api;
 })();

@@ -709,3 +709,13 @@ assert.equal(A.matchup(6, 15), "Слабость");
   assert.equal(A.twinDiff(c, c).length, 0);
   assert(A.twinDiff(Sim.config(), c).some((t) => t.includes("171")));
 }
+{
+  const c = Sim.config({ hm: true, slots: 2 });
+  assert.deepEqual(A.stageSets(c, [1, 2, 20], [20], 2), [
+    [20, 1],
+    [20, 2],
+  ]);
+  assert.equal(A.stageSets(c, [1, 2, 3], [], 3).length, 0);
+  assert.equal(A.stageSets(Sim.config(), [1, 2, 20], [20], 2).length, 0);
+  assert.equal(A.stageSets(c, [1, 2], [3], 1).length, 0);
+}
