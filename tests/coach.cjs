@@ -440,3 +440,24 @@ assert.equal(A.matchesDigits("55", new Uint8Array(64), 8), true);
     0,
   );
 }
+
+{
+  const offer = (text, at) => ({ text: [text], selected: 0, keys: [], at });
+  const rows = [
+    offer("Icicle", 0),
+    offer("Piercing Icicle", 1),
+    offer("???", 2),
+    offer("Icicle Impact", 3),
+  ];
+  const route = A.reconstruct(Sim.config({ level: 21 }), rows, 1);
+  assert.deepEqual(
+    route.chain.map((x) => x.key),
+    ["s10", "10.1"],
+  );
+  assert.equal(route.pending.length, 2);
+  assert.equal(rows[0].confirmed, undefined);
+  assert.equal(
+    A.reconstruct(Sim.config(), [{ ...rows[0], selected: -1 }], 1).chain.length,
+    0,
+  );
+}

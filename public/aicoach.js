@@ -410,7 +410,9 @@ const AICoach = (() => {
         )),
         ctx = canvas.getContext("2d", { willReadFrequently: true });
       const samples = [],
-        n = Math.min(1800, Math.ceil(len * 2)),
+        n = $("Dense").checked
+          ? Math.min(3600, Math.ceil(len * 4))
+          : Math.min(1800, Math.ceil(len * 2)),
         run = { ...env, demo, signal, w, h, canvas, ctx, samples, start, len };
       try {
         for (const m of stages) m.init?.(run);
@@ -701,8 +703,10 @@ const AICoach = (() => {
         .replace(/[^a-zа-я0-9]/g, "");
     const a = plain(text);
     if (!a) return "";
-    const matches = ids().filter((id) =>
-      [Sim.card(id).en, Sim.card(id).ru].some((n) => n && plain(n) === a),
+    const matches = ids().filter(
+      (id) =>
+        Sim.card(id).role !== "skill" &&
+        [Sim.card(id).en, Sim.card(id).ru].some((n) => n && plain(n) === a),
     );
     if (matches.length === 1) return matches[0];
     if (matches.length > 1) {
@@ -1171,6 +1175,7 @@ const AICoach = (() => {
           }
           o.edited = input.value.trim();
           o.key = block.querySelector("select").value;
+          o.batch = false;
           o.confirmed = !!o.key;
           o.open = false;
           r.render();
@@ -2129,7 +2134,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 62.0 · " + title,
+      "Doodle AI Coach 63.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2165,6 +2170,14 @@ const AICoach = (() => {
               : " · OCR выбранной позиции · ") +
             (o.edited ?? o.body),
         ),
+      ...r.offers.map(
+        (o, i) =>
+          stamp(o.at) +
+          " · выбор " +
+          (i + 1) +
+          " · " +
+          (o.confirmed ? label(o.key) : "не подтверждено"),
+      ),
       ...auditNotes(r),
       ...damageLines(r),
       ...causes(r).map((x) => x.text),
@@ -2239,7 +2252,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 62.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 63.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2254,7 +2267,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-62.0.txt",
+            "Doodle-Coach-63.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -4804,5 +4817,60 @@ const AICoach = (() => {
     return near.length >= 3 && new Set(near).size === 1 ? near[0] : 0;
   }
   Object.assign(api, { inferRank });
+
+  function reconstruct(c, offers, mode) {
+    const chain = [],
+      pending = [];
+    const base = mode ? { ...c, hm: mode === 2, normalOnly: mode === 1 } : c;
+    for (const o of offers) {
+      let key = o.key;
+      if (!o.confirmed) {
+        if (!(o.selected >= 0)) break;
+        const state = confirmed(base, chain);
+        const legal = Sim.available(state.config, state.path, true);
+        key = identify(o.text?.[o.selected] || "", legal);
+        if (!key) break;
+      }
+      if (!key || (key.startsWith("s") && chain.some((x) => x.key === key)))
+        break;
+      const next = { at: o.at, key, confirmed: true };
+      if (confirmed(base, [...chain, next]).problems.length) break;
+      chain.push(next);
+      if (!o.confirmed) pending.push([o, key]);
+    }
+    return { chain, pending };
+  }
+  stages.push({
+    setup({ $ }) {
+      $("Options").insertAdjacentHTML(
+        "beforeend",
+        '<label><input id="aiDense" type="checkbox"> Подробный поиск быстрых меню · до 4 кадров в секунду, дольше на длинных видео</label>',
+      );
+    },
+    render(r) {
+      if (!r.offers.length) return;
+      const { $, offers } = r,
+        { chain, pending } = reconstruct(r.c, offers, r.mode);
+      $("Cards").insertAdjacentHTML(
+        "afterbegin",
+        `<div class="aiRoute"><h3>Маршрут прокачки</h3>
+      <p>Проверено по условиям · ${chain.length} из ${offers.length} найденных меню. ${chain.length < offers.length ? "Проверьте выбор №" + (chain.length + 1) + " и продолжите." : ""} Пропущенные меню на записи возможны.</p>
+      ${pending.length ? `<p>${pending.map(([o, k]) => stamp(o.at) + " · " + label(k)).join(" → ")}</p><button id="aiAcceptPath">Подтвердить по кадрам · ${pending.length}</button>` : ""}
+      ${offers.some((o) => o.batch) ? '<button id="aiUndoPath">Отменить групповое подтверждение</button>' : ""}</div>`,
+      );
+      if ($("AcceptPath"))
+        $("AcceptPath").onclick = () => {
+          for (const [o, key] of pending)
+            Object.assign(o, { key, batch: true, confirmed: true });
+          r.render();
+        };
+      if ($("UndoPath"))
+        $("UndoPath").onclick = () => {
+          for (const o of offers) if (o.batch) o.batch = o.confirmed = false;
+          r.render();
+        };
+    },
+  });
+  Object.assign(api, { reconstruct });
   return api;
 })();
