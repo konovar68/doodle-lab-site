@@ -42,7 +42,7 @@ for k, boxes in data["train"].items():
         X.append(patch(im,x,y,s).ravel())
         Y.append(0)
 
-model = MLPClassifier(hidden_layer_sizes=(20,),max_iter=115,alpha=.12,random_state=42)
+model = MLPClassifier(hidden_layer_sizes=(48,),max_iter=145,alpha=.12,random_state=42)
 model.fit(np.array(X),Y)
 target, pred = [], []
 for k, boxes in data["test"].items():

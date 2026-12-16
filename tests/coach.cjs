@@ -602,3 +602,22 @@ assert.equal(A.matchup(6, 15), "Слабость");
   assert.equal(similar.length, 3);
   assert.equal(A.similarWins({ ...build, hm: false }, [], [post]).length, 0);
 }
+{
+  const model = Function(
+    fs.readFileSync("public/aimodel.js", "utf8") + ";return CoachModel",
+  )();
+  assert.deepEqual(model.ids, [0, 2, 3, 10, 12]);
+  assert.equal(model.layers[1][1].length, model.ids.length);
+  const { train, test } = JSON.parse(fs.readFileSync("training/boxes.json"));
+  const ids = (set) => Object.keys(set).map((k) => k.split("-")[0]);
+  assert(!ids(train).some((k) => ids(test).includes(k)));
+  assert(
+    model.ids.slice(1).every((id) =>
+      [train, test].every((rows) =>
+        Object.values(rows)
+          .flat()
+          .some((row) => row[0] === id),
+      ),
+    ),
+  );
+}

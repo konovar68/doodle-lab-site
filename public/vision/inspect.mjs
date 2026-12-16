@@ -51,14 +51,17 @@ export async function inspect(canvas) {
     }
     const values = out.scores.data;
     points.forEach(([x, y, d], i) => {
-      for (let j = 1; j <= 3; j++)
-        if ((j === 1) === d >= 32 && values[4 * i + j] >= 0.98)
+      for (let j = 1; j < CoachModel.ids.length; j++)
+        if (
+          (CoachModel.ids[j] === 3) === d >= 32 &&
+          values[CoachModel.ids.length * i + j] >= 0.98
+        )
           hits.push({
             x,
             y,
             d,
             id: CoachModel.ids[j],
-            score: values[4 * i + j],
+            score: values[CoachModel.ids.length * i + j],
           });
     });
     input.patch.dispose();
@@ -121,13 +124,13 @@ function attach() {
   const wrap = document.createElement("details");
   wrap.id = "aiZoom";
   wrap.innerHTML =
-    '<summary>Поиск мобов на текущем кадре · ONNX</summary><p>Проверка шести размеров на устройстве. WebGPU или WebAssembly. Загрузка при первом запуске около 22 МБ. Три класса, возможны ошибки.</p><button>Проверить кадр</button><p role="status"></p><canvas hidden style="max-width:100%;height:auto"></canvas>';
+    '<summary>Поиск мобов на текущем кадре · ONNX</summary><p>Проверка шести размеров на устройстве. WebGPU или WebAssembly. Загрузка при первом запуске около 22 МБ. Четыре класса, возможны ошибки.</p><button>Проверить кадр</button><p role="status"></p><canvas hidden style="max-width:100%;height:auto"></canvas>';
   const en = document.documentElement.lang === "en";
   if (en) {
     wrap.querySelector("summary").textContent =
       "Scan this frame for enemies · ONNX";
     wrap.querySelector("p").textContent =
-      "Six sizes, on-device, via WebGPU or WebAssembly. About 22 MB on first use. Three classes only. Results may be incorrect.";
+      "Six sizes, on-device, via WebGPU or WebAssembly. About 22 MB on first use. Four classes only. Results may be incorrect.";
     wrap.querySelector("button").textContent = "Scan frame";
   }
   document.getElementById("aiOptions").append(wrap);

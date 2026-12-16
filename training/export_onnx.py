@@ -18,7 +18,7 @@ nodes = [
 ]
 graph = helper.make_graph(nodes, "DoodleCoach",
     [helper.make_tensor_value_info("patch", TensorProto.FLOAT, ["n", 144])],
-    [helper.make_tensor_value_info("scores", TensorProto.FLOAT, ["n", 4])], weights)
+    [helper.make_tensor_value_info("scores", TensorProto.FLOAT, ["n", len(layers[-1][1])])], weights)
 model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=9)
 checker.check_model(model)
 save(model, assets / "vision" / "coach.onnx")
