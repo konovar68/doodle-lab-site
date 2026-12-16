@@ -4,6 +4,7 @@ const trees = catalog.trees,
   main = $("main");
 const sections = {
   atlas: "Навыки",
+  lab: "Бой",
   calc: "Калькулятор",
   enemies: "Противники",
   gems: "Самоцветы",
@@ -500,11 +501,13 @@ function updates() {
 
 let current = "";
 function route() {
+  Lab.dispose();
   const [page, key, card] = location.hash.slice(1).split("/");
   const t = (page === "skill" ? allTrees : trees)[+key - 1] || trees[0];
   const id = t.nodes[+card - 1]?.id;
   const pages = {
     atlas,
+    lab: Lab.battle,
     hard: () => atlas(true),
     upgrade: upgrades,
     calc: () => calculator(t, id),

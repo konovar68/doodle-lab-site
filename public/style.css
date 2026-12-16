@@ -1174,3 +1174,254 @@ a.benefit:hover {
 .hard-note .refs {
   margin-bottom: 0;
 }
+/* Battle studio */
+.studio {
+  --tint: #eeeafe;
+  --paper: #fff;
+  --faint: #706d85;
+}
+.studio h1 {
+  font-size: clamp(26px, 4vw, 36px);
+}
+.studio .sub {
+  margin: 0 0 16px;
+}
+.studio h2 {
+  font-size: 19px;
+  letter-spacing: -0.4px;
+  margin: 0;
+}
+.studio .sheet {
+  margin: 0 0 16px;
+  padding: 20px;
+  min-width: 0;
+}
+.studio summary {
+  cursor: pointer;
+  font-weight: 800;
+}
+.studio small,
+.studio p {
+  color: var(--gray);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.studio small {
+  display: block;
+  margin-top: 8px;
+}
+.studio .labtag {
+  color: var(--purple);
+  background: var(--tint);
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.studio .switcher,
+.studio .transport {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.studio .switcher a,
+.studio button {
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: 700;
+  font-size: 14px;
+  background: var(--tint);
+  color: var(--purple);
+}
+.studio button.btn,
+.studio .switcher a[aria-current] {
+  background: var(--purple);
+  color: white;
+  display: inline-flex;
+  justify-content: center;
+}
+.studio button:hover {
+  box-shadow: inset 0 0 0 2px var(--purple);
+}
+.studio .labgrid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.studio .labgrid > * {
+  min-width: 0;
+}
+.studio .fields,
+.studio .spells {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.studio label {
+  font-size: 13px;
+  color: var(--gray);
+  font-weight: 700;
+  display: block;
+}
+.studio input:not([type="checkbox"], [type="range"]),
+.studio select,
+.studio textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px;
+  margin-top: 4px;
+  font: inherit;
+  color: var(--text);
+  font-size: 16px;
+}
+.studio .inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.studio input {
+  accent-color: var(--purple);
+}
+.studio .spells button {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  background: var(--paper);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 7px;
+  overflow-wrap: anywhere;
+}
+.studio .spells button[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--purple);
+}
+.studio .spell {
+  position: static;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  transform: none;
+}
+.studio .arena {
+  border-radius: 22px;
+  background: #151b38;
+  color: white;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.studio .hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  margin: 4px 0 10px;
+  gap: 6px;
+}
+.studio .hud b:nth-child(2) {
+  color: #81f1c5;
+}
+.studio canvas {
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+.studio .arena input[type="range"] {
+  width: 100%;
+  accent-color: #a994ff;
+}
+.studio .arena .inline,
+.studio .hud span {
+  color: #d7dafa;
+  font-size: 13px;
+}
+.studio .transport {
+  margin-top: 10px;
+  gap: 4px;
+}
+.studio .transport button {
+  flex: 1;
+  padding: 10px 6px;
+  background: #323859;
+  color: white;
+}
+.studio .transport button[aria-pressed="true"] {
+  background: #e5e0ff;
+  color: #402697;
+}
+.studio .transport button.btn {
+  flex: 2;
+  background: #7553e1;
+}
+.studio .offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.studio .offers button {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 6px;
+  overflow-wrap: anywhere;
+}
+.studio .offers span {
+  font-size: 13px;
+  color: var(--text);
+}
+.studio .scroll {
+  overflow: auto;
+}
+.studio table {
+  font-size: 14px;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.studio td,
+.studio th {
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.studio details {
+  margin-top: 16px;
+}
+@media (max-width: 980px) {
+  .studio .labgrid {
+    grid-template-columns: 100%;
+    gap: 0;
+  }
+}
+@media (max-width: 540px) {
+  .studio .sheet,
+  .studio .arena {
+    padding: 13px;
+  }
+  .studio .hud,
+  .studio .transport button {
+    font-size: 12px;
+  }
+  .studio .spells {
+    gap: 6px;
+  }
+  .studio .spells button {
+    font-size: 12px;
+  }
+  .studio .arena span {
+    font-size: 11px;
+  }
+}

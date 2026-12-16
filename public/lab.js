@@ -1,0 +1,367 @@
+const Lab = (() => {
+  const esc = (s) =>
+    String(s).replace(
+      /[&<>"']/g,
+      (v) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[v],
+    );
+  const read = (k, f) => {
+    try {
+      return JSON.parse(localStorage.getItem("lab." + k)) ?? f;
+    } catch {
+      return f;
+    }
+  };
+  const save = (k, v) => {
+    try {
+      localStorage.setItem("lab." + k, JSON.stringify(v));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  let c = Sim.config(read("active", { skills: [10, 13, 15], stage: 10 })),
+    speed = 5,
+    manual = true,
+    stop = () => {};
+  const tree = (i) => Sim.trees[i - 1];
+  const num = (k, title, min, max, value = c[k]) =>
+    `<label>${title}<input type="number" min="${min}" max="${max}" data-option="${k}" value="${value}"></label>`;
+  const select = (k, title, options, value = c[k]) =>
+    `<label>${title}<select data-option="${k}">${options.map(([i, name]) => `<option value="${i}" ${value === i ? "selected" : ""}>${esc(name)}</option>`).join("")}</select></label>`;
+  const btn = (action, title, cls = "") =>
+    `<button type="button" class="${cls}" data-act="${action}">${title}</button>`;
+  const each = (s, f) => main.querySelectorAll(s).forEach(f);
+  const skillList = () => Sim.trees.slice(0, c.hm ? 23 : 15);
+  const tabs = { lab: "Бой" };
+  function change(v) {
+    c = Sim.config({ ...c, ...v });
+    save("active", c);
+  }
+  function dispose() {
+    stop();
+    stop = () => {};
+  }
+  function shell(tab, body) {
+    dispose();
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 4.0</span></div>
+ <div class="switcher">${Object.entries(tabs)
+   .map(
+     ([k, name]) =>
+       `<a href="#${k}" ${tab === k ? 'aria-current="page"' : ""}>${name}</a>`,
+   )
+   .join("")}</div>
+ ${body}<details class="sheet"><summary>Условия эксперимента</summary><p>Учебная модель Doodle Lab от 16.12.2026. Уровни, здоровье, базовый урон, дальность, скорость, критические удары и состав волн экспериментальные. Один шаг равен 0,1 с. Атаки выбирают ближайших к стене врагов. Площадь и пробивание меняют лимит целей. Полёт на рисунке показывает уже рассчитанное попадание. Контроль боссов короче. В каждой второй волне появляется Страж.</p><p>Учитывается часть эффектов из атласа. Карты без правил расчёта не выпадают. При нехватке доступных карт выбор сокращается. Условия ХМ задаются вручную. Источник и точные формулировки смотрите в атласе. Результат относится только к симулятору.</p></details></section>`;
+  }
+  function settings() {
+    return `<section class="sheet"><div class="sub"><h2>Сценарий</h2><label class="inline"><input id="hm" type="checkbox" ${c.hm ? "checked" : ""}> ХМ</label></div>
+ <div class="fields">${num("stage", "Этап · 1–20", 1, 20)}${num("waves", "Волны · 2–12", 2, 12)}
+ ${num("level", "Ур. навыков", 1, 40)}${num("seed", "Seed", 1, 99999999)}
+ ${select("target", "Враги", [[-1, "Смешанные"], ...Sim.names.slice(0, 5).map((v, i) => [i, v])])}
+ ${c.hm ? num("slots", "Навыки · 1–5", 1, 5) + num("reduction", "Срез урона, %", 0, 85) + num("limit", "Лимит карт", 0, 11) : ""}</div>
+ <div class="sub"><h2>Навыки · ${c.skills.length}/${c.slots}</h2></div>
+ <div class="spells">${skillList()
+   .map(
+     (t) =>
+       `<button data-spell="${t.source}" aria-pressed="${c.skills.includes(t.source)}" title="${t.en}">${drawing(t.source)}${t.ru}</button>`,
+   )
+   .join("")}</div>
+ <small id="hint" role="status">Изменения перезапускают бой.</small></section>`;
+  }
+  function bindSettings(render) {
+    $("#hm").onchange = (e) => {
+      change({ hm: e.target.checked, slots: 4, reduction: 20, limit: 4 });
+      render();
+    };
+    each(
+      "[data-option]",
+      (el) =>
+        (el.onchange = () => {
+          const v = el.valueAsNumber ?? Number(el.value);
+          if (el.value === "" || !el.checkValidity() || !Number.isInteger(v)) {
+            el.value = c[el.dataset.option];
+            return;
+          }
+          change({ [el.dataset.option]: v });
+          render();
+        }),
+    );
+    each(
+      "[data-spell]",
+      (el) =>
+        (el.onclick = () => {
+          const i = +el.dataset.spell,
+            active = c.skills.includes(i);
+          if (active ? c.skills.length === 1 : c.skills.length >= c.slots) {
+            $("#hint").textContent = active
+              ? "Оставьте хотя бы один навык."
+              : "Сначала снимите один из навыков.";
+            return;
+          }
+          change({
+            skills: active ? c.skills.filter((x) => x !== i) : [...c.skills, i],
+          });
+          render();
+        }),
+    );
+  }
+  const colors = {
+    bolt: "#ffda61",
+    fire: "#ff8656",
+    wind: "#74efbf",
+    rock: "#ffc696",
+    ice: "#8adfff",
+    arc: "#eb9aff",
+  };
+  function paint(canvas, result, index) {
+    const ctx = canvas.getContext("2d"),
+      f = result.frames[index],
+      w = 620,
+      h = 410;
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    const fill = (color, x, y, ww, hh) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, ww, hh);
+    };
+    const dot = (x, y, r, color) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, 7);
+      ctx.fill();
+    };
+    const line = (color, width, ...coords) => {
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.moveTo(coords[0], coords[1]);
+      for (let j = 2; j < coords.length; j += 2)
+        ctx.lineTo(coords[j], coords[j + 1]);
+      ctx.stroke();
+    };
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "#182044");
+    grad.addColorStop(1, "#303761");
+    fill(grad, 0, 0, w, h);
+    for (let y = 0; y < 355; y += 35)
+      for (let x = 14; x < w; x += 37)
+        dot(x + (y % 2) * 18, y + 12, 1.4, "#ffffff28");
+    for (let i = 0; i < 34; i++) {
+      const x = (i * 157) % w,
+        y = (i * 83) % 340;
+      dot(x, y, 1 + Math.sin(f.tick * 0.05 + i), "#99cfff70");
+    }
+    for (let x = 0; x < w; x += 46) {
+      fill("#8886bd", x, 353, 44, 21);
+      fill("#c8c3f6", x, 353, 44, 4);
+      fill("#625f95", x - 23, 376, 44, 22);
+      fill("#afa8eb", x, 340, 23, 14);
+    }
+    fill("#101632", 0, 395, w, 15);
+    fill("#74efbf", 0, 396, (w * f.wall) / f.maxWall, 9);
+    ctx.lineCap = "round";
+    function enemy(m) {
+      const x = m.x * w,
+        y = 35 + m.y * 294;
+      ctx.save();
+      ctx.translate(x, y + 2 * Math.sin(f.tick * 0.4 + m.id));
+      if (m.type === 5) ctx.scale(1.35, 1.35);
+      dot(0, 4, 20, "#0f142c85");
+      const col = [
+        "#8be2ac",
+        "#d1a3ff",
+        "#dcb78f",
+        "#9fdcff",
+        "#ff936c",
+        "#ffd665",
+      ][m.type];
+      if (m.type === 1)
+        for (const d of [-1, 1])
+          line(
+            col,
+            6,
+            d * 10,
+            0,
+            d * 31,
+            -12 + 6 * Math.cos(f.tick),
+            d * 25,
+            6,
+          );
+      if (m.type === 5)
+        line(col, 6, -13, -10, -15, -24, 0, -13, 15, -24, 13, -10);
+      if (m.type === 2 || m.type === 3) {
+        ctx.rotate(0.2);
+        fill(col, -15, -15, 30, 30);
+        ctx.rotate(-0.2);
+      } else dot(0, 0, 17, col);
+      dot(-7, -8, 4, "#ffffff80");
+      for (const d of [-1, 1]) {
+        dot(6 * d, 1, 4.7, "#232446");
+        dot(6 * d - 1, 2, 1.5, "white");
+      }
+      if (m.cc || m.shield) {
+        ctx.strokeStyle = m.cc ? "#67e2ff" : "#f8e988";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, 7);
+        ctx.stroke();
+      }
+      fill("#131829", -17, -25, 34, 4);
+      fill("#99f8b4", -17, -25, 34 * m.hp, 4);
+      ctx.restore();
+    }
+    for (const m of f.mobs) enemy(m);
+    for (let j = Math.max(index - 4, 0); j <= index; j++)
+      for (const a of result.frames[j].fx) {
+        const x = a.x * w,
+          y = 35 + a.y * 294,
+          k = (index - j) / 5,
+          color = colors[Sim.schools[a.i]];
+        ctx.globalAlpha = 1 - k;
+        if (k < 0.4) {
+          line(
+            color,
+            3,
+            310,
+            332,
+            (x + 310) / 2 + Math.sin(a.i * 5) * 22,
+            (y + 332) / 2,
+            x,
+            y,
+          );
+          dot(x, y, 6, color);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, 5 + k * (a.kill ? 50 : 29), 0, 7);
+        ctx.stroke();
+        ctx.font = "800 18px sans-serif";
+        ctx.fillStyle = color;
+        ctx.fillText(a.dealt || "Щит", x + 8, y - 6 - 40 * k);
+        ctx.globalAlpha = 1;
+      }
+    dot(310, 345, 24, "#272152");
+    dot(310, 346, 15, "#f8d3b1");
+    dot(306, 347, 2, "#242343");
+    dot(314, 347, 2, "#242343");
+    ctx.fillStyle = "#a58afe";
+    ctx.beginPath();
+    ctx.moveTo(283, 340);
+    ctx.lineTo(316, 303);
+    ctx.lineTo(335, 340);
+    ctx.fill();
+    line("#ffe394", 5, 285, 340, 334, 340);
+  }
+  function report(r) {
+    return `<section class="sheet"><h2>${r.offers.length ? "Промежуточный итог" : r.won ? "Победа" : "Стена пала"} · ${(r.tick / 10).toFixed(1)} с</h2><p>${r.kills} уничтожено · ${r.escaped} прорвалось · ${r.damage} урона</p>
+ <div class="scroll"><table><thead><tr><th>Навык</th><th>Урон</th><th>DPS</th><th>Убито</th><th>Контроль</th></tr></thead><tbody>${Object.entries(
+   r.stats,
+ )
+   .map(
+     ([i, v]) =>
+       `<tr><td>${tree(i).ru}</td><td>${v.damage}</td><td>${((10 * v.damage) / r.tick).toFixed(1)}</td><td>${v.kills}</td><td>${v.control}</td></tr>`,
+   )
+   .join("")}</tbody></table></div>
+ <small>Контроль — число наложенных эффектов. Остановки суммарно по целям · ${(r.stopped / 10).toFixed(1)} с.</small>
+ <details><summary>Волны и карты</summary>${r.history.map((h) => `<p>${h.wave} · ${h.wall} HP · ${h.damage} урона · ${r.decisions.find((d) => d.tick === h.tick)?.pick ? Sim.card(r.decisions.find((d) => d.tick === h.tick).pick).ru : "—"}</p>`).join("")}</details></section>`;
+  }
+  function battle() {
+    shell(
+      "lab",
+      `<div class="labgrid"><div><section class="arena">
+ <div class="hud"><b id="wave"></b><b id="hp"></b><span id="clock"></span></div>
+ <canvas width="1240" height="820" aria-label="Бой на стене"></canvas>
+ <div class="hud"><span id="score"></span><span>Учебная модель</span></div>
+ <input id="timeline" aria-label="Шаг боя" type="range" min="0" value="0">
+ <div class="transport">${btn("play", "Старт", "btn")}${btn("redo", "Сначала")}${[1, 2, 5, 10].map((v) => btn("x" + v, "×" + v)).join("")}</div>
+ <label class="inline"><input type="checkbox" id="manual" ${manual ? "checked" : ""}> Выбирать улучшения между волнами</label>
+ </section><div id="picks"></div><div id="result"></div></div>${settings()}</div>`,
+    );
+    bindSettings(battle);
+    let timer = 0,
+      r = Sim.run(c, { capture: true, manual }),
+      pos = 0;
+    const play = $("[data-act=play]"),
+      slider = $("#timeline"),
+      canvas = $(".arena canvas");
+    function pause() {
+      clearInterval(timer);
+      timer = 0;
+      play.textContent = pos === r.frames.length - 1 ? "Повтор" : "Старт";
+    }
+    stop = pause;
+    function show() {
+      const f = r.frames[pos];
+      slider.max = r.frames.length - 1;
+      slider.value = pos;
+      $("#wave").textContent = "Волна " + f.wave + " / " + c.waves;
+      $("#hp").textContent = f.wall + " / " + f.maxWall + " HP";
+      $("#clock").textContent = (f.tick / 10).toFixed(1) + " с";
+      $("#score").textContent = f.kills + " убито · " + f.damage + " урона";
+      paint(canvas, r, pos);
+      const end = pos === r.frames.length - 1;
+      $("#result").hidden = $("#picks").hidden = !end;
+      if (!end) return;
+      pause();
+      $("#result").innerHTML = report(r);
+      $("#picks").innerHTML = r.offers.length
+        ? `<section class="sheet"><h2>Выберите карту</h2><div class="offers">${r.offers.map((id) => `<button data-pick="${id}">${drawing(+id.split(".")[0])}<b>${Sim.card(id).ru}</b><span>${Sim.card(id).effect}</span></button>`).join("")}</div></section>`
+        : "";
+      each(
+        "[data-pick]",
+        (el) =>
+          (el.onclick = () => {
+            r = Sim.run(c, {
+              capture: true,
+              manual,
+              choices: [...r.chosen, el.dataset.pick],
+            });
+            resume();
+          }),
+      );
+    }
+    function resume() {
+      pause();
+      if (pos >= r.frames.length - 1) pos = 0;
+      play.textContent = "Пауза";
+      timer = setInterval(() => {
+        pos++;
+        show();
+      }, 100 / speed);
+    }
+    function markSpeed() {
+      each("[data-act^=x]", (el) =>
+        el.setAttribute("aria-pressed", el.dataset.act === "x" + speed),
+      );
+    }
+    markSpeed();
+    show();
+    play.onclick = () => (timer ? pause() : resume());
+    slider.oninput = () => {
+      pause();
+      pos = +slider.value;
+      show();
+    };
+    $("[data-act=redo]").onclick = battle;
+    $("#manual").onchange = (e) => {
+      manual = e.target.checked;
+      battle();
+    };
+    each(
+      "[data-act^=x]",
+      (el) =>
+        (el.onclick = () => {
+          speed = +el.dataset.act.slice(1);
+          markSpeed();
+          if (timer) resume();
+        }),
+    );
+  }
+  return { battle, dispose };
+})();

@@ -1281,7 +1281,260 @@ a.benefit:hover {
 .hard-note .refs {
   margin-bottom: 0;
 }
+/* Battle studio */
+.studio {
+  --tint: #eeeafe;
+  --paper: #fff;
+  --faint: #706d85;
+}
+.studio h1 {
+  font-size: clamp(26px, 4vw, 36px);
+}
+.studio .sub {
+  margin: 0 0 16px;
+}
+.studio h2 {
+  font-size: 19px;
+  letter-spacing: -0.4px;
+  margin: 0;
+}
+.studio .sheet {
+  margin: 0 0 16px;
+  padding: 20px;
+  min-width: 0;
+}
+.studio summary {
+  cursor: pointer;
+  font-weight: 800;
+}
+.studio small,
+.studio p {
+  color: var(--gray);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.studio small {
+  display: block;
+  margin-top: 8px;
+}
+.studio .labtag {
+  color: var(--purple);
+  background: var(--tint);
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.studio .switcher,
+.studio .transport {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.studio .switcher a,
+.studio button {
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: 700;
+  font-size: 14px;
+  background: var(--tint);
+  color: var(--purple);
+}
+.studio button.btn,
+.studio .switcher a[aria-current] {
+  background: var(--purple);
+  color: white;
+  display: inline-flex;
+  justify-content: center;
+}
+.studio button:hover {
+  box-shadow: inset 0 0 0 2px var(--purple);
+}
+.studio .labgrid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.studio .labgrid > * {
+  min-width: 0;
+}
+.studio .fields,
+.studio .spells {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.studio label {
+  font-size: 13px;
+  color: var(--gray);
+  font-weight: 700;
+  display: block;
+}
+.studio input:not([type="checkbox"], [type="range"]),
+.studio select,
+.studio textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px;
+  margin-top: 4px;
+  font: inherit;
+  color: var(--text);
+  font-size: 16px;
+}
+.studio .inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.studio input {
+  accent-color: var(--purple);
+}
+.studio .spells button {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  background: var(--paper);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 7px;
+  overflow-wrap: anywhere;
+}
+.studio .spells button[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--purple);
+}
+.studio .spell {
+  position: static;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  transform: none;
+}
+.studio .arena {
+  border-radius: 22px;
+  background: #151b38;
+  color: white;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.studio .hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  margin: 4px 0 10px;
+  gap: 6px;
+}
+.studio .hud b:nth-child(2) {
+  color: #81f1c5;
+}
+.studio canvas {
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+.studio .arena input[type="range"] {
+  width: 100%;
+  accent-color: #a994ff;
+}
+.studio .arena .inline,
+.studio .hud span {
+  color: #d7dafa;
+  font-size: 13px;
+}
+.studio .transport {
+  margin-top: 10px;
+  gap: 4px;
+}
+.studio .transport button {
+  flex: 1;
+  padding: 10px 6px;
+  background: #323859;
+  color: white;
+}
+.studio .transport button[aria-pressed="true"] {
+  background: #e5e0ff;
+  color: #402697;
+}
+.studio .transport button.btn {
+  flex: 2;
+  background: #7553e1;
+}
+.studio .offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.studio .offers button {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 6px;
+  overflow-wrap: anywhere;
+}
+.studio .offers span {
+  font-size: 13px;
+  color: var(--text);
+}
+.studio .scroll {
+  overflow: auto;
+}
+.studio table {
+  font-size: 14px;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.studio td,
+.studio th {
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.studio details {
+  margin-top: 16px;
+}
+@media (max-width: 980px) {
+  .studio .labgrid {
+    grid-template-columns: 100%;
+    gap: 0;
+  }
+}
+@media (max-width: 540px) {
+  .studio .sheet,
+  .studio .arena {
+    padding: 13px;
+  }
+  .studio .hud,
+  .studio .transport button {
+    font-size: 12px;
+  }
+  .studio .spells {
+    gap: 6px;
+  }
+  .studio .spells button {
+    font-size: 12px;
+  }
+  .studio .arena span {
+    font-size: 11px;
+  }
+}
 </style>
+
+
 
 
 
@@ -1309,7 +1562,7 @@ a.benefit:hover {
     </main>
     <footer class="wrap">
       <div>
-        <b>Doodle Lab · 3.1</b><br />Материалы 2023–2026 годов. Версия игры
+        <b>Doodle Lab · 4.0</b><br />Материалы 2023–2026 годов. Версия игры
         неизвестна.
       </div>
       <div>
@@ -7176,6 +7429,7 @@ const charts = {"CHAIN": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1706
 <script>
 // Original vector figures for the Doodle Lab atlas.
 const icons = {
+  lab: "M9 3h6M10 3v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8",
   coin: "M3 7a9 4 0 1 0 18 0 9 4 0 1 0-18 0v10a9 4 0 0 0 18 0V7M3 12a9 4 0 0 0 18 0M8 11v9m8-9v9",
   atlas: "M12 6Q8 3 2 5v15q5-2 10 1 5-3 10-1V5q-6-2-10 1v15",
   calc: "M6 2h12q2 0 2 2v16q0 2-2 2H6q-2 0-2-2V4q0-2 2-2M8 7h8M8 12h.2M12 12h.2M16 12h.2M8 17h.2M12 17h.2M16 17h.2",
@@ -7504,12 +7758,829 @@ function upgrades() {
 }
 </script>
 <script>
+// Doodle Lab 4.0 • independent experimental model, 2026-12-16.
+// One tick = 100 ms. Spell and enemy base values are laboratory parameters.
+// Keys in effects point to catalog.js (tree and card), never parsed from prose.
+const Sim = (() => {
+  const names = ["Капля", "Крылан", "Гранит", "Кристалл", "Искра", "Страж"];
+  const elementsBySchool = {
+    bolt: "RAY",
+    arc: "PULSE",
+    wind: "NOVA",
+    rock: "NOVA",
+    ice: "ICE",
+    fire: "SOLAR",
+  };
+  // Base hit, cooldown ticks, target limit, control, ticks.
+  const spells = [
+    null,
+    [48, 14, 3],
+    [75, 15, 2, "PUSH", 3],
+    [155, 15, 1, "STUN", 4],
+    [118, 23, 3],
+    [155, 32, 4, "STUN", 5],
+    [43, 24, 5, "STUN", 5],
+    [38, 16, 5, "PUSH", 4],
+    [50, 14, 3],
+    [76, 8, 1],
+    [85, 12, 1],
+    [48, 18, 4],
+    [72, 19, 4, "PUSH", 5],
+    [48, 26, 5, "FREEZE", 9],
+    [55, 5, 1],
+    [94, 18, 3],
+    [125, 15, 2, "PUSH", 4],
+    [108, 16, 3],
+    [55, 9, 3],
+    [112, 23, 4],
+    [74, 17, 4, "STUN", 4],
+    [132, 13, 2],
+    [93, 9, 1],
+    [54, 21, 5, "SLOW", 8],
+  ];
+  // Area and penetration are represented by a target cap in this model.
+  const effects = {
+    1: {
+      1: { power: 30, STUN: 10 },
+      5: { power: 60 },
+      6: { targets: 1 },
+      7: { power: 30, targets: 2 },
+    },
+    2: {
+      1: { power: 60 },
+      5: { power: 40, push: 1.5 },
+      6: { targets: 6 },
+      7: { SLOW: 30 },
+      9: { power: 50, STUN: 20 },
+    },
+    3: {
+      1: { power: 80 },
+      2: { power: 150 },
+      3: { power: 30, STUN: 15 },
+      4: { power: 200 },
+      5: { targets: 2 },
+    },
+    4: { 6: { cd: 0.8 }, 7: { area: 2 }, 8: { repeat: 1 }, 9: { STUN: 15 } },
+    5: {
+      2: { power: 30, STUN: 10 },
+      4: { first: 150 },
+      5: { power: 60 },
+      13: { power: 30 },
+    },
+    6: {
+      1: { power: 60 },
+      2: { repeat: 1, power: -40 },
+      3: { area: 1.7 },
+      5: { repeat: 1, power: 30, cd: 1.25 },
+    },
+    7: { 4: { push: 1.5 }, 5: { power: 60 }, 6: { area: 1.6 } },
+    8: {
+      2: { power: 60 },
+      10: { power: 40, PUSH: 3 },
+      11: { power: 40 },
+      12: { STUN: 20 },
+    },
+    9: { 9: { targets: 2 }, 15: { targets: 2 } },
+    10: {
+      1: { power: 30, targets: 2 },
+      2: { power: 50 },
+      3: { power: 60 },
+      4: { power: 30, FREEZE: 20 },
+      8: { repeat: 1 },
+    },
+    11: {
+      1: { power: 60 },
+      2: { area: 2.5 },
+      3: { vulnerable: 50 },
+      8: { SLOW: 10 },
+    },
+    12: { 9: { STUN: 20, chance: 0.2 } },
+    13: {
+      1: { power: 60 },
+      2: { area: 2 },
+      3: { repeat: 1 },
+      4: { power: 30, FREEZE: 20 },
+      5: { first: 100 },
+    },
+    14: { 1: { power: 60 }, 6: { first: 200 }, 7: { targets: 2 } },
+    15: { 1: { splash: 80 }, 2: { area: 1.8 }, 7: { first: 80 } },
+    16: {
+      1: { repeat: 2 },
+      3: { power: 240, push: 3, targets: 1 },
+      4: { power: 120 },
+      6: { repeat: 1 },
+      8: { targets: 8, power: 30 },
+      9: { targets: 3 },
+    },
+    17: { 1: { power: 60 } },
+    18: {
+      1: { power: 60 },
+      2: { area: 1.5, power: 120 },
+      4: { power: 30, STUN: 20 },
+    },
+    19: { 1: { power: 60 }, 2: { area: 2 } },
+    23: {
+      1: { power: 60 },
+      6: { area: 1.8, targets: 4 },
+      7: { FREEZE: 10, chance: 0.1, deep: true },
+    },
+  };
+  const schools = [
+    "",
+    "bolt",
+    "wind",
+    "bolt",
+    "rock",
+    "rock",
+    "bolt",
+    "wind",
+    "bolt",
+    "arc",
+    "ice",
+    "arc",
+    "rock",
+    "ice",
+    "arc",
+    "fire",
+    "arc",
+    "fire",
+    "rock",
+    "fire",
+    "bolt",
+    "rock",
+    "arc",
+    "ice",
+  ];
+  const trees = [...catalog.trees, ...catalog.hard];
+  const integer = (n, min, max, fallback = min) =>
+    Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+  function config(obj = {}) {
+    const hm = obj.hm === true;
+    const slots = hm ? integer(obj.slots, 1, 5, 4) : 5;
+    const skills = [...new Set(Array.isArray(obj.skills) ? obj.skills : [])]
+      .filter((i) => integer(i, 1, hm ? 23 : 15, 0))
+      .slice(0, slots);
+    if (!skills.length) skills.push(10);
+    return {
+      hm,
+      slots,
+      skills,
+      stage: integer(obj.stage, 1, 20, 3),
+      seed: integer(obj.seed, 1, 99999999, 42),
+      waves: integer(obj.waves, 2, 12, 6),
+      reduction: hm ? integer(obj.reduction, 0, 85, 20) : 0,
+      limit: hm ? integer(obj.limit, 0, 11, 4) : 11,
+      level: integer(obj.level, 1, 40, 13),
+      target: integer(obj.target, -1, 4, -1),
+    };
+  }
+  function available(c, chosen) {
+    const options = [];
+    for (const i of c.skills) {
+      const t = trees[i - 1];
+      const has = (k) => {
+        const n = t.nodes[k - 1];
+        return n.linkedTree
+          ? c.skills.includes(n.linkedTree)
+          : n.linkedNode
+            ? chosen.includes(n.linkedNode.join("."))
+            : chosen.includes(i + "." + k);
+      };
+      for (const key of Object.keys(effects[i] || {})) {
+        const id = i + "." + key,
+          n = t.nodes[key - 1];
+        if (
+          !chosen.includes(id) &&
+          n.levelStatus !== "unclear" &&
+          !(n.level > c.level) &&
+          n.incoming.every(has) &&
+          !n.excludes.some(has)
+        )
+          options.push(id);
+      }
+    }
+    return options;
+  }
+  function card(id) {
+    const [i, k] = id.split(".").map(Number);
+    return trees[i - 1].nodes[k - 1];
+  }
+  function params(i, c, chosen) {
+    const [power, cd, targets, control, duration] = spells[i];
+    const p = {
+      i,
+      power: 100,
+      cd: 1,
+      targets,
+      area: 1,
+      repeat: 1,
+      first: 0,
+      splash: 0,
+      push: 1,
+      chance: 1,
+      vulnerable: 0,
+    };
+    if (control) p[control] = duration;
+    for (const id of chosen) {
+      const [a, b] = id.split(".").map(Number);
+      if (a !== i) continue;
+      for (const [key, v] of Object.entries(effects[a][b])) {
+        if (["cd", "area", "push", "chance", "deep"].includes(key)) p[key] = v;
+        else p[key] = (p[key] || 0) + v;
+      }
+    }
+    p.hit = power * (1 + (c.level - 1) * 0.025);
+    p.cooldown = Math.max(1, Math.round(cd * p.cd));
+    p.targets = Math.ceil(p.targets * p.area);
+    return p;
+  }
+  function rng(seed) {
+    let x = seed | 0;
+    return () => {
+      x = (Math.imul(x, 1664525) + 1013904223) | 0;
+      return (x >>> 0) / 4294967296;
+    };
+  }
+  function run(input, options = {}) {
+    const c = config(input),
+      encounter = rng(c.seed),
+      random = rng(c.seed ^ 0x54321),
+      draw = rng(c.seed ^ 0x26ab5c);
+    const capture = !!options.capture,
+      frames = [],
+      chosen = [],
+      decisions = [],
+      stats = {},
+      trail = [],
+      history = [];
+    let wall = 900,
+      maxWall = wall,
+      tick = 0,
+      wave = 0,
+      stopped = 0,
+      escaped = 0,
+      damage = 0,
+      kills = 0,
+      mobId = 0;
+    let mobs = [],
+      offers = [];
+    const skills = c.skills.map((i) => ({ ...params(i, c, chosen), ready: 0 }));
+    for (const p of skills)
+      stats[p.i] = { damage: 0, casts: 0, kills: 0, control: 0, blocked: 0 };
+    function frame() {
+      if (!capture) return;
+      frames.push({
+        tick,
+        wave,
+        wall,
+        maxWall,
+        kills,
+        damage,
+        mobs: mobs.map((m) => ({
+          id: m.id,
+          x: m.x,
+          y: m.y,
+          type: m.type,
+          hp: m.hp / m.max,
+          shield: m.shield,
+          cc: m.stop > tick || m.slow > tick,
+        })),
+        fx: trail.splice(0),
+      });
+    }
+    function spawn(boss) {
+      const type = boss
+          ? 5
+          : c.target < 0
+            ? Math.floor(encounter() * 5)
+            : c.target,
+        e = catalog.enemies[type];
+      const hp = Math.round(
+        (((90 + c.stage * 29 + wave * 23) * e.hp) / 100) *
+          (boss ? 3 : 1) *
+          (c.hm ? 1.32 : 1) *
+          (0.87 + encounter() * 0.26),
+      );
+      mobs.push({
+        type,
+        e,
+        id: ++mobId,
+        hp,
+        max: hp,
+        x: 0.1 + encounter() * 0.8,
+        y: 0,
+        speed: ((0.007 + c.stage * 0.00035) * e.speed) / 100,
+        shield: e.shields,
+        stop: 0,
+        slow: 0,
+        vulnerable: 0,
+        boss,
+      });
+    }
+    function cast(p) {
+      const stat = stats[p.i];
+      stat.casts++;
+      p.ready = tick + p.cooldown;
+      for (let r = 0; r < p.repeat; r++) {
+        let count = 0;
+        for (const m of mobs) {
+          if (m.hp <= 0) continue;
+          if (count >= p.targets) break;
+          const first = count++ === 0;
+          const resist = m.e.resistance[elementsBySchool[schools[p.i]]] || 0;
+          const raw =
+            ((p.hit * (p.power + (first ? p.first : p.splash))) / 100) *
+            (random() < 0.1 ? 1.65 : 1) *
+            (tick < m.vulnerable ? 1.25 : 1);
+          const potential = Math.round(
+            raw * (1 - c.reduction / 100) * (1 - resist / 100),
+          );
+          const dealt = m.shield ? 0 : Math.min(m.hp, potential);
+          if (m.shield) m.shield--;
+          stat.blocked +=
+            Math.max(0, Math.round(raw) - potential) + (dealt ? 0 : potential);
+          m.hp -= dealt;
+          damage += dealt;
+          stat.damage += dealt;
+          if (capture)
+            trail.push({ i: p.i, x: m.x, y: m.y, dealt, kill: m.hp === 0 });
+          if (m.hp === 0) {
+            kills++;
+            stat.kills++;
+            continue;
+          }
+          if (!dealt) continue;
+          if (p.vulnerable) m.vulnerable = tick + p.vulnerable;
+          if (random() > p.chance) continue;
+          for (const mode of ["FREEZE", "STUN", "SLOW", "PUSH"]) {
+            if (!p[mode] || (!p.deep && m.e.immune.includes(mode))) continue;
+            const len = Math.max(1, Math.round(p[mode] * (m.boss ? 0.45 : 1)));
+            if (mode === "PUSH") m.y = Math.max(0, m.y - len * p.push * 0.008);
+            else {
+              const k = mode === "SLOW" ? "slow" : "stop";
+              m[k] = Math.max(m[k], tick + len);
+            }
+            stat.control++;
+          }
+        }
+      }
+    }
+    for (wave = 1; wave <= c.waves; wave++) {
+      const count = 6 + wave + Math.floor(c.stage / 2),
+        gap = Math.max(5, 13 - Math.floor(c.stage / 3));
+      let next = 0;
+      for (let t = 0; t < 1500; t++) {
+        tick++;
+        if (next < count && t % gap === 0) {
+          spawn(++next === count && wave % 2 === 0);
+        }
+        mobs.sort((a, b) => b.y - a.y || a.id - b.id);
+        for (const p of skills)
+          if (p.ready <= tick && mobs.some((m) => m.hp > 0)) cast(p);
+        for (const m of mobs)
+          if (m.hp > 0) {
+            if (tick < m.stop) stopped++;
+            else m.y += m.speed * (tick < m.slow ? 0.35 : 1);
+            if (m.y >= 1) {
+              wall = Math.max(
+                0,
+                wall - Math.round(m.e.impact * (1 + c.stage * 0.05)),
+              );
+              escaped++;
+              m.hp = 0;
+            }
+          }
+        mobs = mobs.filter((m) => m.hp > 0);
+        frame();
+        if (!wall || (!mobs.length && next === count)) break;
+      }
+      if (mobs.length && wall) wall = 0;
+      history.push({ wave, tick, wall, kills, damage });
+      if (!wall) break;
+      if (wave === c.waves || chosen.length >= c.limit) continue;
+      const pool = available(c, chosen);
+      if (!pool.length) continue;
+      offers = [];
+      while (offers.length < 3 && pool.length)
+        offers.push(pool.splice(Math.floor(draw() * pool.length), 1)[0]);
+      const pick =
+        options.choices?.[chosen.length] ||
+        (!options.manual ? offers[0] : null);
+      if (!offers.includes(pick)) break;
+      decisions.push({ tick, offers, pick });
+      chosen.push(pick);
+      offers = [];
+      for (const p of skills) Object.assign(p, params(p.i, c, chosen));
+    }
+    return {
+      wall,
+      maxWall,
+      tick,
+      wave: Math.min(wave, c.waves),
+      damage,
+      kills,
+      stats,
+      stopped,
+      escaped,
+      won: wave > c.waves,
+      offers,
+      chosen,
+      decisions,
+      frames,
+      history,
+    };
+  }
+  return {
+    names,
+    trees,
+    spells,
+    schools,
+    config,
+    card,
+    params,
+    available,
+    run,
+    rng,
+  };
+})();
+</script>
+<script>
+const Lab = (() => {
+  const esc = (s) =>
+    String(s).replace(
+      /[&<>"']/g,
+      (v) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[v],
+    );
+  const read = (k, f) => {
+    try {
+      return JSON.parse(localStorage.getItem("lab." + k)) ?? f;
+    } catch {
+      return f;
+    }
+  };
+  const save = (k, v) => {
+    try {
+      localStorage.setItem("lab." + k, JSON.stringify(v));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  let c = Sim.config(read("active", { skills: [10, 13, 15], stage: 10 })),
+    speed = 5,
+    manual = true,
+    stop = () => {};
+  const tree = (i) => Sim.trees[i - 1];
+  const num = (k, title, min, max, value = c[k]) =>
+    `<label>${title}<input type="number" min="${min}" max="${max}" data-option="${k}" value="${value}"></label>`;
+  const select = (k, title, options, value = c[k]) =>
+    `<label>${title}<select data-option="${k}">${options.map(([i, name]) => `<option value="${i}" ${value === i ? "selected" : ""}>${esc(name)}</option>`).join("")}</select></label>`;
+  const btn = (action, title, cls = "") =>
+    `<button type="button" class="${cls}" data-act="${action}">${title}</button>`;
+  const each = (s, f) => main.querySelectorAll(s).forEach(f);
+  const skillList = () => Sim.trees.slice(0, c.hm ? 23 : 15);
+  const tabs = { lab: "Бой" };
+  function change(v) {
+    c = Sim.config({ ...c, ...v });
+    save("active", c);
+  }
+  function dispose() {
+    stop();
+    stop = () => {};
+  }
+  function shell(tab, body) {
+    dispose();
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 4.0</span></div>
+ <div class="switcher">${Object.entries(tabs)
+   .map(
+     ([k, name]) =>
+       `<a href="#${k}" ${tab === k ? 'aria-current="page"' : ""}>${name}</a>`,
+   )
+   .join("")}</div>
+ ${body}<details class="sheet"><summary>Условия эксперимента</summary><p>Учебная модель Doodle Lab от 16.12.2026. Уровни, здоровье, базовый урон, дальность, скорость, критические удары и состав волн экспериментальные. Один шаг равен 0,1 с. Атаки выбирают ближайших к стене врагов. Площадь и пробивание меняют лимит целей. Полёт на рисунке показывает уже рассчитанное попадание. Контроль боссов короче. В каждой второй волне появляется Страж.</p><p>Учитывается часть эффектов из атласа. Карты без правил расчёта не выпадают. При нехватке доступных карт выбор сокращается. Условия ХМ задаются вручную. Источник и точные формулировки смотрите в атласе. Результат относится только к симулятору.</p></details></section>`;
+  }
+  function settings() {
+    return `<section class="sheet"><div class="sub"><h2>Сценарий</h2><label class="inline"><input id="hm" type="checkbox" ${c.hm ? "checked" : ""}> ХМ</label></div>
+ <div class="fields">${num("stage", "Этап · 1–20", 1, 20)}${num("waves", "Волны · 2–12", 2, 12)}
+ ${num("level", "Ур. навыков", 1, 40)}${num("seed", "Seed", 1, 99999999)}
+ ${select("target", "Враги", [[-1, "Смешанные"], ...Sim.names.slice(0, 5).map((v, i) => [i, v])])}
+ ${c.hm ? num("slots", "Навыки · 1–5", 1, 5) + num("reduction", "Срез урона, %", 0, 85) + num("limit", "Лимит карт", 0, 11) : ""}</div>
+ <div class="sub"><h2>Навыки · ${c.skills.length}/${c.slots}</h2></div>
+ <div class="spells">${skillList()
+   .map(
+     (t) =>
+       `<button data-spell="${t.source}" aria-pressed="${c.skills.includes(t.source)}" title="${t.en}">${drawing(t.source)}${t.ru}</button>`,
+   )
+   .join("")}</div>
+ <small id="hint" role="status">Изменения перезапускают бой.</small></section>`;
+  }
+  function bindSettings(render) {
+    $("#hm").onchange = (e) => {
+      change({ hm: e.target.checked, slots: 4, reduction: 20, limit: 4 });
+      render();
+    };
+    each(
+      "[data-option]",
+      (el) =>
+        (el.onchange = () => {
+          const v = el.valueAsNumber ?? Number(el.value);
+          if (el.value === "" || !el.checkValidity() || !Number.isInteger(v)) {
+            el.value = c[el.dataset.option];
+            return;
+          }
+          change({ [el.dataset.option]: v });
+          render();
+        }),
+    );
+    each(
+      "[data-spell]",
+      (el) =>
+        (el.onclick = () => {
+          const i = +el.dataset.spell,
+            active = c.skills.includes(i);
+          if (active ? c.skills.length === 1 : c.skills.length >= c.slots) {
+            $("#hint").textContent = active
+              ? "Оставьте хотя бы один навык."
+              : "Сначала снимите один из навыков.";
+            return;
+          }
+          change({
+            skills: active ? c.skills.filter((x) => x !== i) : [...c.skills, i],
+          });
+          render();
+        }),
+    );
+  }
+  const colors = {
+    bolt: "#ffda61",
+    fire: "#ff8656",
+    wind: "#74efbf",
+    rock: "#ffc696",
+    ice: "#8adfff",
+    arc: "#eb9aff",
+  };
+  function paint(canvas, result, index) {
+    const ctx = canvas.getContext("2d"),
+      f = result.frames[index],
+      w = 620,
+      h = 410;
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    const fill = (color, x, y, ww, hh) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, ww, hh);
+    };
+    const dot = (x, y, r, color) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, 7);
+      ctx.fill();
+    };
+    const line = (color, width, ...coords) => {
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.moveTo(coords[0], coords[1]);
+      for (let j = 2; j < coords.length; j += 2)
+        ctx.lineTo(coords[j], coords[j + 1]);
+      ctx.stroke();
+    };
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "#182044");
+    grad.addColorStop(1, "#303761");
+    fill(grad, 0, 0, w, h);
+    for (let y = 0; y < 355; y += 35)
+      for (let x = 14; x < w; x += 37)
+        dot(x + (y % 2) * 18, y + 12, 1.4, "#ffffff28");
+    for (let i = 0; i < 34; i++) {
+      const x = (i * 157) % w,
+        y = (i * 83) % 340;
+      dot(x, y, 1 + Math.sin(f.tick * 0.05 + i), "#99cfff70");
+    }
+    for (let x = 0; x < w; x += 46) {
+      fill("#8886bd", x, 353, 44, 21);
+      fill("#c8c3f6", x, 353, 44, 4);
+      fill("#625f95", x - 23, 376, 44, 22);
+      fill("#afa8eb", x, 340, 23, 14);
+    }
+    fill("#101632", 0, 395, w, 15);
+    fill("#74efbf", 0, 396, (w * f.wall) / f.maxWall, 9);
+    ctx.lineCap = "round";
+    function enemy(m) {
+      const x = m.x * w,
+        y = 35 + m.y * 294;
+      ctx.save();
+      ctx.translate(x, y + 2 * Math.sin(f.tick * 0.4 + m.id));
+      if (m.type === 5) ctx.scale(1.35, 1.35);
+      dot(0, 4, 20, "#0f142c85");
+      const col = [
+        "#8be2ac",
+        "#d1a3ff",
+        "#dcb78f",
+        "#9fdcff",
+        "#ff936c",
+        "#ffd665",
+      ][m.type];
+      if (m.type === 1)
+        for (const d of [-1, 1])
+          line(
+            col,
+            6,
+            d * 10,
+            0,
+            d * 31,
+            -12 + 6 * Math.cos(f.tick),
+            d * 25,
+            6,
+          );
+      if (m.type === 5)
+        line(col, 6, -13, -10, -15, -24, 0, -13, 15, -24, 13, -10);
+      if (m.type === 2 || m.type === 3) {
+        ctx.rotate(0.2);
+        fill(col, -15, -15, 30, 30);
+        ctx.rotate(-0.2);
+      } else dot(0, 0, 17, col);
+      dot(-7, -8, 4, "#ffffff80");
+      for (const d of [-1, 1]) {
+        dot(6 * d, 1, 4.7, "#232446");
+        dot(6 * d - 1, 2, 1.5, "white");
+      }
+      if (m.cc || m.shield) {
+        ctx.strokeStyle = m.cc ? "#67e2ff" : "#f8e988";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, 7);
+        ctx.stroke();
+      }
+      fill("#131829", -17, -25, 34, 4);
+      fill("#99f8b4", -17, -25, 34 * m.hp, 4);
+      ctx.restore();
+    }
+    for (const m of f.mobs) enemy(m);
+    for (let j = Math.max(index - 4, 0); j <= index; j++)
+      for (const a of result.frames[j].fx) {
+        const x = a.x * w,
+          y = 35 + a.y * 294,
+          k = (index - j) / 5,
+          color = colors[Sim.schools[a.i]];
+        ctx.globalAlpha = 1 - k;
+        if (k < 0.4) {
+          line(
+            color,
+            3,
+            310,
+            332,
+            (x + 310) / 2 + Math.sin(a.i * 5) * 22,
+            (y + 332) / 2,
+            x,
+            y,
+          );
+          dot(x, y, 6, color);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, 5 + k * (a.kill ? 50 : 29), 0, 7);
+        ctx.stroke();
+        ctx.font = "800 18px sans-serif";
+        ctx.fillStyle = color;
+        ctx.fillText(a.dealt || "Щит", x + 8, y - 6 - 40 * k);
+        ctx.globalAlpha = 1;
+      }
+    dot(310, 345, 24, "#272152");
+    dot(310, 346, 15, "#f8d3b1");
+    dot(306, 347, 2, "#242343");
+    dot(314, 347, 2, "#242343");
+    ctx.fillStyle = "#a58afe";
+    ctx.beginPath();
+    ctx.moveTo(283, 340);
+    ctx.lineTo(316, 303);
+    ctx.lineTo(335, 340);
+    ctx.fill();
+    line("#ffe394", 5, 285, 340, 334, 340);
+  }
+  function report(r) {
+    return `<section class="sheet"><h2>${r.offers.length ? "Промежуточный итог" : r.won ? "Победа" : "Стена пала"} · ${(r.tick / 10).toFixed(1)} с</h2><p>${r.kills} уничтожено · ${r.escaped} прорвалось · ${r.damage} урона</p>
+ <div class="scroll"><table><thead><tr><th>Навык</th><th>Урон</th><th>DPS</th><th>Убито</th><th>Контроль</th></tr></thead><tbody>${Object.entries(
+   r.stats,
+ )
+   .map(
+     ([i, v]) =>
+       `<tr><td>${tree(i).ru}</td><td>${v.damage}</td><td>${((10 * v.damage) / r.tick).toFixed(1)}</td><td>${v.kills}</td><td>${v.control}</td></tr>`,
+   )
+   .join("")}</tbody></table></div>
+ <small>Контроль — число наложенных эффектов. Остановки суммарно по целям · ${(r.stopped / 10).toFixed(1)} с.</small>
+ <details><summary>Волны и карты</summary>${r.history.map((h) => `<p>${h.wave} · ${h.wall} HP · ${h.damage} урона · ${r.decisions.find((d) => d.tick === h.tick)?.pick ? Sim.card(r.decisions.find((d) => d.tick === h.tick).pick).ru : "—"}</p>`).join("")}</details></section>`;
+  }
+  function battle() {
+    shell(
+      "lab",
+      `<div class="labgrid"><div><section class="arena">
+ <div class="hud"><b id="wave"></b><b id="hp"></b><span id="clock"></span></div>
+ <canvas width="1240" height="820" aria-label="Бой на стене"></canvas>
+ <div class="hud"><span id="score"></span><span>Учебная модель</span></div>
+ <input id="timeline" aria-label="Шаг боя" type="range" min="0" value="0">
+ <div class="transport">${btn("play", "Старт", "btn")}${btn("redo", "Сначала")}${[1, 2, 5, 10].map((v) => btn("x" + v, "×" + v)).join("")}</div>
+ <label class="inline"><input type="checkbox" id="manual" ${manual ? "checked" : ""}> Выбирать улучшения между волнами</label>
+ </section><div id="picks"></div><div id="result"></div></div>${settings()}</div>`,
+    );
+    bindSettings(battle);
+    let timer = 0,
+      r = Sim.run(c, { capture: true, manual }),
+      pos = 0;
+    const play = $("[data-act=play]"),
+      slider = $("#timeline"),
+      canvas = $(".arena canvas");
+    function pause() {
+      clearInterval(timer);
+      timer = 0;
+      play.textContent = pos === r.frames.length - 1 ? "Повтор" : "Старт";
+    }
+    stop = pause;
+    function show() {
+      const f = r.frames[pos];
+      slider.max = r.frames.length - 1;
+      slider.value = pos;
+      $("#wave").textContent = "Волна " + f.wave + " / " + c.waves;
+      $("#hp").textContent = f.wall + " / " + f.maxWall + " HP";
+      $("#clock").textContent = (f.tick / 10).toFixed(1) + " с";
+      $("#score").textContent = f.kills + " убито · " + f.damage + " урона";
+      paint(canvas, r, pos);
+      const end = pos === r.frames.length - 1;
+      $("#result").hidden = $("#picks").hidden = !end;
+      if (!end) return;
+      pause();
+      $("#result").innerHTML = report(r);
+      $("#picks").innerHTML = r.offers.length
+        ? `<section class="sheet"><h2>Выберите карту</h2><div class="offers">${r.offers.map((id) => `<button data-pick="${id}">${drawing(+id.split(".")[0])}<b>${Sim.card(id).ru}</b><span>${Sim.card(id).effect}</span></button>`).join("")}</div></section>`
+        : "";
+      each(
+        "[data-pick]",
+        (el) =>
+          (el.onclick = () => {
+            r = Sim.run(c, {
+              capture: true,
+              manual,
+              choices: [...r.chosen, el.dataset.pick],
+            });
+            resume();
+          }),
+      );
+    }
+    function resume() {
+      pause();
+      if (pos >= r.frames.length - 1) pos = 0;
+      play.textContent = "Пауза";
+      timer = setInterval(() => {
+        pos++;
+        show();
+      }, 100 / speed);
+    }
+    function markSpeed() {
+      each("[data-act^=x]", (el) =>
+        el.setAttribute("aria-pressed", el.dataset.act === "x" + speed),
+      );
+    }
+    markSpeed();
+    show();
+    play.onclick = () => (timer ? pause() : resume());
+    slider.oninput = () => {
+      pause();
+      pos = +slider.value;
+      show();
+    };
+    $("[data-act=redo]").onclick = battle;
+    $("#manual").onchange = (e) => {
+      manual = e.target.checked;
+      battle();
+    };
+    each(
+      "[data-act^=x]",
+      (el) =>
+        (el.onclick = () => {
+          speed = +el.dataset.act.slice(1);
+          markSpeed();
+          if (timer) resume();
+        }),
+    );
+  }
+  return { battle, dispose };
+})();
+</script>
+<script>
 const $ = (s) => document.querySelector(s);
 const trees = catalog.trees,
   allTrees = [...trees, ...catalog.hard],
   main = $("main");
 const sections = {
   atlas: "Навыки",
+  lab: "Бой",
   calc: "Калькулятор",
   enemies: "Противники",
   gems: "Самоцветы",
@@ -8006,11 +9077,13 @@ function updates() {
 
 let current = "";
 function route() {
+  Lab.dispose();
   const [page, key, card] = location.hash.slice(1).split("/");
   const t = (page === "skill" ? allTrees : trees)[+key - 1] || trees[0];
   const id = t.nodes[+card - 1]?.id;
   const pages = {
     atlas,
+    lab: Lab.battle,
     hard: () => atlas(true),
     upgrade: upgrades,
     calc: () => calculator(t, id),

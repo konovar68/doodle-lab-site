@@ -23,6 +23,7 @@ jobs:
         run: |
           test -s public/index.html
           python build.py
+          node tests/simulation.cjs
           for script in public/*.js; do node --check "$script"; done
           cd public/files
           sha256sum --check SHA256SUMS
