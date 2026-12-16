@@ -154,3 +154,12 @@ with sync_playwright() as pw:
     page.fill("#aiLimits [name=limit]","3")
     page.click("#aiLimits button")
     assert page.input_value("#aiLimits [name=limit]")=="3"
+
+    page.click("#aiAdd")
+    page.locator("#aiCards select").first.select_option("1.1")
+    page.click("#aiCards [data-ok]")
+    page.click("#aiCards summary")
+    page.select_option("[data-alt]","1.5")
+    page.click("[data-test-alt]")
+    assert "/12" in page.inner_text("[data-alt-result]")
+    assert not errors,errors

@@ -1935,9 +1935,12 @@ const AICoach = (() => {
         d.problems,
         d.foe,
         d.scenario,
+        stageOf(r),
+        r.offers.map((o) => [o.at, o.key, !!o.confirmed]),
       ]);
       if (key !== r.trialKey) {
         r.trial = null;
+        r.missed = new Map();
         r.trialKey = key;
       }
       $("Review").insertAdjacentHTML(
@@ -2004,7 +2007,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 46.0 · " + title,
+      "Doodle AI Coach 47.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2030,6 +2033,7 @@ const AICoach = (() => {
         ? ["Приблизительный прогноз симулятора", ...simulationText(r.trial)]
         : ["Сравнение замен не запускалось."]),
       "",
+      ...(r.missed?.values() || []),
       ...moments(r).map((x) => stamp(x.at) + " · " + x.text),
       "События · время записи",
       ...r.events.map((e) => stamp(e.at) + " · " + e.text + " · " + e.source),
@@ -2091,7 +2095,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 46.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 47.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2111,7 +2115,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-46.0.txt",
+            "Doodle-Coach-47.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -2655,6 +2659,125 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { moments });
+
+  function cardAlternatives(c, offers, i) {
+    const o = offers[i];
+    const past = offers.slice(0, i).filter((x) => x.confirmed);
+    if (!o?.confirmed || past.length !== i) return [];
+    const result = confirmed({ ...c, normalOnly: !c.hm }, [...past, o]);
+    if (result.problems.length) return [];
+    const { config } = result;
+    const path = result.path.slice(0, o.key.startsWith("s") ? undefined : -1);
+    const tree = parseInt(o.key.slice(1), 10);
+    if (o.key.startsWith("s")) {
+      if (past.some((x) => parseInt(x.key.replace(/^s/, ""), 10) === tree))
+        return [];
+      return Sim.trees
+        .filter(
+          (t) =>
+            !config.skills.includes(t.source) && (config.hm || t.source <= 15),
+        )
+        .map((t) => ({
+          key: "s" + t.source,
+          build: config,
+          path,
+          alt: Sim.config({
+            ...config,
+            skills: config.skills.map((i) => (i === tree ? t.source : i)),
+          }),
+          altPath: path,
+        }));
+    }
+    const legal = Sim.available(config, path);
+    if (!legal.includes(o.key)) return [];
+    return legal
+      .filter((key) => key !== o.key)
+      .map((key) => ({
+        key,
+        build: config,
+        path: result.path,
+        alt: config,
+        altPath: [...path, key],
+      }));
+  }
+  stages.push({
+    render(r) {
+      const { $, offers, diagnosis: d } = r;
+      if (!stageOf(r) || stageOf(r) > 100) return;
+      const c = Sim.config({
+        ...d.config,
+        ...(d.foe ? { trial: d.foe, arena: null } : {}),
+      });
+      $("Cards")
+        .querySelectorAll("details")
+        .forEach((el, i) => {
+          const o = offers[i];
+          if (!o.confirmed) return;
+          const alternatives = cardAlternatives(c, offers, i);
+          if (!alternatives.length) {
+            el.insertAdjacentHTML(
+              "beforeend",
+              "<p>Для сравнения нужны подтверждённые предыдущие меню и доступные в модели карты.</p>",
+            );
+            return;
+          }
+          const offered = alternatives.filter((a) => o.keys.includes(a.key));
+          const other = alternatives.filter((a) => !o.keys.includes(a.key));
+          const list = (rows) =>
+            rows
+              .map((a) => `<option value="${a.key}">${label(a.key)}</option>`)
+              .join("");
+          el.insertAdjacentHTML(
+            "beforeend",
+            `<div><h3>Что было бы при другом выборе?</h3>
+        <p>Сверьте вариант с кадром. Модель сравнит 12 пар боёв с навыками к этому моменту без дальнейшей прокачки.</p>
+        <select aria-label="Другая карта" data-alt><option value="">Выберите карту из меню</option>${offered.length ? `<optgroup label="Распознано">${list(offered)}</optgroup>` : ""}<optgroup label="Указать вручную">${list(other)}</optgroup></select>
+        <button data-test-alt>Сравнить карты</button><p role="status" data-alt-result>${r.missed.get(i) || ""}</p></div>`,
+          );
+          const display = el.querySelector("[data-alt-result]");
+          el.querySelector("[data-test-alt]").onclick = () => {
+            const a = alternatives.find(
+              (x) => x.key === el.querySelector("[data-alt]").value,
+            );
+            if (!a) {
+              display.textContent = "Выберите карту из меню.";
+              return;
+            }
+            const before = Planner.evaluate(a.build, 12, {
+              path: a.path,
+              fixed: true,
+            });
+            const after = Planner.evaluate(a.alt, 12, {
+              path: a.altPath,
+              fixed: true,
+            });
+            const delta =
+              after.wins - before.wins ||
+              Math.round((after.wall - before.wall) * 100);
+            const text =
+              stamp(o.at) +
+              " · " +
+              label(o.key) +
+              " · " +
+              score(before) +
+              " против " +
+              label(a.key) +
+              " · " +
+              score(after) +
+              ". " +
+              (delta > 0
+                ? "Альтернатива лучше в этой серии."
+                : delta < 0
+                  ? "Ваш выбор лучше в этой серии."
+                  : "Явной разницы нет.");
+            r.missed.set(i, text);
+            display.textContent = text;
+            r.refreshReport();
+          };
+        });
+    },
+  });
+  Object.assign(api, { cardAlternatives });
   // MORE
   return api;
 })();

@@ -248,3 +248,16 @@ assert.ok(A.enemyRisk(6, Sim.config()).effects.includes("оглушение"));
   assert.equal(row.from, 6);
   assert.equal(row.to, 9);
 }
+
+{
+  const cards = [{ key: "1.1", confirmed: true }];
+  const opts = A.cardAlternatives(Sim.config(), cards, 0);
+  assert.ok(opts.some((x) => x.key === "1.5"));
+  assert.ok(!opts.some((x) => x.key === "1.2"));
+  assert.deepEqual(A.cardAlternatives(Sim.config(), [{}, ...cards], 1), []);
+  assert.equal(
+    A.cardAlternatives(Sim.config(), [{ key: "s1", confirmed: true }], 0)
+      .length,
+    14,
+  );
+}
