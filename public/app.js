@@ -29,7 +29,7 @@ function atlas() {
   main.innerHTML = `<section class="hero">
  <img src="assets/mage.svg" alt="">
  <div class="intro"><h1>Атлас навыков</h1>
- <p>15 навыков, 174 улучшения и интерактивные схемы</p>
+ <p>15 навыков и 174 улучшения · <a class="benefit" href="#updates">Источники</a></p>
  <label class="search">${icon("search", 23)}<input type="search" placeholder="Найти навык или улучшение…" aria-label="Поиск по русским и английским названиям"><kbd>/</kbd></label></div>
  </section>
  <div class="toolbar"><div class="filters">${Object.entries(elements)
@@ -101,7 +101,7 @@ function results() {
           active = marked.has(i);
         return `<article class="card" style="--ink:${elements[k][1]}">
    <a href="#skill/${i}${n ? "/" + n.id : ""}"><div class="art">${drawing(i)}</div>
-   <div><h3>${(n || t).ru}</h3><div class="en">${n ? t.ru : t.en}</div></div>
+   <div><h3>${(n || t).ru}</h3><div class="en">${n ? t.ru : t.en}</div>${n ? badge(n) : ""}</div>
    <div class="line"><span>${icon("branch", 16)}${n ? n.effect : `${m} ${m % 10 === 1 && m !== 11 ? "улучшение" : m % 10 >= 2 && m % 10 <= 4 && (m < 12 || m > 14) ? "улучшения" : "улучшений"}`}</span>${icon("go")}</div></a>
    <button class="mark" data-id="${i}" aria-pressed="${active}" aria-label="${active ? "Убрать из избранного" : "В избранное"} · ${t.ru}">${icon("bookmark", 20)}</button>
    </article>`;
@@ -129,15 +129,19 @@ function results() {
 }
 function skill(t, id) {
   const i = t.source;
-  const path = `charts/${t.kind.toLowerCase()}.svg`;
-  main.innerHTML = `${back}<div class="title">${drawing(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div>${button("#calc/" + i, icon("calc") + " Рассчитать билд")}</div>
+  const file = t.kind.toLowerCase() + ".svg";
+  const path = document.documentElement.hasAttribute("data-offline")
+    ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(charts[t.kind])
+    : "charts/" + file;
+  main.innerHTML = `${back}<div class="title">${drawing(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div>${button("#calc/" + i, icon("calc") + " Проверить сочетания")}</div>
+ <div class="summary"><p>${t.description}</p>${references("base", ...(i === 1 ? ["june"] : []), t.guide)}<a class="benefit" href="#updates">Как читать схемы · 2023–2024 →</a></div>
  <section class="sheet chart">
  <div class="sub"><b>Нажмите на блок, чтобы узнать эффект</b>
  <div class="controls"><button aria-label="Уменьшить" id="minus">−</button><button id="fit">По ширине</button><button aria-label="Увеличить" id="plus">+</button>
- <a href="${path}" download aria-label="Скачать SVG">${icon("download")}</a></div></div>
- <div id="graph"><img alt="Дерево навыка" src="${path}"></div></section>
+ <a href="${path}" download="${file}" aria-label="Скачать SVG">${icon("download")}</a></div></div>
+ <div id="graph"></div></section>
  <div id="detail" class="sheet" aria-live="polite"></div><h2>Все блоки схемы</h2>
- <div class="grid nodes">${t.nodes.map((n) => `<a href="#skill/${i}/${n.id}" class="sheet" data-node="${n.id}"><b>${n.ru}</b><div class="en">${n.en}</div><span class="effect">${n.effect}</span></a>`).join("")}</div>`;
+ <div class="grid nodes">${t.nodes.map((n) => `<a href="#skill/${i}/${n.id}" class="sheet" data-node="${n.id}"><b>${n.ru}</b><div class="en">${n.en}</div>${badge(n)}<div class="node-label">${n.effect}</div></a>`).join("")}</div>`;
   const graph = $("#graph");
   let zoom = 1;
   function resize(factor) {
@@ -192,10 +196,11 @@ function detail(t, id) {
   const other = n.linkedTree || n.linkedNode?.[0];
   $("#detail").innerHTML =
     `<div class="sub"><h2>${n.ru}</h2><b>${level}</b></div>
- <div class="en">${n.en}</div><span class="effect">${n.effect}${n.example ? " · " + n.example : ""}</span>
+ <div class="en">${n.en}</div>${badge(n)}<div class="node-label">${n.effect}</div>
  <p>${n.detail}</p>
- ${n.incoming.length ? `<p>Требуется ${n.incoming.map(link).join(" + ")}</p>` : ""}
- ${next.length ? `<p>Открывает ${next.map(link).join(", ")}</p>` : ""}
+ ${references(...n.refs, t.guide)}
+ ${n.incoming.length ? `<p>По схеме перед этой картой · ${n.incoming.map(link).join(" + ")}</p>` : ""}
+ ${next.length ? `<p>Далее по схеме · ${next.map(link).join(", ")}</p>` : ""}
  ${n.excludes.length ? `<p class="warn">Несовместимо с ${n.excludes.map(link).join(", ")}</p>` : ""}
  ${["FIREBLAST", "SERIAL_FIREBALLS"].includes(n.perk) ? "<p>Огненный взрыв и серия совместимы с уровня 25 по допущению модели.</p>" : ""}
  <div class="actions">${other ? button(`#skill/${other}` + (n.linkedNode ? "/" + n.linkedNode[1] : ""), trees[other - 1].ru + " ↗") : n.perk ? button(`#calc/${t.source}/${n.id}`, "Проверить сочетание") : ""}
@@ -233,34 +238,17 @@ function blocked(t, ids, level) {
     for (const k of n.excludes)
       if (ids.has(k)) return `Несовместимы «${n.ru}» и «${t.nodes[k - 1].ru}»`;
   }
-  if (
-    t.kind === "FIRE" &&
-    level < 25 &&
-    ["FIREBLAST", "SERIAL_FIREBALLS"].every((p) =>
-      t.nodes.some((n) => n.perk === p && ids.has(n.id)),
-    )
-  )
+  if (level < 25 && firePair(t, ids))
     return "Огненный взрыв и серия совместимы с уровня 25 по допущению модели";
   return "";
 }
-function stats(t, ids) {
-  const s = t.stats;
-  const result = {
-    DAMAGE: s.power,
-    HASTE: s.cooldown,
-    SHOTS: s.technique.shots,
-    RADIUS: Math.round(s.radius * 100),
-    STUN: s.technique.stun,
-    FREEZE: s.freeze,
-    PUSH: s.technique.push,
-    PIERCE: s.technique.pierce,
-    BURN: s.technique.burn,
-  };
-  for (const n of unique(t))
-    if (ids.has(n.id))
-      result[n.modifier] += n.amount * (n.modifier === "HASTE" ? -1 : 1);
-  result.HASTE = Math.max(1, result.HASTE);
-  return result;
+function firePair(t, ids) {
+  return (
+    t.kind === "FIRE" &&
+    ["FIREBLAST", "SERIAL_FIREBALLS"].every((p) =>
+      t.nodes.some((n) => n.perk === p && ids.has(n.id)),
+    )
+  );
 }
 function calculator(t, id) {
   const i = t.source;
@@ -270,13 +258,13 @@ function calculator(t, id) {
   main.innerHTML =
     heading(
       "Калькулятор улучшений",
-      "Выберите цель. Калькулятор добавит обязательные карты и покажет, какие ещё навыки нужно включить в приложении.",
+      "Выберите цель. Калькулятор добавит все карты по входящим стрелкам и проверит совместимость по схеме. Урон не рассчитывается.",
     ) +
     `<div class="columns"><div class="sheet"><div class="configs"><label>Навык<select id="spell">${trees.map((v) => `<option value="${v.source}" ${v === t ? "selected" : ""}>${v.ru}</option>`).join("")}</select></label>
  <label>Уровень<select id="level">${Array.from({ length: 30 }, (_, j) => `<option>${j + 1}</option>`).join("")}</select></label></div>
  <div id="options"></div></div>
  <aside class="sheet"><div class="sub"><h2>Итог</h2><button id="reset">Сбросить</button></div><div id="total" aria-live="polite"></div>
- <p class="hint">Базовые параметры Doodle Lab до множителей героя, уровня и защиты. Уровень здесь влияет на доступность карт. Лимиты ХМ не применяются.</p>
+ <p class="hint">Уровень влияет на доступность карт. Карты с неразборчивым порогом отключены. Ограничения сложного режима не учитываются. <a href="#updates">Источники и допущения</a></p>
  <a href="#skill/${i}">Посмотреть схему →</a></aside></div>`;
   const level = $("#level");
   level.value = 30;
@@ -293,35 +281,25 @@ function calculator(t, id) {
         const selected = ids.has(n.id);
         const issue = blocked(t, pathTo(t, n.id, new Set(ids)), +level.value);
         return `<label class="choice"><input type="checkbox" value="${n.id}" ${selected ? "checked" : ""} ${issue ? "disabled" : ""}>
-   <span><b>${n.ru}</b> ${n.level ? `· Ур. ${n.level}` : ""}<br>${n.effect}${issue ? `<span class="warn">${issue}</span>` : ""}</span></label>`;
+   <span><b>${n.ru}</b> ${n.level ? `· Ур. ${n.level}` : ""}<br>${n.effect}${n.status === "unknown" ? "" : " · " + evidence[n.status]}${issue ? `<span class="warn">${issue}</span>` : ""}</span></label>`;
       })
       .join("");
-    const base = stats(t, new Set()),
-      now = stats(t, ids);
-    const fields = {
-      DAMAGE: ["Сила удара"],
-      HASTE: ["Период", 20, " с"],
-      SHOTS: ["Снаряды"],
-      RADIUS: ["Радиус", 100, " поля"],
-      STUN: ["Оглушение", 20, " с"],
-      FREEZE: ["Заморозка", 20, " с"],
-      PUSH: ["Отброс", 1, "% пути"],
-      PIERCE: ["Доп. цели"],
-      BURN: ["Горение", 1, "%/с"],
-    };
-    const external = t.nodes.filter(
-      (n) => ids.has(n.id) && (n.linkedTree || n.linkedNode),
-    );
+
+    const chosen = [...ids].map((k) => t.nodes[k - 1]);
+    const cards = chosen.filter((n) => !n.linkedTree && !n.linkedNode);
+    const external = chosen.filter((n) => n.linkedTree || n.linkedNode);
+    const gate = Math.max(0, ...cards.map((n) => n.level || 0));
     $("#total").innerHTML =
       (reason ? `<p class="warn">${reason}. Выбор сброшен.</p>` : "") +
-      `<p>Карт в ветке · ${ids.size - external.length}</p>` +
-      Object.entries(fields)
-        .map(([k, [name, d = 1, unit = ""]]) => {
-          const val = (x) => (x[k] / d).toLocaleString("ru") + unit;
-          if (!base[k] && !now[k]) return "";
-          return `<div class="stat"><span>${name}</span><b>${now[k] === base[k] ? val(now) : `${val(base)} → <em>${val(now)}</em>`}</b></div>`;
-        })
-        .join("") +
+      `<p>Карт в ветке · ${cards.length}</p>` +
+      (cards.length
+        ? `<ol class="route">${cards.map((n) => `<li><a href="#skill/${i}/${n.id}">${n.ru}</a>${n.level ? ` · Ур. ${n.level}` : ""}</li>`).join("")}</ol>`
+        : "<p>Отметьте улучшение, чтобы увидеть путь к нему.</p>") +
+      (firePair(t, ids)
+        ? `<p>Совместимость с уровня 25 по допущению калькулятора.</p>`
+        : gate
+          ? `<p>Самый высокий указанный порог · ур. ${gate}</p>`
+          : "") +
       (external.length
         ? `<p>Также требуется</p>${external.map((n) => `<a class="need" href="#skill/${n.linkedNode?.join("/") || n.linkedTree}">${n.ru} ↗</a>`).join("")}`
         : "");
@@ -398,22 +376,17 @@ function enemies() {
       .join("")}</div>`;
 }
 function gems() {
-  const info = {
-    RUBY: ["Рубин", "Атака", "attack", "#e4446b"],
-    JADE: ["Нефрит", "Прочность стены", "wall", "#0a9c87"],
-    OPAL: ["Опал", "Шанс крита", "crit", "#8065e9"],
-  };
+  const examples = [
+    ["Рубин", "Атака", "#e4446b"],
+    ["Нефрит", "Прочность стены", "#0a9c87"],
+    ["Опал", "Шанс критического удара", "#8065e9"],
+  ];
   main.innerHTML =
     heading(
       "Самоцветы",
-      "Бонусы за один камень в свободном гнезде предмета. Значения из базового профиля Doodle Lab.",
+      "Примеры из симулятора Doodle Lab. В игре названия и свойства камней могут отличаться.",
     ) +
-    `<div class="grid">${Object.entries(info)
-      .map(([gem, [name, label, key, color]]) => {
-        const amount = catalog.gems[gem][key];
-        return `<section class="sheet"><span style="color:${color}">${icon("gems", 52)}</span><h2>${name}</h2><p>${label}</p><div class="effect">+${amount}${key === "crit" ? " п. п." : ""}</div></section>`;
-      })
-      .join("")}</div>`;
+    `<div class="grid">${examples.map(([name, label, color]) => `<section class="sheet"><span style="color:${color}">${icon("gems", 52)}</span><h2>${name}</h2><p>${label}</p></section>`).join("")}</div>`;
 }
 function downloads() {
   const file = (suffix, title) =>
@@ -424,18 +397,55 @@ function downloads() {
       "Версия 3.1.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · 8,5 МБ")}${file("armeabi-v7a.apk", "ARM 32 · 8,2 МБ")}
- <p class="hint">Тестовая сборка с отладочной подписью. Устанавливается отдельно от основной версии. Включено распознавание текста.</p></section>
+ <p class="hint">В APK 3.1 остались экспериментальные прибавки. Обновлённые описания доступны на сайте и в файлах справочника. Тестовая сборка с отладочной подписью. Устанавливается отдельно от основной версии. Включено распознавание текста.</p></section>
  <section class="sheet"><h2>Схемы и описания</h2>${file("diagrams.pdf", "Все схемы · PDF")}${file("PNG.zip", "15 изображений · ZIP")}${file("guide.html", "Офлайн-справочник · HTML")}</section>
  <section class="sheet"><h2>Проверка файлов</h2><p>Сравните контрольную сумму скачанного файла со значением из списка.</p><a href="files/SHA256SUMS">Суммы SHA-256 ↗</a></section></div>`;
 }
-function updates() {
-  main.innerHTML =
-    heading("История версий", "Изменения в приложении и на сайте Doodle Lab.") +
-    `<section class="sheet"><h2>3.1 · Атлас навыков</h2><p>Добавлены 15 схем и 174 карты. Поиск понимает русские и английские названия. На сайте доступны избранное и расчёт характеристик для сочетаний карт.</p>
- <h2>3.0 · Исследования</h2><p>Появились повторы боёв, сравнение билдов и распознавание текста на устройстве.</p>
- <h2>2.0 · Противники</h2><p>Добавлены шесть видов противников, сопротивления, щиты и ограничения сложного режима.</p>
- <h2>Источники и допущения</h2><p>Названия и связи перенесены с 15 схем Advanced Skill Info. Версия игры неизвестна. Переводы рабочие. Модель требует все входящие связи. Десять неясных порогов уровня исключены из расчётов. Сочетание Fireblast и Serial Fireballs разрешено с 25-го уровня по допущению модели.</p><p>Бонусы, противники и самоцветы описывают экспериментальный баланс Doodle Lab 3.1.0. Данные сверены с моделью ${catalog.reviewed}.</p></section>`;
+
+const evidence = {
+  screen: "Снимок игры",
+  patch: "Обновление 2024 года",
+  community: "По данным сообщества",
+  name: "По названию",
+  scheme: "По схеме",
+  unknown: "Только название и связи",
+};
+function badge(n) {
+  return `<span class="badge ${n.status}">${evidence[n.status]}</span>`;
 }
+function references(...keys) {
+  return `<div class="refs">${[...new Set(keys)]
+    .map((key) => {
+      const ref = catalog.sources[key];
+      return `<a href="${ref.url}" target="_blank" rel="noopener noreferrer">${ref.title} <span aria-hidden="true" style="font-family:sans-serif">↗</span></a>`;
+    })
+    .join("")}</div>`;
+}
+function updates() {
+  const highlights = trees.flatMap((t) =>
+    unique(t)
+      .filter((n) => ["screen", "patch", "community"].includes(n.status))
+      .map((n) => ({ t, n })),
+  );
+  main.innerHTML =
+    back +
+    heading(
+      "Источники и проверка",
+      "Схемы и описания относятся к материалам 2023–2024 годов. Версия игры на снимках неизвестна. В текущей версии эффекты могут отличаться.",
+    ) +
+    `<section class="sheet"><h2>Как читать атлас</h2>
+    <p>Снимки игры и заметки об обновлениях показывают, как работал навык на дату публикации. Изменения между версиями не считаются прибавкой за выбор карты. Сведения сообщества отмечены отдельно.</p>
+    <p>Если известно только название, в карточке указано возможное направление улучшения. Схемы Advanced Skill Info показывают связи, уровни и несовместимости. По ним нельзя вычислить урон. Переводы названий рабочие.</p>
+    <p>Калькулятор учитывает все входящие стрелки. По схемам не всегда понятно, достаточно ли одной. Четыре карты с неразборчивым уровнем отключены. Запрет сочетания Огненного взрыва и Серии огненных шаров до уровня 25 принят для расчёта.</p>
+    ${references("base", "guide1", "guide2", "guide3", "guide4")}</section>
+    <h2 class="group-title">Карты с дополнительными источниками</h2>
+    <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
+    <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>3.1 · Атлас навыков</h2><p>В веб-справочнике пересмотрены 174 улучшения. Вместо экспериментальных прибавок показаны описания с источниками. Калькулятор проверяет доступность карт и их сочетания. Противники и самоцветы остаются примерами из симулятора.</p>
+    <h2>3.0 · Исследования</h2><p>Появились повторы боёв, сравнение билдов и распознавание текста на устройстве.</p>
+    <h2>2.0 · Противники</h2><p>Добавлены шесть видов противников, сопротивления, щиты и ограничения сложного режима.</p></section>`;
+}
+
 let current = "";
 function route() {
   const [page, key, card] = location.hash.slice(1).split("/");

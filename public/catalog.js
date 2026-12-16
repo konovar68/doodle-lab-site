@@ -1,9 +1,8 @@
 const catalog = {
-  "source": "Advanced Skill Info · 15 пользовательских изображений в порядке получения",
+  "source": "Advanced Skill Info · 15 схем 2023–2024 годов",
   "reviewed": "2026-12-16",
   "gameVersion": "UNKNOWN",
   "status": "TRANSCRIBED",
-  "simulationStatus": "EXPERIMENTAL",
   "doodleLab": "3.1.0",
   "legend": {
     "source": "Номер изображения с единицы",
@@ -13,16 +12,15 @@ const catalog = {
     "level": "Число на подписи Lv. Не является порогом Hard Mode. null означает отсутствие надёжно прочитанного порога.",
     "levelStatus": "shown — прочитано, unclear — требуется проверка, unmarked — не подписано",
     "ru": "Рабочий перевод",
-    "possibleKind": "Ближайшее соответствие в модели 3.0 по названию. Не означает совпадения механики.",
     "linkedTree": "Ссылка на другую схему по названию",
-    "linkedNode": "Другой блок с таким же названием [схема, блок]."
+    "linkedNode": "Другой блок с таким же названием [схема, блок].",
+    "status": "screen — снимок игры, patch — заметки обновлений, community — сведения сообщества, name — по названию, scheme — связи на схеме, unknown — нет данных"
   },
   "trees": [
     {
       "source": 1,
       "en": "Lightning Chain",
       "ru": "Цепная молния",
-      "possibleKind": "CHAIN",
       "nodes": [
         {
           "id": 1,
@@ -34,11 +32,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "HIGH_PRESSURE_ELECTRIC_SHOCK",
-          "modifier": "STUN",
-          "amount": 5,
-          "effect": "Оглушение +0,25 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0 с → 0,25 с"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 2,
@@ -52,11 +49,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "PLASMA_BLAST",
-          "modifier": "RADIUS",
-          "amount": 10,
-          "effect": "Радиус +0,1 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,4 → 0,5"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 3,
@@ -70,11 +66,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "PLASMA_VOLTAGE",
-          "modifier": "DAMAGE",
-          "amount": 10,
-          "effect": "Сила удара +10",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "32 → 42"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 4,
@@ -88,11 +83,12 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "SYMPATHETIC_ELECTRIC_SHOCK",
-          "modifier": "STUN",
-          "amount": 7,
-          "effect": "Оглушение +0,35 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,25 с → 0,6 с"
+          "effect": "Условный эффект",
+          "detail": "В июне 2024 года карте добавили срабатывающий эффект. Условие срабатывания и его длительность в заметке не раскрыты.",
+          "status": "patch",
+          "refs": [
+            "shock"
+          ]
         },
         {
           "id": 5,
@@ -104,11 +100,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "LIGHTNING_DMG_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 8,
-          "effect": "Сила удара +8",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "32 → 40"
+          "effect": "Повышение урона",
+          "detail": "В названии заявлено усиление урона. Величина бонуса, база расчёта и порядок суммирования неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 6,
@@ -120,11 +115,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "FORKED_LIGHTNING",
-          "modifier": "PIERCE",
-          "amount": 2,
-          "effect": "Доп. цели +2",
-          "detail": "Дополнительные цели на линии пробития или прыжки цепи при наличии целей.",
-          "example": "3 → 5"
+          "effect": "Ветвление разряда",
+          "detail": "Название указывает на разветвление молнии. Сколько ветвей образуется и как распределяется урон, неизвестно.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 7,
@@ -136,11 +130,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "LIGHTNING_EXTENSION",
-          "modifier": "RADIUS",
-          "amount": 10,
-          "effect": "Радиус +0,1 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,4 → 0,5"
+          "effect": "Путь к Проводимости",
+          "detail": "Улучшение ведёт к Проводимости тока. По названию нельзя установить, меняется ли дальность разряда или число переходов.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 8,
@@ -155,11 +148,12 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "CURRENT_CONDUCTION",
-          "modifier": "PIERCE",
-          "amount": 3,
-          "effect": "Доп. цели +3",
-          "detail": "Дополнительные цели на линии пробития или прыжки цепи при наличии целей.",
-          "example": "3 → 6"
+          "effect": "−60% урона · бьёт по пути",
+          "detail": "Урон цепной молнии снижается на 60%, зато разряд поражает и врагов на пути между целями. На снимке нет фиксированного числа дополнительных целей.",
+          "status": "screen",
+          "refs": [
+            "chain"
+          ]
         },
         {
           "id": 9,
@@ -171,8 +165,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 3,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 10,
@@ -186,36 +182,20 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "LIGHTNING_MAGIC_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 16,
-          "effect": "Сила удара +16",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "32 → 48"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         }
       ],
       "kind": "CHAIN",
-      "stats": {
-        "kind": "CHAIN",
-        "power": 32,
-        "cooldown": 30,
-        "radius": 0.4,
-        "freeze": 0,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 3,
-          "burn": 0,
-          "stun": 0,
-          "push": 0
-        }
-      }
+      "description": "Молния перескакивает между врагами и наносит урон в три этапа. С июня 2024 года при нехватке целей она может возвращаться к уже поражённым врагам.",
+      "guide": "guide3"
     },
     {
       "source": 2,
       "en": "Hurricane",
       "ru": "Ураган",
-      "possibleKind": null,
       "nodes": [
         {
           "id": 1,
@@ -227,11 +207,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "HURRICANE_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 7,
-          "effect": "Сила удара +7",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "23 → 30"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 2,
@@ -243,11 +222,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "MULTI_HURRICANE",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Несколько вихрей",
+          "detail": "Название указывает на несколько вихрей. Условия их появления и урон каждого требуют проверки.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 3,
@@ -261,11 +239,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "MULTI_HURRICANE_2",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "2 → 3"
+          "effect": "Несколько вихрей",
+          "detail": "Название указывает на несколько вихрей. Условия их появления и урон каждого требуют проверки.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 4,
@@ -275,15 +252,14 @@ const catalog = {
           "incoming": [
             3
           ],
-          "level": null,
-          "levelStatus": "unclear",
+          "level": 5,
+          "levelStatus": "shown",
           "excludes": [],
           "perk": "MULTI_HURRICANE_II",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "3 → 4"
+          "effect": "Несколько вихрей",
+          "detail": "Название указывает на несколько вихрей. Условия их появления и урон каждого требуют проверки.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 5,
@@ -295,11 +271,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "HURRICANE_RAID",
-          "modifier": "HASTE",
-          "amount": 3,
-          "effect": "Период −0,15 с",
-          "detail": "Перезарядка ускоряется. Минимальный период 0,05 с.",
-          "example": "1,15 с → 1 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 6,
@@ -311,11 +286,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "PENETRATING_WIND",
-          "modifier": "PIERCE",
-          "amount": 2,
-          "effect": "Доп. цели +2",
-          "detail": "Дополнительные цели на линии пробития или прыжки цепи при наличии целей.",
-          "example": "0 → 2"
+          "effect": "Пробивание",
+          "detail": "Название указывает на пробивание. Сколько целей может пройти снаряд, неизвестно.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 7,
@@ -327,11 +301,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "WIND_DRAG",
-          "modifier": "PUSH",
-          "amount": 5,
-          "effect": "Отброс +0,05 пути",
-          "detail": "Доля полного пути к стене до поправок на иммунитет и ограничения ХМ.",
-          "example": "0,06 → 0,11"
+          "effect": "Притяжение",
+          "detail": "Название указывает на притяжение. Радиус и сила воздействия неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 8,
@@ -339,15 +312,14 @@ const catalog = {
           "ru": "Вакуум",
           "role": "upgrade",
           "incoming": [],
-          "level": null,
-          "levelStatus": "unclear",
+          "level": 9,
+          "levelStatus": "shown",
           "excludes": [],
           "perk": "VACUUM",
-          "modifier": "PUSH",
-          "amount": 6,
-          "effect": "Отброс +0,06 пути",
-          "detail": "Доля полного пути к стене до поправок на иммунитет и ограничения ХМ.",
-          "example": "0,06 → 0,12"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 9,
@@ -361,11 +333,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "VACUUM_COLLAPSE",
-          "modifier": "STUN",
-          "amount": 8,
-          "effect": "Оглушение +0,4 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0 с → 0,4 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 10,
@@ -373,15 +344,14 @@ const catalog = {
           "ru": "Турбулентный поток",
           "role": "upgrade",
           "incoming": [],
-          "level": null,
-          "levelStatus": "unclear",
+          "level": 13,
+          "levelStatus": "shown",
           "excludes": [],
           "perk": "TURBULENT_FLOW",
-          "modifier": "DAMAGE",
-          "amount": 8,
-          "effect": "Сила удара +8",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "23 → 31"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 11,
@@ -395,11 +365,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "EVOLVING_TURBULENT_FLOW",
-          "modifier": "RADIUS",
-          "amount": 10,
-          "effect": "Радиус +0,1 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,19 → 0,29"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 12,
@@ -411,8 +380,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 7,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 13,
@@ -422,40 +393,24 @@ const catalog = {
           "incoming": [
             12
           ],
-          "level": null,
-          "levelStatus": "unclear",
+          "level": 1,
+          "levelStatus": "shown",
           "excludes": [],
           "perk": "GATHERING_STORM",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         }
       ],
       "kind": "HURRICANE",
-      "stats": {
-        "kind": "HURRICANE",
-        "power": 23,
-        "cooldown": 23,
-        "radius": 0.19,
-        "freeze": 0,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 0,
-          "burn": 0,
-          "stun": 0,
-          "push": 6
-        }
-      }
+      "description": "Поток воздуха пронзает несколько врагов и отбрасывает их.",
+      "guide": "wind"
     },
     {
       "source": 3,
       "en": "Lightning Strike",
       "ru": "Удар молнии",
-      "possibleKind": null,
       "nodes": [
         {
           "id": 1,
@@ -467,11 +422,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "LIGHTNING_STRIKE_DMG_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 9,
-          "effect": "Сила удара +9",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "62 → 71"
+          "effect": "Повышение урона",
+          "detail": "В названии заявлено усиление урона. Величина бонуса, база расчёта и порядок суммирования неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 2,
@@ -485,11 +439,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "LIGHTNING_SANCTION",
-          "modifier": "STUN",
-          "amount": 6,
-          "effect": "Оглушение +0,3 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,25 с → 0,55 с"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 3,
@@ -501,11 +454,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "HIGH_PRESSURE_LIGHTNING_STRIKE",
-          "modifier": "DAMAGE",
-          "amount": 10,
-          "effect": "Сила удара +10",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "62 → 72"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 4,
@@ -520,11 +472,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "DIVINE_THUNDER",
-          "modifier": "DAMAGE",
-          "amount": 26,
-          "effect": "Сила удара +26",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "81 → 107"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 5,
@@ -536,11 +487,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "MAGNETIC_STORM",
-          "modifier": "RADIUS",
-          "amount": 12,
-          "effect": "Радиус +0,12 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,08 → 0,2"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 6,
@@ -555,11 +505,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SPLITTING_EM",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 7,
@@ -573,11 +522,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "HIGH_PRESSURE_PARTICLE",
-          "modifier": "DAMAGE",
-          "amount": 7,
-          "effect": "Сила удара +7",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "72 → 79"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 8,
@@ -591,11 +539,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "EM_FIELD",
-          "modifier": "RADIUS",
-          "amount": 10,
-          "effect": "Радиус +0,1 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,2 → 0,3"
+          "effect": "Повторные удары поля",
+          "detail": "Поле наносит урон серией ударов. В июне 2024 года интервал между ними сократили, сохранив длительность поля. Процент из заметки сравнивает версии игры. Бонус за выбор карты там не указан.",
+          "status": "patch",
+          "refs": [
+            "june"
+          ]
         },
         {
           "id": 9,
@@ -609,11 +558,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "HIGH_PRESSURE_ELECTRIC_FIELD",
-          "modifier": "DAMAGE",
-          "amount": 8,
-          "effect": "Сила удара +8",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "62 → 70"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 10,
@@ -627,11 +575,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "STABLE_ELECTRIC_FIELD",
-          "modifier": "STUN",
-          "amount": 5,
-          "effect": "Оглушение +0,25 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,25 с → 0,5 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 11,
@@ -645,11 +592,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "MAGNETIC_STORM_DMG_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 9,
-          "effect": "Сила удара +9",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "62 → 71"
+          "effect": "Повышение урона",
+          "detail": "В названии заявлено усиление урона. Величина бонуса, база расчёта и порядок суммирования неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 12,
@@ -663,11 +609,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "MAGNETIC_STORM_EXPANSION",
-          "modifier": "RADIUS",
-          "amount": 11,
-          "effect": "Радиус +0,11 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,2 → 0,31"
+          "effect": "Расширение области",
+          "detail": "Название указывает на расширение области действия. Размер изменения и единицы измерения не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 13,
@@ -679,11 +624,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SERIAL_LIGHTNING_STRIKES",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 14,
@@ -697,11 +641,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SERIAL_LIGHTNING_STRIKES_2",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "2 → 3"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 15,
@@ -715,11 +658,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SERIAL_LIGHTNING_STRIKES_3",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "3 → 4"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 16,
@@ -733,11 +675,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SERIAL_LIGHTNING_STRIKES_4",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "4 → 5"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 17,
@@ -749,8 +690,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 1,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 18,
@@ -764,36 +707,20 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "LIGHTNING_MAGIC_MASTERY",
-          "modifier": "DAMAGE",
-          "amount": 20,
-          "effect": "Сила удара +20",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "62 → 82"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         }
       ],
       "kind": "STRIKE",
-      "stats": {
-        "kind": "STRIKE",
-        "power": 62,
-        "cooldown": 32,
-        "radius": 0.08,
-        "freeze": 0,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 0,
-          "burn": 0,
-          "stun": 5,
-          "push": 0
-        }
-      }
+      "description": "Молния поражает цель, парализует её и наносит урон в небольшой области вокруг.",
+      "guide": "guide2"
     },
     {
       "source": 4,
       "en": "Grenade",
       "ru": "Граната",
-      "possibleKind": "BURST",
       "nodes": [
         {
           "id": 1,
@@ -805,11 +732,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "GRENADE_DMG_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 7,
-          "effect": "Сила удара +7",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "24 → 31"
+          "effect": "Повышение урона",
+          "detail": "В названии заявлено усиление урона. Величина бонуса, база расчёта и порядок суммирования неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 2,
@@ -823,11 +749,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "GRENADE_DMG_BOOST_2",
-          "modifier": "DAMAGE",
-          "amount": 7,
-          "effect": "Сила удара +7",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "31 → 38"
+          "effect": "Повышение урона",
+          "detail": "В названии заявлено усиление урона. Величина бонуса, база расчёта и порядок суммирования неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 3,
@@ -841,11 +766,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "BLOCKBUSTER",
-          "modifier": "DAMAGE",
-          "amount": 18,
-          "effect": "Сила удара +18",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "38 → 56"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 4,
@@ -859,11 +783,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "BOMB_OF_DOOM",
-          "modifier": "DAMAGE",
-          "amount": 24,
-          "effect": "Сила удара +24",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "31 → 55"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 5,
@@ -875,11 +798,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "BOUNCING_GRENADE",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "3 → 4"
+          "effect": "Отскок гранаты",
+          "detail": "Судя по названию, граната отскакивает. Число отскоков и урон при повторном попадании не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 6,
@@ -891,11 +813,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "BOMB_THROWER",
-          "modifier": "HASTE",
-          "amount": 5,
-          "effect": "Период −0,25 с",
-          "detail": "Перезарядка ускоряется. Минимальный период 0,05 с.",
-          "example": "2,1 с → 1,85 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 7,
@@ -907,11 +828,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "GRENADE_BLAST_BOOST",
-          "modifier": "RADIUS",
-          "amount": 10,
-          "effect": "Радиус +0,1 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,18 → 0,28"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 8,
@@ -923,11 +843,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SERIAL_BOMBINGS",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "3 → 4"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 9,
@@ -939,36 +858,20 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "SHOCK_BOMB",
-          "modifier": "STUN",
-          "amount": 8,
-          "effect": "Оглушение +0,4 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0 с → 0,4 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         }
       ],
       "kind": "BURST",
-      "stats": {
-        "kind": "BURST",
-        "power": 24,
-        "cooldown": 42,
-        "radius": 0.18,
-        "freeze": 0,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 3,
-          "pierce": 0,
-          "burn": 0,
-          "stun": 0,
-          "push": 0
-        }
-      }
+      "description": "Граната наносит физический урон врагам в области падения.",
+      "guide": "guide4"
     },
     {
       "source": 5,
       "en": "Meteorite",
       "ru": "Метеорит",
-      "possibleKind": "METEOR",
       "nodes": [
         {
           "id": 1,
@@ -980,11 +883,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "METEORITE_EXPANSION",
-          "modifier": "RADIUS",
-          "amount": 9,
-          "effect": "Радиус +0,09 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,32 → 0,41"
+          "effect": "Расширение области",
+          "detail": "Название указывает на расширение области действия. Размер изменения и единицы измерения не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 2,
@@ -996,11 +898,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "METEORITE_SMITE",
-          "modifier": "STUN",
-          "amount": 5,
-          "effect": "Оглушение +0,25 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,25 с → 0,5 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 3,
@@ -1012,8 +913,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 15,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 4,
@@ -1025,11 +928,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "PRECISE_STRIKE",
-          "modifier": "DAMAGE",
-          "amount": 12,
-          "effect": "Сила удара +12",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "94 → 106"
+          "effect": "Урон в центре удара",
+          "detail": "По дереву сообщества карта усиливает урон в небольшой зоне в центре попадания метеорита. Размер прибавки в текущей версии не подтверждён.",
+          "status": "community",
+          "refs": [
+            "ja"
+          ]
         },
         {
           "id": 5,
@@ -1041,11 +945,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "METEORITE_DMG_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 24,
-          "effect": "Сила удара +24",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "94 → 118"
+          "effect": "Повышение урона",
+          "detail": "В названии заявлено усиление урона. Величина бонуса, база расчёта и порядок суммирования неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 6,
@@ -1061,11 +964,12 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "BLAZING_METEORITE",
-          "modifier": "BURN",
-          "amount": 25,
-          "effect": "Горение +25% от удара/с",
-          "detail": "Прибавка к доле исходного урона за один тик. Три тика через 1 с, защита применяется снова.",
-          "example": "0% → 25%"
+          "effect": "Оставляет угли",
+          "detail": "После падения метеорита угли наносят урон. В июне 2024 года разработчики повысили урон углей. Доля от исходного удара в заметке не указана.",
+          "status": "patch",
+          "refs": [
+            "june"
+          ]
         },
         {
           "id": 7,
@@ -1079,11 +983,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "BLISTERING_EMBER",
-          "modifier": "BURN",
-          "amount": 20,
-          "effect": "Горение +20% от удара/с",
-          "detail": "Прибавка к доле исходного урона за один тик. Три тика через 1 с, защита применяется снова.",
-          "example": "25% → 45%"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 8,
@@ -1097,11 +1000,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "EMBER_EXTENSION",
-          "modifier": "BURN",
-          "amount": 12,
-          "effect": "Горение +12% от удара/с",
-          "detail": "Прибавка к доле исходного урона за один тик. Три тика через 1 с, защита применяется снова.",
-          "example": "25% → 37%"
+          "effect": "Продление действия",
+          "detail": "Название указывает на продление действия. Точная длительность и влияние на перезарядку неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 9,
@@ -1113,11 +1015,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SERIAL_METEORITES",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Повторный запуск",
+          "detail": "Японский справочник описывает дополнительное срабатывание метеорита. Интервал между падениями не указан.",
+          "status": "community",
+          "refs": [
+            "ja"
+          ]
         },
         {
           "id": 10,
@@ -1131,11 +1034,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SERIAL_METEORITES_2",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "2 → 3"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 11,
@@ -1149,11 +1051,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "SERIAL_METEORITES_II",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "3 → 4"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 12,
@@ -1168,11 +1069,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "METEORITE_RAIN",
-          "modifier": "SHOTS",
-          "amount": 2,
-          "effect": "Снаряды +2 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "3 → 5"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 13,
@@ -1184,36 +1084,20 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "METEORITE_CRASH",
-          "modifier": "STUN",
-          "amount": 9,
-          "effect": "Оглушение +0,45 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,25 с → 0,7 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         }
       ],
       "kind": "METEOR",
-      "stats": {
-        "kind": "METEOR",
-        "power": 94,
-        "cooldown": 65,
-        "radius": 0.32,
-        "freeze": 0,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 0,
-          "burn": 0,
-          "stun": 5,
-          "push": 0
-        }
-      }
+      "description": "Метеорит наносит физический урон по области и оглушает врагов в месте падения.",
+      "guide": "guide3"
     },
     {
       "source": 6,
       "en": "EM Net",
       "ru": "Электросеть",
-      "possibleKind": "NET",
       "nodes": [
         {
           "id": 1,
@@ -1225,11 +1109,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "EM_NET_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 8,
-          "effect": "Сила удара +8",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "20 → 28"
+          "effect": "Усиление урона сети",
+          "detail": "В дереве сообщества карта увеличивает урон электросети в процентах. Точное значение для текущей версии не подтверждено.",
+          "status": "community",
+          "refs": [
+            "ja"
+          ]
         },
         {
           "id": 2,
@@ -1241,11 +1126,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "HIGH_FREQUENCY_POWER_GRID",
-          "modifier": "HASTE",
-          "amount": 5,
-          "effect": "Период −0,25 с",
-          "detail": "Перезарядка ускоряется. Минимальный период 0,05 с.",
-          "example": "1,95 с → 1,7 с"
+          "effect": "Частота срабатывания",
+          "detail": "Название указывает на изменение частоты ударов сети. Интервал и число ударов неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 3,
@@ -1257,11 +1141,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "LIGHTNING_EXPANSION",
-          "modifier": "RADIUS",
-          "amount": 9,
-          "effect": "Радиус +0,09 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,33 → 0,42"
+          "effect": "Расширение области",
+          "detail": "Название указывает на расширение области действия. Размер изменения и единицы измерения не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 4,
@@ -1277,11 +1160,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "POWER_GRID_OVERDRIVE",
-          "modifier": "DAMAGE",
-          "amount": 14,
-          "effect": "Сила удара +14",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "28 → 42"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 5,
@@ -1295,11 +1177,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "POWER_GRID_OVERLOAD",
-          "modifier": "STUN",
-          "amount": 8,
-          "effect": "Оглушение +0,4 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,6 с → 1 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 6,
@@ -1311,11 +1192,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "POWER_GRID_RESISTANCE",
-          "modifier": "STUN",
-          "amount": 4,
-          "effect": "Оглушение +0,2 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,6 с → 0,8 с"
+          "effect": "Первая ступень",
+          "detail": "На схеме две последовательные карты с одним названием. Неизвестно, на что именно влияет сопротивление сети.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 7,
@@ -1329,11 +1209,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "POWER_GRID_RESISTANCE_2",
-          "modifier": "STUN",
-          "amount": 4,
-          "effect": "Оглушение +0,2 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,8 с → 1 с"
+          "effect": "Вторая ступень",
+          "detail": "Вторая карта с тем же названием требует первую. Дополнительный эффект этой ступени не указан.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 8,
@@ -1345,11 +1224,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "HIGH_PRESSURE_POWER_GRID",
-          "modifier": "DAMAGE",
-          "amount": 10,
-          "effect": "Сила удара +10",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "20 → 30"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 9,
@@ -1361,8 +1239,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 1,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 10,
@@ -1376,11 +1256,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "CURRENT_CONTINUATION",
-          "modifier": "HASTE",
-          "amount": 4,
-          "effect": "Период −0,2 с",
-          "detail": "Перезарядка ускоряется. Минимальный период 0,05 с.",
-          "example": "1,95 с → 1,75 с"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 11,
@@ -1394,36 +1273,20 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ELECTRIC_EXCITATION",
-          "modifier": "STUN",
-          "amount": 8,
-          "effect": "Оглушение +0,4 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,6 с → 1 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         }
       ],
       "kind": "NET",
-      "stats": {
-        "kind": "NET",
-        "power": 20,
-        "cooldown": 39,
-        "radius": 0.33,
-        "freeze": 0,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 0,
-          "burn": 0,
-          "stun": 12,
-          "push": 0
-        }
-      }
+      "description": "Сеть перед стеной несколько раз наносит электрический урон по широкой области.",
+      "guide": "guide4"
     },
     {
       "source": 7,
       "en": "Tornado",
       "ru": "Торнадо",
-      "possibleKind": "WIND",
       "nodes": [
         {
           "id": 1,
@@ -1435,11 +1298,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "TORNADO_EXTENSION",
-          "modifier": "RADIUS",
-          "amount": 7,
-          "effect": "Радиус +0,07 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,22 → 0,29"
+          "effect": "Продление действия",
+          "detail": "Название указывает на продление действия. Точная длительность и влияние на перезарядку неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 2,
@@ -1451,11 +1313,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "TORNADO_RAID",
-          "modifier": "HASTE",
-          "amount": 2,
-          "effect": "Период −0,1 с",
-          "detail": "Перезарядка ускоряется. Минимальный период 0,05 с.",
-          "example": "0,8 с → 0,7 с"
+          "effect": "Путь к Грозовому торнадо",
+          "detail": "Входит в условия двух улучшений торнадо. По схеме нельзя определить, меняет ли карта время перезарядки.",
+          "status": "scheme",
+          "refs": [
+            "tornado"
+          ]
         },
         {
           "id": 3,
@@ -1467,8 +1330,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 1,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 4,
@@ -1480,11 +1345,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "WRECKING_TORNADO",
-          "modifier": "PUSH",
-          "amount": 5,
-          "effect": "Отброс +0,05 пути",
-          "detail": "Доля полного пути к стене до поправок на иммунитет и ограничения ХМ.",
-          "example": "0,04 → 0,09"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 5,
@@ -1496,11 +1360,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "TORNADO_DMG_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 6,
-          "effect": "Сила удара +6",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "14 → 20"
+          "effect": "Повышение урона",
+          "detail": "В названии заявлено усиление урона. Величина бонуса, база расчёта и порядок суммирования неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 6,
@@ -1514,11 +1377,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "TORNADO_EXPANSION",
-          "modifier": "RADIUS",
-          "amount": 10,
-          "effect": "Радиус +0,1 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,22 → 0,32"
+          "effect": "Расширение области",
+          "detail": "Название указывает на расширение области действия. Размер изменения и единицы измерения не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 7,
@@ -1533,11 +1395,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "CONVERGING_STORM",
-          "modifier": "DAMAGE",
-          "amount": 11,
-          "effect": "Сила удара +11",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "14 → 25"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 8,
@@ -1553,11 +1414,13 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "LIGHTNING_TORNADO",
-          "modifier": "STUN",
-          "amount": 9,
-          "effect": "Оглушение +0,45 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0 с → 0,45 с"
+          "effect": "Связка с цепной молнией",
+          "detail": "На схеме нужны Цепная молния, Налёт торнадо и Расширение торнадо. Длительность и сам факт оглушения не подтверждены.",
+          "status": "scheme",
+          "refs": [
+            "tornado",
+            "old"
+          ]
         },
         {
           "id": 9,
@@ -1572,36 +1435,20 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "DOUBLE_TORNADO",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Несколько вихрей",
+          "detail": "Название указывает на несколько вихрей. Условия их появления и урон каждого требуют проверки.",
+          "status": "name",
+          "refs": []
         }
       ],
       "kind": "WIND",
-      "stats": {
-        "kind": "WIND",
-        "power": 14,
-        "cooldown": 16,
-        "radius": 0.22,
-        "freeze": 0,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 0,
-          "burn": 0,
-          "stun": 0,
-          "push": 4
-        }
-      }
+      "description": "Вихрь непрерывно наносит урон и притягивает врагов. Перезарядка начинается, когда вихрь исчезает.",
+      "guide": "tornado"
     },
     {
       "source": 8,
       "en": "Lightning Ball",
       "ru": "Шаровая молния",
-      "possibleKind": null,
       "nodes": [
         {
           "id": 1,
@@ -1613,11 +1460,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "LIGHTNING_BALL_EXTENSION",
-          "modifier": "RADIUS",
-          "amount": 8,
-          "effect": "Радиус +0,08 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,21 → 0,29"
+          "effect": "Продление действия",
+          "detail": "Название указывает на продление действия. Точная длительность и влияние на перезарядку неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 2,
@@ -1629,11 +1475,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "LIGHTNING_BALL_DMG_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 7,
-          "effect": "Сила удара +7",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "27 → 34"
+          "effect": "Повышение урона",
+          "detail": "В названии заявлено усиление урона. Величина бонуса, база расчёта и порядок суммирования неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 3,
@@ -1645,11 +1490,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "LIGHTNING_BALL_EXPANSION",
-          "modifier": "RADIUS",
-          "amount": 10,
-          "effect": "Радиус +0,1 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,21 → 0,31"
+          "effect": "Расширение области",
+          "detail": "Название указывает на расширение области действия. Размер изменения и единицы измерения не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 4,
@@ -1661,16 +1505,14 @@ const catalog = {
             2,
             3
           ],
-          "level": null,
-          "levelStatus": "unclear",
+          "level": 21,
+          "levelStatus": "shown",
           "excludes": [],
-          "note": "Тонкие линии у левого блока. Направление связей требует проверки.",
           "perk": "SINGULAR_POINT",
-          "modifier": "STUN",
-          "amount": 9,
-          "effect": "Оглушение +0,45 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,1 с → 0,55 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 5,
@@ -1681,15 +1523,14 @@ const catalog = {
             1,
             2
           ],
-          "level": null,
-          "levelStatus": "unclear",
+          "level": 1,
+          "levelStatus": "shown",
           "excludes": [],
           "perk": "SPLITTING_LIGHTNING_BALL",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Разделение шара",
+          "detail": "Название указывает на разделение шаровой молнии. Число новых шаров и их урон не указаны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 6,
@@ -1701,8 +1542,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 1,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 7,
@@ -1714,8 +1557,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 3,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 8,
@@ -1730,11 +1575,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "STORM_NEXUS",
-          "modifier": "DAMAGE",
-          "amount": 18,
-          "effect": "Сила удара +18",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "34 → 52"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 9,
@@ -1748,13 +1592,11 @@ const catalog = {
           "level": 13,
           "levelStatus": "shown",
           "excludes": [],
-          "note": "Диагональная линия от Lightning Strike проходит рядом со Storm Nexus. Связь требует проверки.",
           "perk": "TRIGGER_LIGHTNING",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 10,
@@ -1766,11 +1608,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "EM_PULL",
-          "modifier": "PUSH",
-          "amount": 5,
-          "effect": "Отброс +0,05 пути",
-          "detail": "Доля полного пути к стене до поправок на иммунитет и ограничения ХМ.",
-          "example": "0 → 0,05"
+          "effect": "Притяжение",
+          "detail": "Название указывает на притяжение. Радиус и сила воздействия неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 11,
@@ -1782,11 +1623,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "LIGHTNING_BALL_ACCELERATION",
-          "modifier": "HASTE",
-          "amount": 4,
-          "effect": "Период −0,2 с",
-          "detail": "Перезарядка ускоряется. Минимальный период 0,05 с.",
-          "example": "1,3 с → 1,1 с"
+          "effect": "Ускорение шара",
+          "detail": "Название указывает на ускорение шаровой молнии. Влияние на скорость движения и частоту ударов требует проверки.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 12,
@@ -1798,36 +1638,20 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "HIGH_PRESSURE_LIGHTNING_BALL",
-          "modifier": "DAMAGE",
-          "amount": 10,
-          "effect": "Сила удара +10",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "27 → 37"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         }
       ],
       "kind": "BALL",
-      "stats": {
-        "kind": "BALL",
-        "power": 27,
-        "cooldown": 26,
-        "radius": 0.21,
-        "freeze": 0,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 0,
-          "burn": 0,
-          "stun": 2,
-          "push": 0
-        }
-      }
+      "description": "Шар непрерывно поражает врагов поблизости и ненадолго парализует их. Перезарядка начинается после исчезновения шара.",
+      "guide": "ball"
     },
     {
       "source": 9,
       "en": "Arcane Missile",
       "ru": "Магическая стрела",
-      "possibleKind": null,
       "nodes": [
         {
           "id": 1,
@@ -1839,8 +1663,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 10,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 2,
@@ -1854,11 +1680,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "PENETRATING_MISSILE",
-          "modifier": "PIERCE",
-          "amount": 1,
-          "effect": "Доп. цели +1",
-          "detail": "Дополнительные цели на линии пробития или прыжки цепи при наличии целей.",
-          "example": "0 → 1"
+          "effect": "Пробивание",
+          "detail": "Название указывает на пробивание. Сколько целей может пройти снаряд, неизвестно.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 3,
@@ -1872,11 +1697,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "PENETRATING_MISSILE_2",
-          "modifier": "PIERCE",
-          "amount": 1,
-          "effect": "Доп. цели +1",
-          "detail": "Дополнительные цели на линии пробития или прыжки цепи при наличии целей.",
-          "example": "1 → 2"
+          "effect": "Пробивание",
+          "detail": "Название указывает на пробивание. Сколько целей может пройти снаряд, неизвестно.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 4,
@@ -1890,11 +1714,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "CHARGING_MISSILE",
-          "modifier": "DAMAGE",
-          "amount": 12,
-          "effect": "Сила удара +12",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "29 → 41"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 5,
@@ -1906,11 +1729,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ARCANE_MISSILE_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 8,
-          "effect": "Сила удара +8",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "29 → 37"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 6,
@@ -1924,11 +1746,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SERIAL_MISSILES",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 7,
@@ -1942,11 +1763,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ARCANE_MISSILE_BOOST_2",
-          "modifier": "DAMAGE",
-          "amount": 8,
-          "effect": "Сила удара +8",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "37 → 45"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 8,
@@ -1960,11 +1780,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "MISSILE_STORM",
-          "modifier": "SHOTS",
-          "amount": 2,
-          "effect": "Снаряды +2 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 3"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 9,
@@ -1978,11 +1797,10 @@ const catalog = {
           "levelStatus": "unclear",
           "excludes": [],
           "perk": "SCATTERING_MISSILE",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Рассеивание стрел",
+          "detail": "От этой карты идут ветви усиления стрелы, урона по области и дополнительных стрел. Число стрел не указано.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 10,
@@ -1996,11 +1814,10 @@ const catalog = {
           "levelStatus": "unclear",
           "excludes": [],
           "perk": "MISSILE_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 8,
-          "effect": "Сила удара +8",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "37 → 45"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 11,
@@ -2014,11 +1831,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "MISSILE_SPLASH",
-          "modifier": "RADIUS",
-          "amount": 12,
-          "effect": "Радиус +0,12 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0 → 0,12"
+          "effect": "Урон по области",
+          "detail": "Судя по названию, попадание затрагивает область вокруг цели. Радиус и доля урона неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 12,
@@ -2032,11 +1848,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SUB_MISSILE_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 8,
-          "effect": "Сила удара +8",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "37 → 45"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 13,
@@ -2048,8 +1863,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 15,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 14,
@@ -2067,10 +1884,10 @@ const catalog = {
             7
           ],
           "perk": "FIREBALL_IMPACT",
-          "modifier": "PUSH",
-          "amount": 4,
-          "effect": "Отброс +0,04 пути",
-          "detail": "Общая карта из ветки «Огненная сфера». Бонус относится к ней и учитывается один раз."
+          "effect": "Карта другой ветки",
+          "detail": "Для связки нужна карта из ветки «Огненная сфера». Перейдите к ней по ссылке ниже.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 15,
@@ -2084,11 +1901,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "BLAST_MISSILE",
-          "modifier": "RADIUS",
-          "amount": 10,
-          "effect": "Радиус +0,1 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0 → 0,1"
+          "effect": "Взрывная стрела",
+          "detail": "Ветка с Огненной сферой ведёт к Пылающей стреле, усилениям взрыва и Вторичному взрыву. Урон и радиус не указаны.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 16,
@@ -2103,11 +1919,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "FLAMING_MISSILE",
-          "modifier": "BURN",
-          "amount": 30,
-          "effect": "Горение +30% от удара/с",
-          "detail": "Прибавка к доле исходного урона за один тик. Три тика через 1 с, защита применяется снова.",
-          "example": "0% → 30%"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 17,
@@ -2121,11 +1936,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "BLAST_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 8,
-          "effect": "Сила удара +8",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "29 → 37"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 18,
@@ -2139,11 +1953,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "EXPLOSION_SPREAD",
-          "modifier": "RADIUS",
-          "amount": 10,
-          "effect": "Радиус +0,1 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,1 → 0,2"
+          "effect": "Расширение области",
+          "detail": "Название указывает на расширение области действия. Размер изменения и единицы измерения не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 19,
@@ -2158,11 +1971,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SECONDARY_BLAST",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "2 → 3"
+          "effect": "Повторный взрыв",
+          "detail": "Название указывает на дополнительный взрыв. Неизвестно, когда он происходит и как рассчитывается урон.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 20,
@@ -2174,11 +1986,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "MISSILE_VOLLEY",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Залп стрел",
+          "detail": "Судя по названию, карта меняет залп. Число снарядов и их урон не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 21,
@@ -2192,11 +2003,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "MISSILE_VOLLEY_2",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "2 → 3"
+          "effect": "Залп стрел",
+          "detail": "Судя по названию, карта меняет залп. Число снарядов и их урон не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 22,
@@ -2208,8 +2018,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 11,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 23,
@@ -2223,36 +2035,20 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ARCANE_BOOST_ALPHA",
-          "modifier": "DAMAGE",
-          "amount": 14,
-          "effect": "Сила удара +14",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "29 → 43"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         }
       ],
       "kind": "MISSILE",
-      "stats": {
-        "kind": "MISSILE",
-        "power": 29,
-        "cooldown": 18,
-        "radius": 0,
-        "freeze": 0,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 0,
-          "burn": 0,
-          "stun": 0,
-          "push": 0
-        }
-      }
+      "description": "Магическая стрела наносит урон первому врагу на пути.",
+      "guide": "guide1"
     },
     {
       "source": 10,
       "en": "Icicle",
       "ru": "Ледяная сосулька",
-      "possibleKind": "SHARD",
       "nodes": [
         {
           "id": 1,
@@ -2266,11 +2062,13 @@ const catalog = {
             6
           ],
           "perk": "PIERCING_ICICLE",
-          "modifier": "PIERCE",
-          "amount": 2,
-          "effect": "Доп. цели +2",
-          "detail": "Дополнительные цели на линии пробития или прыжки цепи при наличии целей.",
-          "example": "2 → 4"
+          "effect": "Число целей неизвестно",
+          "detail": "Базовая сосулька уже пронзает врагов. Сколько пробитий добавляет эта карта, неизвестно. В книге навыков показан общий параметр сосульки.",
+          "status": "scheme",
+          "refs": [
+            "ice",
+            "iceJ"
+          ]
         },
         {
           "id": 2,
@@ -2284,11 +2082,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "HEAVY_ICICLE",
-          "modifier": "DAMAGE",
-          "amount": 13,
-          "effect": "Сила удара +13",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "31 → 44"
+          "effect": "Ветка пробивания",
+          "detail": "Становится доступна после Пробивающей сосульки. Это отдельная ветка. Изменения урона, скорости или пробивания пока не подтверждены.",
+          "status": "scheme",
+          "refs": [
+            "iceJ"
+          ]
         },
         {
           "id": 3,
@@ -2300,11 +2099,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ICICLE_DMG_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 8,
-          "effect": "Сила удара +8",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "31 → 39"
+          "effect": "Урон · величина неизвестна",
+          "detail": "Карта усиления урона нужна для Ледоруба. Размер прибавки и способ её расчёта по доступным материалам установить нельзя.",
+          "status": "scheme",
+          "refs": [
+            "iceJ"
+          ]
         },
         {
           "id": 4,
@@ -2316,11 +2116,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ARCTIC_ICICLE",
-          "modifier": "FREEZE",
-          "amount": 6,
-          "effect": "Заморозка +0,3 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,4 с → 0,7 с"
+          "effect": "Путь к Ледорубу и Залпу",
+          "detail": "Нужна для Ледоруба, Залпа сосулек и Лютого холода. Длительность заморозки требует проверки.",
+          "status": "scheme",
+          "refs": [
+            "iceJ"
+          ]
         },
         {
           "id": 5,
@@ -2336,11 +2137,13 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "ICE_PICK",
-          "modifier": "DAMAGE",
-          "amount": 17,
-          "effect": "Сила удара +17",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "39 → 56"
+          "effect": "Раскол при попадании",
+          "detail": "Сосулька превращается в ледоруб. При попадании он раскалывается на сосульки, которые наследуют все усиления. Количество дочерних сосулек в подсказке не указано. На схеме Тяжёлая сосулька не входит в условия открытия.",
+          "status": "screen",
+          "refs": [
+            "ice",
+            "iceJ"
+          ]
         },
         {
           "id": 6,
@@ -2356,13 +2159,11 @@ const catalog = {
             1,
             8
           ],
-          "note": "В подписи к залпу отдельно указан запрет сочетания с пробитием.",
           "perk": "ICICLE_VOLLEY",
-          "modifier": "SHOTS",
-          "amount": 2,
-          "effect": "Снаряды +2 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 3"
+          "effect": "Без серии и пробивания",
+          "detail": "По схеме Залп нельзя сочетать с Серией сосулек или Пробивающей сосулькой. Число снарядов в залпе не указано.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 7,
@@ -2376,11 +2177,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "BITTER_COLD",
-          "modifier": "FREEZE",
-          "amount": 8,
-          "effect": "Заморозка +0,4 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,7 с → 1,1 с"
+          "effect": "Путь к Ледяному лезвию",
+          "detail": "Открывается после Арктической сосульки. Для Ледяного лезвия нужна также ветка осколков. Длительность заморозки не подтверждена.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 8,
@@ -2394,11 +2194,10 @@ const catalog = {
             6
           ],
           "perk": "SERIAL_ICICLES",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Несовместима с залпом",
+          "detail": "На схеме серия и залп исключают друг друга. Число повторных запусков не указано.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 9,
@@ -2410,11 +2209,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ICICLE_IMPACT",
-          "modifier": "PUSH",
-          "amount": 3,
-          "effect": "Отброс +0,03 пути",
-          "detail": "Доля полного пути к стене до поправок на иммунитет и ограничения ХМ.",
-          "example": "0 → 0,03"
+          "effect": "Отдельная ветка удара",
+          "detail": "На исходной схеме два блока Icicle Impact. От этого блока нет стрелки к осколкам. Величина отброса неизвестна.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 10,
@@ -2425,13 +2223,13 @@ const catalog = {
           "level": null,
           "levelStatus": "unmarked",
           "excludes": [],
-          "note": "На схеме два блока Icicle Impact на разных ответвлениях. Их названия совпадают.",
           "perk": "ICICLE_IMPACT_2",
-          "modifier": "PUSH",
-          "amount": 4,
-          "effect": "Отброс +0,04 пути",
-          "detail": "Доля полного пути к стене до поправок на иммунитет и ограничения ХМ.",
-          "example": "0 → 0,04"
+          "effect": "Ветка осколков",
+          "detail": "На исходной схеме название Icicle Impact повторяется. Японское дерево называет этот узел разделением сосульки. От него идут ветви урона и пробивания осколков.",
+          "status": "community",
+          "refs": [
+            "iceJ"
+          ]
         },
         {
           "id": 11,
@@ -2445,11 +2243,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ICE_SHARD_DMG_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 8,
-          "effect": "Сила удара +8",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "31 → 39"
+          "effect": "Урон осколков",
+          "detail": "Судя по названию, эта карта относится к осколкам. Переносить её эффект на основную сосульку оснований нет. Величина бонуса неизвестна.",
+          "status": "scheme",
+          "refs": [
+            "iceJ"
+          ]
         },
         {
           "id": 12,
@@ -2463,11 +2262,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "PIERCING_ICE_SHARD",
-          "modifier": "PIERCE",
-          "amount": 1,
-          "effect": "Доп. цели +1",
-          "detail": "Дополнительные цели на линии пробития или прыжки цепи при наличии целей.",
-          "example": "2 → 3"
+          "effect": "Пробивание осколков",
+          "detail": "Судя по названию, эта карта относится к осколкам. Переносить её эффект на основную сосульку оснований нет. Величина бонуса неизвестна.",
+          "status": "scheme",
+          "refs": [
+            "iceJ"
+          ]
         },
         {
           "id": 13,
@@ -2482,36 +2282,20 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "FRIGID_ICE_EDGE",
-          "modifier": "FREEZE",
-          "amount": 12,
-          "effect": "Заморозка +0,6 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "1,1 с → 1,7 с"
+          "effect": "Холод и осколки",
+          "detail": "Входящие стрелки ведут от Лютого холода и второго блока Icicle Impact. Величина и тип эффекта не подтверждены.",
+          "status": "scheme",
+          "refs": []
         }
       ],
       "kind": "SHARD",
-      "stats": {
-        "kind": "SHARD",
-        "power": 31,
-        "cooldown": 22,
-        "radius": 0,
-        "freeze": 8,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 2,
-          "burn": 0,
-          "stun": 0,
-          "push": 0
-        }
-      }
+      "description": "Сосулька пронзает нескольких врагов и слегка отбрасывает их.",
+      "guide": "guide1"
     },
     {
       "source": 11,
       "en": "Laser Pulse",
       "ru": "Лазерный импульс",
-      "possibleKind": null,
       "nodes": [
         {
           "id": 1,
@@ -2523,11 +2307,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "PULSE_DMG_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 7,
-          "effect": "Сила удара +7",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "38 → 45"
+          "effect": "Повышение урона",
+          "detail": "В названии заявлено усиление урона. Величина бонуса, база расчёта и порядок суммирования неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 2,
@@ -2541,11 +2324,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "POTENT_LASER",
-          "modifier": "DAMAGE",
-          "amount": 10,
-          "effect": "Сила удара +10",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "45 → 55"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 3,
@@ -2557,11 +2339,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "DECOMPOSING_RAY",
-          "modifier": "DAMAGE",
-          "amount": 6,
-          "effect": "Сила удара +6",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "38 → 44"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 4,
@@ -2573,11 +2354,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "STABLE_RAY",
-          "modifier": "HASTE",
-          "amount": 2,
-          "effect": "Период −0,1 с",
-          "detail": "Перезарядка ускоряется. Минимальный период 0,05 с.",
-          "example": "1,3 с → 1,2 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 5,
@@ -2589,11 +2369,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "LASER_OVERDRIVE",
-          "modifier": "HASTE",
-          "amount": 3,
-          "effect": "Период −0,15 с",
-          "detail": "Перезарядка ускоряется. Минимальный период 0,05 с.",
-          "example": "1,3 с → 1,15 с"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 6,
@@ -2610,11 +2389,10 @@ const catalog = {
             10
           ],
           "perk": "LASER_FLASH",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 7,
@@ -2631,11 +2409,10 @@ const catalog = {
             10
           ],
           "perk": "PULSING_LIGHT_WAVE",
-          "modifier": "RADIUS",
-          "amount": 12,
-          "effect": "Радиус +0,12 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,16 → 0,28"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 8,
@@ -2647,11 +2424,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "DEBILITATING_RAY",
-          "modifier": "STUN",
-          "amount": 6,
-          "effect": "Оглушение +0,3 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0 с → 0,3 с"
+          "effect": "Ослабление цели",
+          "detail": "Название указывает на ослабление цели. Какие параметры меняются и на какое время, неизвестно.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 9,
@@ -2663,8 +2439,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 14,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 10,
@@ -2681,13 +2459,11 @@ const catalog = {
             6,
             7
           ],
-          "note": "Слово Flash сопоставлено с Laser Flash в этой же ветке.",
           "perk": "LASER_STRAFE",
-          "modifier": "SHOTS",
-          "amount": 2,
-          "effect": "Снаряды +2 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 3"
+          "effect": "Исключает две карты",
+          "detail": "Для обстрела на схеме указаны Ослабляющий луч и Сфокусированный лазер. Обстрел несовместим с Лазерной вспышкой и Пульсирующей световой волной.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 11,
@@ -2701,36 +2477,20 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ARCANE_BOOST_GAMMA",
-          "modifier": "DAMAGE",
-          "amount": 14,
-          "effect": "Сила удара +14",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "38 → 52"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         }
       ],
       "kind": "LASER_PULSE",
-      "stats": {
-        "kind": "LASER_PULSE",
-        "power": 38,
-        "cooldown": 26,
-        "radius": 0.16,
-        "freeze": 0,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 0,
-          "burn": 0,
-          "stun": 0,
-          "push": 0
-        }
-      }
+      "description": "Луч несколько раз поражает врагов на своей линии. Перезарядка начинается в конце действия.",
+      "guide": "guide2"
     },
     {
       "source": 12,
       "en": "Rolling Log",
       "ru": "Катящееся бревно",
-      "possibleKind": null,
       "nodes": [
         {
           "id": 1,
@@ -2742,11 +2502,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ROLLING_LOG_DMG_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 9,
-          "effect": "Сила удара +9",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "44 → 53"
+          "effect": "Повышение урона",
+          "detail": "В названии заявлено усиление урона. Величина бонуса, база расчёта и порядок суммирования неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 2,
@@ -2760,11 +2519,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SERIAL_ROLLING_LOGS",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 3,
@@ -2778,11 +2536,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SERIAL_ROLLING_LOGS_2",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "2 → 3"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 4,
@@ -2796,11 +2553,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "SERIAL_ROLLING_LOGS_II",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "3 → 4"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 5,
@@ -2814,11 +2570,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ROLLING_LOG_EXPANSION",
-          "modifier": "RADIUS",
-          "amount": 10,
-          "effect": "Радиус +0,1 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,23 → 0,33"
+          "effect": "Расширение области",
+          "detail": "Название указывает на расширение области действия. Размер изменения и единицы измерения не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 6,
@@ -2834,11 +2589,10 @@ const catalog = {
             13
           ],
           "perk": "GIANT_ROLLING_LOG",
-          "modifier": "DAMAGE",
-          "amount": 18,
-          "effect": "Сила удара +18",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "53 → 71"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 7,
@@ -2850,11 +2604,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "CRIPPLING_ROLLING_LOG",
-          "modifier": "STUN",
-          "amount": 6,
-          "effect": "Оглушение +0,3 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0 с → 0,3 с"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 8,
@@ -2869,11 +2622,10 @@ const catalog = {
           "levelStatus": "unclear",
           "excludes": [],
           "perk": "BACKUP_ROLLING_LOG",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 9,
@@ -2885,11 +2637,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ROLLING_LOG_IMPACT",
-          "modifier": "PUSH",
-          "amount": 4,
-          "effect": "Отброс +0,04 пути",
-          "detail": "Доля полного пути к стене до поправок на иммунитет и ограничения ХМ.",
-          "example": "0,09 → 0,13"
+          "effect": "Оглушение на 2 с · 20%",
+          "detail": "По данным обновления от 18 июня 2024 года, при попадании бревно с вероятностью 20% оглушает цель на 2 секунды. Величина дополнительного отброса не указана.",
+          "status": "patch",
+          "refs": [
+            "june"
+          ]
         },
         {
           "id": 10,
@@ -2901,11 +2654,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "BATTER",
-          "modifier": "DAMAGE",
-          "amount": 7,
-          "effect": "Сила удара +7",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "44 → 51"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 11,
@@ -2917,11 +2669,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ROLLING_LOG_RUSH",
-          "modifier": "HASTE",
-          "amount": 4,
-          "effect": "Период −0,2 с",
-          "detail": "Перезарядка ускоряется. Минимальный период 0,05 с.",
-          "example": "2,15 с → 1,95 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 12,
@@ -2933,8 +2684,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 15,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 13,
@@ -2952,11 +2705,10 @@ const catalog = {
             17
           ],
           "perk": "ROLLING_LOG_IGNITION",
-          "modifier": "BURN",
-          "amount": 30,
-          "effect": "Горение +30% от удара/с",
-          "detail": "Прибавка к доле исходного урона за один тик. Три тика через 1 с, защита применяется снова.",
-          "example": "0% → 30%"
+          "effect": "Огненная ветка",
+          "detail": "На схеме Поджог связан с Огненной сферой и Расширением бревна. Он исключает Гигантское бревно и Раскол льда. Урон от горения неизвестен.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 14,
@@ -2968,8 +2720,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 13,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 15,
@@ -2981,8 +2735,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 10,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 16,
@@ -3000,10 +2756,10 @@ const catalog = {
             4
           ],
           "perk": "ARCTIC_ICICLE",
-          "modifier": "FREEZE",
-          "amount": 6,
-          "effect": "Заморозка +0,3 с",
-          "detail": "Общая карта из ветки «Ледяная сосулька». Бонус относится к ней и учитывается один раз."
+          "effect": "Карта другой ветки",
+          "detail": "Для связки нужна карта из ветки «Ледяная сосулька». Перейдите к ней по ссылке ниже.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 17,
@@ -3020,36 +2776,20 @@ const catalog = {
             13
           ],
           "perk": "ICE_BREAKING",
-          "modifier": "FREEZE",
-          "amount": 10,
-          "effect": "Заморозка +0,5 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0 с → 0,5 с"
+          "effect": "Ледяная ветка",
+          "detail": "К Расколу льда ведут Морозная вспышка и Арктическая сосулька. Сочетание с Поджогом бревна исключено. Эффект при попадании не указан.",
+          "status": "scheme",
+          "refs": []
         }
       ],
       "kind": "LOG",
-      "stats": {
-        "kind": "LOG",
-        "power": 44,
-        "cooldown": 43,
-        "radius": 0.23,
-        "freeze": 0,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 0,
-          "burn": 0,
-          "stun": 0,
-          "push": 9
-        }
-      }
+      "description": "Бревно наносит физический урон всем врагам на пути, отбрасывает и замедляет их.",
+      "guide": "guide2"
     },
     {
       "source": 13,
       "en": "Frostnova",
       "ru": "Морозная вспышка",
-      "possibleKind": null,
       "nodes": [
         {
           "id": 1,
@@ -3061,11 +2801,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "NOVA_DMG_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 8,
-          "effect": "Сила удара +8",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "24 → 32"
+          "effect": "Повышение урона",
+          "detail": "В названии заявлено усиление урона. Величина бонуса, база расчёта и порядок суммирования неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 2,
@@ -3079,11 +2818,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "NOVA_EXPANSION",
-          "modifier": "RADIUS",
-          "amount": 10,
-          "effect": "Радиус +0,1 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,25 → 0,35"
+          "effect": "Расширение области",
+          "detail": "Название указывает на расширение области действия. Размер изменения и единицы измерения не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 3,
@@ -3095,11 +2833,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "CHAINED_FROST_BLAST",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 4,
@@ -3111,11 +2848,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "FRIGID_NOVA",
-          "modifier": "FREEZE",
-          "amount": 6,
-          "effect": "Заморозка +0,3 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,9 с → 1,2 с"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 5,
@@ -3129,11 +2865,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "FROSTY_HEART",
-          "modifier": "FREEZE",
-          "amount": 7,
-          "effect": "Заморозка +0,35 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "1,2 с → 1,55 с"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 6,
@@ -3147,11 +2882,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ABSOLUTE_ZERO",
-          "modifier": "FREEZE",
-          "amount": 12,
-          "effect": "Заморозка +0,6 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "1,55 с → 2,15 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 7,
@@ -3163,8 +2897,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 10,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 8,
@@ -3178,11 +2914,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "SPLINTERED_CRYSTAL",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Первая ступень",
+          "detail": "Ветка открывается через Ледяную сосульку. На схеме подряд идут два блока с одинаковым названием. Число осколков неизвестно.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 9,
@@ -3196,11 +2931,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SPLINTERED_CRYSTAL_2",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "2 → 3"
+          "effect": "Вторая ступень",
+          "detail": "Следует за первым Расколотым кристаллом. Чем отличается эта ступень, схема не уточняет.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 10,
@@ -3214,11 +2948,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "BITING_FROST",
-          "modifier": "FREEZE",
-          "amount": 8,
-          "effect": "Заморозка +0,4 с",
-          "detail": "Прибавка к длительности до учёта иммунитета и ограничений ХМ.",
-          "example": "0,9 с → 1,3 с"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 11,
@@ -3232,36 +2965,20 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "ICE_MAGIC_MASTERY",
-          "modifier": "DAMAGE",
-          "amount": 18,
-          "effect": "Сила удара +18",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "24 → 42"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         }
       ],
       "kind": "FROSTNOVA",
-      "stats": {
-        "kind": "FROSTNOVA",
-        "power": 24,
-        "cooldown": 41,
-        "radius": 0.25,
-        "freeze": 18,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 0,
-          "burn": 0,
-          "stun": 0,
-          "push": 0
-        }
-      }
+      "description": "Вспышка замораживает врагов и продолжает наносить урон по области. Пока действует заморозка, враги не могут двигаться.",
+      "guide": "guide3"
     },
     {
       "source": 14,
       "en": "Focused Laser",
       "ru": "Сфокусированный лазер",
-      "possibleKind": null,
       "nodes": [
         {
           "id": 1,
@@ -3273,11 +2990,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "FOCUSED_DMG_BOOST",
-          "modifier": "DAMAGE",
-          "amount": 5,
-          "effect": "Сила удара +5",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "11 → 16"
+          "effect": "Повышение урона",
+          "detail": "В названии заявлено усиление урона. Величина бонуса, база расчёта и порядок суммирования неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 2,
@@ -3291,11 +3007,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "LASER_REFRACTION",
-          "modifier": "PIERCE",
-          "amount": 1,
-          "effect": "Доп. цели +1",
-          "detail": "Дополнительные цели на линии пробития или прыжки цепи при наличии целей.",
-          "example": "0 → 1"
+          "effect": "Преломление луча",
+          "detail": "Название указывает на преломление лазера. Количество лучей и правила выбора цели неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 3,
@@ -3309,11 +3024,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "LASER_REFRACTION_2",
-          "modifier": "PIERCE",
-          "amount": 1,
-          "effect": "Доп. цели +1",
-          "detail": "Дополнительные цели на линии пробития или прыжки цепи при наличии целей.",
-          "example": "1 → 2"
+          "effect": "Преломление луча",
+          "detail": "Название указывает на преломление лазера. Количество лучей и правила выбора цели неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 4,
@@ -3327,11 +3041,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "LASER_REFRACTION_3",
-          "modifier": "PIERCE",
-          "amount": 1,
-          "effect": "Доп. цели +1",
-          "detail": "Дополнительные цели на линии пробития или прыжки цепи при наличии целей.",
-          "example": "2 → 3"
+          "effect": "Преломление луча",
+          "detail": "Название указывает на преломление лазера. Количество лучей и правила выбора цели неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 5,
@@ -3343,11 +3056,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "LASER_EXTENSION",
-          "modifier": "HASTE",
-          "amount": 1,
-          "effect": "Период −0,05 с",
-          "detail": "Перезарядка ускоряется. Минимальный период 0,05 с.",
-          "example": "0,25 с → 0,2 с"
+          "effect": "Продление действия",
+          "detail": "Название указывает на продление действия. Точная длительность и влияние на перезарядку неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 6,
@@ -3359,11 +3071,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "FOCAL_POINT",
-          "modifier": "DAMAGE",
-          "amount": 6,
-          "effect": "Сила удара +6",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "11 → 17"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 7,
@@ -3377,11 +3088,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "FOCAL_POINT_BLAST",
-          "modifier": "RADIUS",
-          "amount": 12,
-          "effect": "Радиус +0,12 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0 → 0,12"
+          "effect": "Взрыв в точке фокуса",
+          "detail": "Название указывает на взрыв в точке фокусировки луча. Условие срабатывания, урон и радиус неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 8,
@@ -3395,11 +3105,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "ADJUST_FOCUS",
-          "modifier": "DAMAGE",
-          "amount": 8,
-          "effect": "Сила удара +8",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "17 → 25"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 9,
@@ -3413,8 +3122,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 9,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 10,
@@ -3428,11 +3139,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "GUIDED_MISSILE",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Наведение стрелы",
+          "detail": "Название указывает на самонаведение. Алгоритм выбора цели и влияние на урон неизвестны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 11,
@@ -3444,8 +3154,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "linkedTree": 9,
-          "effect": "Нужен активный навык",
-          "detail": "Для этой связки включите навык в билде."
+          "effect": "Нужен этот навык",
+          "detail": "Для этой связки нужен навык из другой ветки. Нажмите на его название, чтобы посмотреть схему.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 12,
@@ -3459,36 +3171,20 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ARCANE_BOOST_BETA",
-          "modifier": "DAMAGE",
-          "amount": 10,
-          "effect": "Сила удара +10",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "11 → 21"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         }
       ],
       "kind": "FOCUSED",
-      "stats": {
-        "kind": "FOCUSED",
-        "power": 11,
-        "cooldown": 5,
-        "radius": 0,
-        "freeze": 0,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 0,
-          "burn": 0,
-          "stun": 0,
-          "push": 0
-        }
-      }
+      "description": "Луч многократно поражает одну цель. После её гибели переключается на ближайшего врага. Перезарядка начинается в конце действия.",
+      "guide": "guide2"
     },
     {
       "source": 15,
       "en": "Flame Sphere",
       "ru": "Огненная сфера",
-      "possibleKind": "FIRE",
       "nodes": [
         {
           "id": 1,
@@ -3500,11 +3196,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "FIREBALL_BLAST",
-          "modifier": "RADIUS",
-          "amount": 6,
-          "effect": "Радиус +0,06 поля",
-          "detail": "Увеличивает радиус поражения или дальность прыжка цепи.",
-          "example": "0,15 → 0,21"
+          "effect": "Ветка взрыва",
+          "detail": "От карты идут ветви Всплеска, Обжигающего огненного шара и Искры. Размер взрыва и изменение урона не указаны.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 2,
@@ -3518,11 +3213,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "FIREBALL_BURST",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Путь к Огненному взрыву",
+          "detail": "Схема связывает Всплеск с Мастерством огненного шара и Огненным взрывом. Эффект самого Всплеска не описан.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 3,
@@ -3536,11 +3230,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SCORCHING_FIREBALL",
-          "modifier": "BURN",
-          "amount": 15,
-          "effect": "Горение +15% от удара/с",
-          "detail": "Прибавка к доле исходного урона за один тик. Три тика через 1 с, защита применяется снова.",
-          "example": "30% → 45%"
+          "effect": "Ветка горения",
+          "detail": "По названию улучшение связано с горением. Урон в секунду и длительность не указаны.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 4,
@@ -3554,11 +3247,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "CONFLAGRATION",
-          "modifier": "BURN",
-          "amount": 25,
-          "effect": "Горение +25% от удара/с",
-          "detail": "Прибавка к доле исходного урона за один тик. Три тика через 1 с, защита применяется снова.",
-          "example": "45% → 70%"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 5,
@@ -3572,11 +3264,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "PASSING_TORCH",
-          "modifier": "BURN",
-          "amount": 12,
-          "effect": "Горение +12% от удара/с",
-          "detail": "Прибавка к доле исходного урона за один тик. Три тика через 1 с, защита применяется снова.",
-          "example": "45% → 57%"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 6,
@@ -3590,11 +3281,12 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "FIRE_SPARK",
-          "modifier": "DAMAGE",
-          "amount": 6,
-          "effect": "Сила удара +6",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "36 → 42"
+          "effect": "Выпускает 5 искр",
+          "detail": "В обновлении от 18 июня 2024 года огненный шар с этим улучшением выпускает пять искр под более широким углом. Урон каждой искры в заметке не указан.",
+          "status": "patch",
+          "refs": [
+            "june"
+          ]
         },
         {
           "id": 7,
@@ -3606,11 +3298,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "FIREBALL_IMPACT",
-          "modifier": "PUSH",
-          "amount": 4,
-          "effect": "Отброс +0,04 пути",
-          "detail": "Доля полного пути к стене до поправок на иммунитет и ограничения ХМ.",
-          "example": "0 → 0,04"
+          "effect": "Условие открытия",
+          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 8,
@@ -3626,11 +3317,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "FIREBALL_MASTERY",
-          "modifier": "DAMAGE",
-          "amount": 14,
-          "effect": "Сила удара +14",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "36 → 50"
+          "effect": "Эффект не подтверждён",
+          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "status": "unknown",
+          "refs": []
         },
         {
           "id": 9,
@@ -3645,11 +3335,10 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "FIREBLAST",
-          "modifier": "DAMAGE",
-          "amount": 22,
-          "effect": "Сила удара +22",
-          "detail": "К базовой силе до множителей уровня, атаки, крита и защиты.",
-          "example": "36 → 58"
+          "effect": "Связка с серией",
+          "detail": "На схеме к Огненному взрыву ведут Взрыв и Всплеск огненного шара. Совместимость с серией отмечена на уровне 25. Урон неизвестен.",
+          "status": "scheme",
+          "refs": []
         },
         {
           "id": 10,
@@ -3661,11 +3350,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SERIAL_FIREBALLS",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "1 → 2"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 11,
@@ -3679,11 +3367,10 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "SERIAL_FIREBALLS_2",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "2 → 3"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 12,
@@ -3697,11 +3384,10 @@ const catalog = {
           "levelStatus": "unclear",
           "excludes": [],
           "perk": "SERIAL_FIREBALLS_II",
-          "modifier": "SHOTS",
-          "amount": 1,
-          "effect": "Снаряды +1 за пуск",
-          "detail": "Для каждого дополнительного снаряда цель выбирается заново.",
-          "example": "3 → 4"
+          "effect": "Серия применений",
+          "detail": "Название указывает на серию применений. Число повторов, интервал и урон каждого попадания не подтверждены.",
+          "status": "name",
+          "refs": []
         },
         {
           "id": 13,
@@ -3712,31 +3398,17 @@ const catalog = {
           "level": 25,
           "levelStatus": "shown",
           "excludes": [],
-          "note": "Внизу схемы написано FIREBLASE. Вероятно, имеется в виду Fireblast. На уровне 25 указана совместимость с Serial Fireballs. Условие до 25-го уровня требует проверки.",
-          "effect": "Можно сочетать с ур. 25",
-          "detail": "Fireblast и Serial Fireballs. Ограничение ниже уровня 25 — допущение модели."
+          "effect": "Совместимы с ур. 25",
+          "detail": "В подписи к схеме указана совместимость Огненного взрыва и Серии огненных шаров с уровня 25. Ограничение до этого уровня в калькуляторе остаётся предположением.",
+          "status": "scheme",
+          "refs": []
         }
       ],
       "kind": "FIRE",
-      "stats": {
-        "kind": "FIRE",
-        "power": 36,
-        "cooldown": 24,
-        "radius": 0.15,
-        "freeze": 0,
-        "technique": {
-          "level": 1,
-          "chance": 100,
-          "shots": 1,
-          "pierce": 0,
-          "burn": 30,
-          "stun": 0,
-          "push": 0
-        }
-      }
+      "description": "Огненная сфера взрывается при столкновении с первым врагом и отбрасывает его.",
+      "guide": "guide1"
     }
   ],
-  "effectSource": "Doodle Lab 3.1.0 · авторские эффекты, gameVersion UNKNOWN · 2026-12-16",
   "enemies": [
     {
       "species": "GEL",
@@ -3817,15 +3489,66 @@ const catalog = {
       ]
     }
   ],
-  "gems": {
-    "RUBY": {
-      "attack": 8
+  "sources": {
+    "ice": {
+      "title": "Снимок игры · Ice Pick, ур. 9",
+      "url": "https://i.redd.it/deqhzeur2vfc1.png"
     },
-    "JADE": {
-      "wall": 80
+    "chain": {
+      "title": "Снимок игры · Current Conduction, ур. 17",
+      "url": "https://i.redd.it/9gxcl1kkulwc1.png"
     },
-    "OPAL": {
-      "crit": 5
+    "base": {
+      "title": "Basic Skill Information · 14.12.2023",
+      "url": "https://preview.redd.it/wff40c33q66c1.jpg?width=1200&format=pjpg&auto=webp&s=cea53fd2b9ba72322aa4f19554dc7b1dd1c73506"
+    },
+    "wind": {
+      "title": "Схема Hurricane · 17.01.2024",
+      "url": "https://preview.redd.it/s1y30qkc2zcc1.jpg?width=1200&format=pjpg&auto=webp&s=43c89f4e43a7eefd5bbdac783087ba5ecd30ddbc"
+    },
+    "ball": {
+      "title": "Схема Lightning Ball · 17.01.2024",
+      "url": "https://preview.redd.it/4ao1cd6f2zcc1.jpg?width=1200&format=pjpg&auto=webp&s=1d29efecf7decc2713b314c11295943c21751dbf"
+    },
+    "tornado": {
+      "title": "Схема Tornado · 10.01.2024",
+      "url": "https://preview.redd.it/bpubi3dmqdbc1.jpg?width=1200&format=pjpg&auto=webp&s=8f52905f47310e4d1e2349ba1e8ab13cff9549aa"
+    },
+    "june": {
+      "title": "Изменения от 18.06.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1dhn5v8/doodle_magic_weekly_maintenance_update_on_june/"
+    },
+    "shock": {
+      "title": "Изменения от 11.06.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1dccn4a/doodle_magic_weekly_maintenance_update_on_june/"
+    },
+    "old": {
+      "title": "Ранние сочетания · 22.11.2023",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1813695/game_guide_20_skill_guide/"
+    },
+    "iceJ": {
+      "title": "Японское дерево сообщества · 07.04.2024",
+      "url": "https://github.com/YutaUra/doodlemagic-skill-tree/blob/57a21cd868c103901f7d5c10c06ceb9940f56523/src/modules/skill-tree/modules/skill/magic.ts#L327-L389"
+    },
+    "ja": {
+      "title": "Японское дерево сообщества · 07.04.2024",
+      "url": "https://github.com/YutaUra/doodlemagic-skill-tree/blob/57a21cd868c103901f7d5c10c06ceb9940f56523/src/modules/skill-tree/modules/skill/magic.ts#L744-L777"
+    },
+    "guide1": {
+      "title": "Advanced Skill Info 1.0 · 28.12.2023",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/18statb/advanced_skill_information_10/"
+    },
+    "guide2": {
+      "title": "Advanced Skill Info 2.0 · 04.01.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/18y9mei/advanced_skill_information_20/"
+    },
+    "guide3": {
+      "title": "Advanced Skill Info 3.0 · 10.01.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1934uzg/advanced_skill_information_30/"
+    },
+    "guide4": {
+      "title": "Advanced Skill Info 4.0 · 17.01.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/198t4of/advanced_skill_information_40/"
     }
   }
 };

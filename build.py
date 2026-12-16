@@ -1,17 +1,72 @@
-"""Generate the client-side SVG library from the downloadable diagrams."""
+"""Synchronise the SVG labels with the catalogue and build the browser library."""
+import argparse
 import json
+import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
+from xml.sax.saxutils import escape
 
 public = Path(__file__).parent / 'public'
-charts = {}
-for path in sorted((public / 'charts').glob('*.svg')):
-    svg = path.read_text(encoding='utf-8')
-    for el in ET.fromstring(svg).iter():
-        if el.tag.split('}')[-1] not in {'svg','rect','text','g','path','polygon','line','circle','polyline'}:
-            raise ValueError(el.tag)
-        if any(name.lower().startswith('on') or 'href' in name.lower() for name in el.attrib):
-            raise ValueError(el.attrib)
-    charts[path.stem.upper()] = svg
-assert len(charts) == 15
-(public / 'charts.js').write_text('const charts = '+json.dumps(charts, ensure_ascii=False)+';\n', encoding='utf-8')
+catalog = json.loads((public / 'catalog.js').read_text(encoding='utf-8')
+                     .removeprefix('const catalog = ').strip().removesuffix(';'))
+labels = {
+    'screen': 'СНИМОК', 'patch': 'ОБНОВЛЕНИЕ', 'community': 'СООБЩЕСТВО',
+    'name': 'ПО НАЗВАНИЮ', 'scheme': 'СХЕМА', 'unknown': 'НЕТ ДАННЫХ',
+}
+
+
+def sync_card(match):
+    group = match[0]
+    tree, index = map(int, match.groups())
+    node = catalog['trees'][tree - 1]['nodes'][index - 1]
+    assert node['id'] == index and node['detail']
+    assert not {'example', 'amount', 'modifier'} & node.keys()
+    for ref in node['refs']:
+        assert catalog['sources'][ref]['url'].startswith('https://')
+    if node['status'] in {'screen', 'patch', 'community'}:
+        assert node['refs']
+    if node['status'] not in {'screen', 'patch'}:
+        assert not re.search(r'[+−%]|\d+[,\.]\d+', node['effect'])
+    if node['role'] == 'upgrade' and not node.get('linkedNode'):
+        tag = f"{tree:02}.{index:02} · {labels[node['status']]}"
+        group = re.sub(r'(<text [^>]+>).*?</text>', r'\g<1>'+tag+'</text>', group, count=1)
+    if node['levelStatus'] != 'unmarked':
+        level = 'УР. ' + str(node['level'] or '?')
+        group = re.sub(r'УР\. (?:\d+|\?)', level, group)
+        assert f'>{level}<' in group
+    effect = escape(node['effect'])
+    size = 15 if len(effect) > 26 else 16 if len(effect) > 23 else 17
+    return re.sub(r'font-size="\d+"([^>]+>)[^<]*</text></g>$',
+                  lambda m: f'font-size="{size}"{m[1]}{effect}</text></g>', group)
+
+
+def build(refresh=False):
+    charts = {}
+    for tree in catalog['trees']:
+        kind = tree['kind']
+        path = public / 'charts' / (kind.lower() + '.svg')
+        svg = path.read_text(encoding='utf-8')
+        updated = re.sub(r'<g data-card="(\d+),(\d+)">.*?</g>', sync_card, svg)
+        if updated != svg:
+            if not refresh:
+                raise ValueError(f'{path} is stale. Run python3 build.py --refresh')
+            path.write_text(updated, encoding='utf-8')
+        cards = {}
+        for el in ET.fromstring(updated).iter():
+            if el.tag.split('}')[-1] not in {'svg','rect','text','g','path','polygon','line','circle','polyline'}:
+                raise ValueError(el.tag)
+            if any(name.lower().startswith('on') or 'href' in name.lower() for name in el.attrib):
+                raise ValueError(el.attrib)
+            if 'data-card' in el.attrib:
+                cards[el.get('data-card')] = el[-1].text
+        assert cards == {f"{tree['source']},{n['id']}": n['effect'] for n in tree['nodes']}, kind
+        charts[kind] = updated
+    assert len(charts) == 15
+    (public / 'charts.js').write_text('const charts = '+json.dumps(charts, ensure_ascii=False)+';\n', encoding='utf-8')
+    return charts
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--refresh', action='store_true', help='rewrite labels in the tracked SVGs')
+    build(parser.parse_args().refresh)

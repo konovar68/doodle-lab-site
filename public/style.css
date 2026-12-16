@@ -487,16 +487,6 @@ p:not(.intro p) {
 .nodes .selected {
   border-color: var(--purple);
 }
-.effect {
-  display: inline-block;
-  margin-top: 14px;
-  background: #edf9f6;
-  color: #08705b;
-  font-weight: 750;
-  font-size: 15px;
-  border-radius: 9px;
-  padding: 7px 12px;
-}
 .columns {
   display: grid;
   grid-template-columns: 1.35fr 1fr;
@@ -899,4 +889,62 @@ aside {
     max-width: 265px;
     right: -12px;
   }
+}
+.badge {
+  display: inline-block;
+  margin: 10px 0 6px;
+  padding: 4px 9px;
+  font-size: 13px;
+  font-weight: 750;
+  border-radius: 7px;
+  color: #525970;
+  background: #eef0f6;
+}
+.badge.screen,
+.badge.patch {
+  background: #def7ee;
+  color: #076451;
+}
+.badge.community,
+.badge.name {
+  background: #fff3da;
+  color: #854804;
+}
+.badge.scheme {
+  background: #f0edff;
+  color: #553db1;
+}
+.node-label {
+  font-weight: 730;
+  margin-top: 4px;
+}
+.summary {
+  margin-bottom: 22px;
+  font-size: 15px;
+}
+.refs {
+  display: flex;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.refs a {
+  color: #5940bb;
+  font-weight: 700;
+}
+.refs a:hover,
+a.benefit:hover {
+  text-decoration: underline;
+}
+.group-title {
+  margin: 30px 0 18px;
+}
+.route {
+  padding-left: 22px;
+  max-height: 36vh;
+  overflow-y: auto;
+}
+.route li {
+  margin-bottom: 6px;
 }
