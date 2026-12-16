@@ -20,3 +20,8 @@ with sync_playwright() as pw:
     page.fill("#aiMark input","8")
     page.click("#aiMark button:first-of-type")
     assert "Волна 8" in page.inner_text("#aiResult")
+
+    page.click("#aiAdd")
+    page.select_option("#aiCards select","1.2")
+    page.click("#aiCards [data-ok]")
+    assert "Взрыв плазмы" in page.inner_text("#aiCards")

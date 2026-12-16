@@ -14,6 +14,14 @@ const Reader = (() => {
     canvas.height = Math.max(1, Math.round(image.height * ratio));
     canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
     image.close();
+    const worker = await create(status);
+    try {
+      return (await worker.recognize(canvas)).data.text.slice(0, 6000);
+    } finally {
+      await worker.terminate();
+    }
+  }
+  async function create(status) {
     const url = (f) => new URL("ocr/" + f, document.baseURI).href;
     if (!window.Tesseract)
       await new Promise((ok, fail) => {
@@ -23,7 +31,7 @@ const Reader = (() => {
         js.src = url("tesseract.min.js");
         document.head.append(js);
       });
-    const worker = await Tesseract.createWorker(["rus", "eng"], 1, {
+    return Tesseract.createWorker(["rus", "eng"], 1, {
       workerPath: url("worker.min.js"),
       workerBlobURL: false,
       corePath: url("tesseract-core-lstm.wasm.js"),
@@ -35,11 +43,6 @@ const Reader = (() => {
             "Распознавание · " + Math.round(m.progress * 100) + "%";
       },
     });
-    try {
-      return (await worker.recognize(canvas)).data.text.slice(0, 6000);
-    } finally {
-      await worker.terminate();
-    }
   }
   document.addEventListener("change", async (e) => {
     const input = e.target;
@@ -85,5 +88,5 @@ const Reader = (() => {
       input.value = "";
     }
   });
-  return { picker, recognize };
+  return { picker, recognize, create };
 })();

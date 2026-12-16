@@ -365,6 +365,250 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { hud, consensus });
+  // Compare the bright centres with the gutters of three/four card layouts.
+  function panels(p, w, h, cols) {
+    const values = [];
+    for (let k = 0; k < cols; k++) {
+      let inside = 0,
+        n = 0,
+        edge = 0,
+        m = 0;
+      for (let j = 0; j < 38; j++)
+        for (let i = 0; i < 24; i++) {
+          const a =
+            4 *
+            (Math.floor(h * 0.5 + ((j - 19) * w * 0.015 * 3) / cols) * w +
+              Math.floor((w * (k + (i + 0.5) / 24)) / cols));
+          const bright = (p[a] + p[a + 1] + p[a + 2]) / 3;
+          if (i < 2 || i > 21) {
+            edge += bright;
+            m++;
+          } else if (i >= 5 && i <= 18) {
+            inside += bright;
+            n++;
+          }
+        }
+      values.push(inside / n - edge / m);
+    }
+    return values;
+  }
+  function pick(values) {
+    const sorted = [...values].sort((a, b) => b - a);
+    return sorted[0] >= 30 && sorted[0] - sorted[1] >= 21 && sorted[1] < 28
+      ? values.indexOf(sorted[0])
+      : -1;
+  }
+  const ids = () =>
+    Sim.trees.flatMap((t) => t.nodes.map((n) => t.source + "." + n.id));
+  const names = () =>
+    ids()
+      .map((id) => [id, Sim.card(id).ru + " · " + id])
+      .concat(Sim.trees.map((t) => ["s" + t.source, t.ru + " · " + t.en]));
+  const label = (id) =>
+    names().find((a) => a[0] === id)?.[1] || "Не определено";
+  function identify(text) {
+    const plain = (s) =>
+      s
+        .toLowerCase()
+        .replace(/ё/g, "е")
+        .replace(/[^a-zа-я0-9]/g, "");
+    const a = plain(text);
+    if (!a) return "";
+    const matches = ids().filter((id) =>
+      [Sim.card(id).en, Sim.card(id).ru].some((n) => n && plain(n) === a),
+    );
+    if (matches.length) return matches.length === 1 ? matches[0] : "";
+    const base = Sim.trees.find((t) =>
+      [t.en, t.ru].some(
+        (n) => n && plain(n) === a.replace(/^(learn|изучить)/, ""),
+      ),
+    );
+    return base ? "s" + base.source : "";
+  }
+  const offline = () => document.documentElement.hasAttribute("data-offline");
+  function capture(r, count) {
+    const { w, h, v } = r,
+      imgs = [];
+    for (let k = 0; k < count; k++) {
+      const tmp = document.createElement("canvas");
+      tmp.width = 380;
+      tmp.height = 122;
+      const ctx = tmp.getContext("2d");
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, 380, 122);
+      const width = v.videoWidth / count;
+      ctx.drawImage(
+        v,
+        (k + 0.5) * width - width * 0.32,
+        v.videoHeight / 2 - width * 0.9,
+        width * 0.64,
+        width * 0.23,
+        25,
+        6,
+        330,
+        110,
+      );
+      const img = ctx.getImageData(0, 0, 380, 122);
+      for (let y = 6; y < 116; y++)
+        for (let x = 25; x < 355; x++) {
+          const i = (y * 380 + x) * 4,
+            d = img.data;
+          d[i] =
+            d[i + 1] =
+            d[i + 2] =
+              Math.min(d[i], d[i + 1], d[i + 2]) > 150 ? 0 : 255;
+        }
+      ctx.putImageData(img, 0, 0);
+      imgs.push(tmp);
+    }
+    return imgs;
+  }
+  async function scanCards(r) {
+    const { $, v, w, h, ctx, signal, offers } = r;
+    if (!offers.length) return;
+    let worker;
+    try {
+      if (!offline() && $("OCR").checked) {
+        try {
+          worker = await Reader.create($("State"));
+          await worker.setParameters({ tessedit_pageseg_mode: "6" });
+        } catch {
+          r.ocrFailed = true;
+        }
+      }
+      for (const offer of offers) {
+        if (signal.aborted) return;
+        const { slots, last, after } = offer;
+        if (after) {
+          for (
+            let q = last + 0.09;
+            q <= Math.min(v.duration - 0.01, after + 0.2);
+            q += 0.09
+          ) {
+            await seek(v, q, signal);
+            if (signal.aborted) return;
+            ctx.drawImage(v, 0, 0, w, h);
+            const selected = pick(
+              panels(ctx.getImageData(0, 0, w, h).data, w, h, slots),
+            );
+            if (selected !== -1) {
+              offer.selected = selected;
+              offer.pickedAt = q;
+              break;
+            }
+          }
+        }
+        offer.text = [];
+        if (worker && !r.ocrFailed)
+          for (const img of offer.imgs) {
+            if (signal.aborted) return;
+            try {
+              const t = (await worker.recognize(img)).data.text
+                .trim()
+                .slice(0, 80);
+              offer.text.push(t);
+              offer.keys.push(identify(t));
+            } catch {
+              r.ocrFailed = true;
+              break;
+            }
+          }
+        delete offer.imgs;
+        offer.key = offer.keys[offer.selected] || "";
+      }
+    } finally {
+      if (worker) await worker.terminate();
+    }
+  }
+  function choices(o) {
+    const ordered = [...new Set(o.keys.filter(Boolean))];
+    return (
+      `<option value="">Не выбрано</option>` +
+      [
+        ...ordered.map((id) => [id, label(id)]),
+        ...names().filter((a) => !ordered.includes(a[0])),
+      ]
+        .map(
+          ([id, t]) =>
+            `<option value="${id}" ${id === o.key ? "selected" : ""}>${t}</option>`,
+        )
+        .join("")
+    );
+  }
+  stages.push({
+    setup({ $ }) {
+      $("Options").innerHTML = offline()
+        ? "<small>Текст карт можно распознать на сайте. Здесь доступен ручной выбор.</small>"
+        : `<label><input id="aiOCR" type="checkbox" checked> Читать названия карт на устройстве (первая загрузка около 12 МБ)</label>`;
+    },
+    init(r) {
+      r.offers = [];
+    },
+    frame(r, s, p) {
+      const { w, h, offers } = r;
+      if (h < w * 1.35) return;
+      const last = offers.at(-1),
+        slots = [3, 4].find((k) => {
+          const values = panels(p, w, h, k);
+          return (
+            Math.min(...values) > 23 && values.reduce((a, b) => a + b) / k > 38
+          );
+        });
+      if (slots) {
+        s.menu = true;
+        if (last && !last.after) {
+          last.last = s.at;
+          return;
+        }
+        if (offers.length < 16)
+          offers.push({
+            slots,
+            at: s.at,
+            last: s.at,
+            imgs: capture(r, slots),
+            selected: -1,
+            keys: [],
+          });
+      } else if (last && !last.after) last.after = s.at;
+    },
+    finish: scanCards,
+    render(r) {
+      const { $, esc, offers } = r;
+      $("Result").insertAdjacentHTML(
+        "beforeend",
+        `<section class="sheet"><h2>Выбор навыков · ${offers.length}</h2><p>${r.ocrFailed ? "Не удалось прочитать текст. " : ""}Проверяйте выбор по анимации. Подтвердите карту перед расчётом.</p><div id="aiCards"></div><button id="aiAdd">Добавить выбор на этом кадре</button></section>`,
+      );
+      const wrap = $("Cards");
+      offers.forEach((o, i) => {
+        const block = document.createElement("details");
+        block.open = !!o.open;
+        block.innerHTML = `<summary>${stamp(o.at)} · ${o.confirmed ? "✓ " : ""}${label(o.key)}</summary><button data-seek="${o.pickedAt ?? o.at}">К кадру</button><p>${o.selected >= 0 ? "По анимации · " + (1 + o.selected) : "Выбор не распознан"}</p><ol>${(o.text || []).map((t, k) => `<li translate="no">${esc(t) || "?"} · ${label(o.keys[k])}</li>`).join("")}</ol><label>Выбранная карта<select>${choices(o)}</select></label><button data-ok>Подтвердить</button><button data-del>Удалить</button>`;
+        block.querySelector("[data-ok]").onclick = () => {
+          o.key = block.querySelector("select").value;
+          o.confirmed = !!o.key;
+          o.open = false;
+          r.render();
+        };
+        block.querySelector("[data-del]").onclick = () => {
+          offers.splice(i, 1);
+          r.render();
+        };
+        wrap.append(block);
+      });
+      $("Add").onclick = () => {
+        if (offers.length >= 32) return r.info("Достигнут предел записей.");
+        offers.push({
+          at: r.v.currentTime,
+          open: true,
+          keys: [],
+          selected: -1,
+        });
+        offers.sort((a, b) => a.at - b.at);
+        r.render();
+      };
+    },
+  });
+  Object.assign(api, { panels, pick, identify });
   // MORE
   return api;
 })();

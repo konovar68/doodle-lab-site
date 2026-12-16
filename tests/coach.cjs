@@ -32,3 +32,8 @@ assert.deepEqual(A.consensus(obs).marks, [
   [3, 2],
 ]);
 assert.equal(A.consensus(obs).clocks.length, 4);
+
+assert.equal(A.pick([2, 58, 18]), 1);
+assert.equal(A.pick([53, 58, 49]), -1);
+assert.equal(A.identify("Plasma\nBlast"), "1.2");
+assert.equal(A.identify("???"), "");
