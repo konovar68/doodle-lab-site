@@ -621,3 +621,27 @@ assert.equal(A.matchup(6, 15), "Слабость");
     ),
   );
 }
+{
+  assert.equal(A.rankOCR("Босс!"), 3);
+  assert.equal(A.rankOCR("Elite"), 2);
+  assert.equal(A.rankOCR("BOSS + ELITE"), 0);
+  assert.equal(A.rankOCR("bosses"), 0);
+  const map = A.battlefield({
+    start: 0,
+    len: 5,
+    height: 400,
+    tracks: [
+      {
+        foe: 3,
+        path: [
+          { x: 12, y: 300, at: 1, rank: 3 },
+          { x: 12, y: 301, at: 2 },
+        ],
+      },
+    ],
+    notes: [{ x: 0, y: 280, w: 240, h: 400, side: 20, at: 2, foe: 3, rank: 2 }],
+  });
+  assert.equal(map.cells[25].peak, 2);
+  assert.equal(map.cells[25].at, 2);
+  assert.equal(map.foes[0].rank, 2);
+}

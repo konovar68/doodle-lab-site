@@ -1433,6 +1433,7 @@ const AICoach = (() => {
           noteTraining.set(n, ex);
           saveExamples();
         }
+        n.rank = n.foe ? +$("Rank").value : 0;
         env.notes.push(n);
         drawNotes(env);
         env.refresh?.();
@@ -2208,7 +2209,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 71.0 · " + title,
+      "Doodle AI Coach 72.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2331,7 +2332,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 71.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 72.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2347,7 +2348,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-71.0.txt",
+            "Doodle-Coach-72.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -2421,11 +2422,10 @@ const AICoach = (() => {
     await worker.setParameters({ tessedit_pageseg_mode: "11" });
     for (const { at, image } of r.scenes) {
       if (r.signal.aborted) return;
-      const scan = async (image) =>
-        sceneText(
-          (await localOCR(worker.recognize(image), r.signal)).data.text,
-        );
-      const hit = await scan(image);
+      const raw = (await localOCR(worker.recognize(image), r.signal)).data.text;
+      const hit = sceneText(raw),
+        rank = rankOCR(raw);
+      if (rank) (r.rankTags ??= []).push({ rank, at });
       if (!hit.outcome) {
         const mask = document.createElement("canvas");
         mask.width = image.width;
@@ -4929,6 +4929,7 @@ const AICoach = (() => {
       ["Panelpriorities", "Мой план", r.priorities],
       ["Panelrating", "Прогноз", r.rating],
       ["Damage", "Урон", r.damage?.length],
+      ["Field", "Карта поля"],
       ["Risks", "Враги"],
       ["Panelrobust", "Подбор по целям", r.robust],
       ["Replay", "Два повтора", r.replay],
@@ -6210,5 +6211,106 @@ const AICoach = (() => {
       };
     },
   });
+
+  function rankOCR(text) {
+    const boss = /(?:^|[^\p{L}])(?:boss|босс)(?!\p{L})/iu.test(text);
+    const elite = /(?:^|[^\p{L}])(?:elite|элит(?:а|ный|ная))(?!\p{L})/iu.test(
+      text,
+    );
+    return boss === elite ? 0 : boss ? 3 : 2;
+  }
+  function battlefield(r) {
+    const cells = Array.from({ length: 30 }, () => ({
+      count: 0,
+      peak: 0,
+      at: 0,
+      frames: new Map(),
+    }));
+    const foes = new Map();
+    function add(id, rank, at, x, y, manual) {
+      if (
+        !id ||
+        !Sim.monsters[id - 1] ||
+        at < r.start ||
+        at > r.start + r.len ||
+        !(x >= 0 && x < 1 && y >= 0 && y < 1)
+      )
+        return;
+      const i =
+        Math.floor(x * 5) +
+        5 * Math.min(5, Math.max(0, Math.floor(((y - 0.14) * 6) / 0.63)));
+      const cell = cells[i],
+        count = (cell.frames.get(at) || 0) + 1;
+      cell.frames.set(at, count);
+      cell.count++;
+      if (count > cell.peak) {
+        cell.peak = count;
+        cell.at = at;
+      }
+      const group = foes.get(id) || {
+        id,
+        at,
+        manual: false,
+        rank: 0,
+        count: 0,
+        rankAt: at,
+      };
+      if (rank && (manual || !group.manual) && (manual || rank > group.rank)) {
+        group.rank = rank;
+        group.rankAt = at;
+        group.manual = !!manual;
+      }
+      group.count++;
+      foes.set(id, group);
+    }
+    for (const t of r.tracks || [])
+      for (const p of t.path)
+        add(t.foe, p.rank, p.at, p.x / 240, p.y / r.height, false);
+    for (const n of r.notes || [])
+      add(
+        n.foe,
+        n.rank,
+        n.at,
+        (n.x + n.side / 2) / n.w,
+        (n.y + n.side / 2) / n.h,
+        true,
+      );
+    return {
+      cells,
+      foes: [...foes.values()].sort(
+        (a, b) => b.rank - a.rank || b.count - a.count,
+      ),
+    };
+  }
+  stages.push({
+    render(r) {
+      const { cells, foes } = battlefield(r),
+        max = Math.max(...cells.map((c) => c.count)),
+        { $ } = r;
+      const tags = (r.rankTags || [])
+        .map(
+          (t) =>
+            `<button data-seek="${t.at}">${stamp(t.at)} · ${rankNames[t.rank]}? · текст на экране</button>`,
+        )
+        .join("");
+      $("Review").insertAdjacentHTML(
+        "beforeend",
+        `<details id="aiField"><summary>Карта скоплений и ранги · ${foes.length}</summary>${tags}
+ <p>Верх поля → стена. Числа показывают отметки на устойчивых траекториях и ручные метки. Нажмите на ячейку, чтобы увидеть пик. Красный у стены означает скопление, факт прорыва проверьте на видео.</p>
+ ${max ? `<div class="aiHeat">${cells.map((c, i) => `<button data-seek="${c.at}" aria-label="Ряд ${1 + Math.floor(i / 5)}, сектор ${(i % 5) + 1}, отметок ${c.count}" style="background:rgba(${i >= 25 ? "226,80,68" : "34,165,157"},${0.06 + 0.55 * Math.sqrt(c.count / max)})" ${c.count ? "" : "disabled"}>${c.count || "·"}</button>`).join("")}</div><small>Стена · максимум в ячейке ${max}</small>` : "<p>Нет устойчивых целей. Разметьте моба на кадре вручную.</p>"}
+ <p>Ранг по вашим примерам и подписи на экране требует сверки. Подпись не привязывается к ближайшему мобу автоматически.</p>
+ ${foes.map((x) => `<article><button data-seek="${x.rankAt}">${stamp(x.rankAt)} · ${rankNames[x.rank]}${x.rank && !x.manual ? "?" : ""}</button><p>${enemyRisk(x.id, r.diagnosis.config).text}</p><small>Сообщество · ${Sim.monsters[x.id - 1][7]}</small> <button data-confirm="${x.id}">${r.foe === x.id ? "Цель выбрана" : "Подтвердить цель"}</button></article>`).join("")}</details>`,
+      );
+      $("Field").onclick = (e) => {
+        const id = +e.target.dataset.confirm;
+        if (!id) return;
+        r.foe = id;
+        r.render();
+        $("Field").open = true;
+      };
+    },
+  });
+  Object.assign(api, { rankOCR, battlefield });
+
   return api;
 })();
