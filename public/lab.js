@@ -44,7 +44,7 @@ const Lab = (() => {
     hero: "Герой",
     analysis: "Анализ",
     growth: "Развитие",
-    pupils: "Планировщик",
+    advisor: "Планировщик",
     calibrate: "Сверка",
   };
   function change(v) {
@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 5.7</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 6.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -72,11 +72,11 @@ const Lab = (() => {
  ${num("level", "Ур. навыков", 1, 40)}${num("seed", "Seed", 1, 99999999)}
  ${select("target", "Враги", [[-1, "Смешанные"], ...Sim.names.slice(0, 5).map((v, i) => [i, v])])}
  ${c.hm ? num("slots", "Навыки · 1–5", 1, 5) + num("reduction", "Срез урона, %", 0, 85) + num("limit", "Лимит карт", 0, 11) : ""}</div>
- <div class="sub"><h2>Навыки · ${c.skills.length}/${c.slots}</h2></div>
+ <small><a href="#advisor">Уровни по навыкам →</a> ${Object.keys(c.levels).length ? "Изменение общего уровня сбросит индивидуальные." : ""}</small><div class="sub"><h2>Навыки · ${c.skills.length}/${c.slots}</h2></div>
  <div class="spells">${skillList()
    .map(
      (t) =>
-       `<button data-spell="${t.source}" aria-pressed="${c.skills.includes(t.source)}" title="${t.en}">${drawing(t.source)}${t.ru}</button>`,
+       `<button data-spell="${t.source}" aria-pressed="${c.skills.includes(t.source)}" title="${t.en}">${drawing(t.source)}${t.ru}${c.levels[t.source] ? " · " + c.levels[t.source] : ""}</button>`,
    )
    .join("")}</div>
  <small id="hint" role="status">Изменения перезапускают бой.</small></section>`;
@@ -95,7 +95,10 @@ const Lab = (() => {
             el.value = c[el.dataset.option];
             return;
           }
-          change({ [el.dataset.option]: v });
+          change({
+            [el.dataset.option]: v,
+            ...(el.dataset.option === "level" ? { levels: {} } : {}),
+          });
           render();
         }),
     );
@@ -289,18 +292,11 @@ const Lab = (() => {
   function hero(code) {
     const b = Sim.bonuses(c),
       list = builds();
-    let shared = null;
-    try {
-      if (code && code.length < 3000) {
-        const v = JSON.parse(
-          atob(code.replaceAll("-", "+").replaceAll("_", "/")),
-        );
-        if (v?.skills?.length) shared = Sim.config(v);
-      }
-    } catch {}
+    const shared = Planner.decode(code);
+    const match = shared && Planner.versus(c, shared);
     shell(
       "hero",
-      `${code ? `<section class="sheet">${shared ? `<h2>Билд по ссылке</h2><p>Этап ${shared.stage} · ${shared.skills.map((i) => tree(i).ru).join(" + ")}</p>${btn("use", "Применить", "btn")}` : "Ссылка повреждена."}</section>` : ""}
+      `${code ? `<section class="sheet">${shared ? `<h2>Билд по ссылке</h2><p>Этап ${shared.stage} · ${shared.skills.map((i) => tree(i).ru).join(" + ")}</p>${match ? `<p>Одинаковые условия отправителя · ${shared.hm ? "ХМ" : "Обычный"} · ${shared.waves} волн</p><p>Мой · ${Planner.score(match[0])}</p><p>По ссылке · ${Planner.score(match[1])}</p>` : "Текущий билд не проходит ограничения отправителя."}${btn("use", "Применить", "btn")}` : "Ссылка повреждена."}</section>` : ""}
     <div class="labgrid"><div>
     <section class="sheet"><div class="sub"><h2>Маг и стена</h2><a href="#lab">К бою →</a></div>
     <div class="fields">${num("attack", "Базовая атака", 1, 100000)}${num("crit", "Крит. шанс, %", 0, 100)}${num("rampart", "Ур. стены · 1–100", 1, 100)}${num("guard", "Броня · 0–50", 0, 50)}</div>
@@ -334,9 +330,9 @@ const Lab = (() => {
     ${c.pupils.map(({ skill, level }, i) => `<div class="fields">${select("pupils." + i + ".skill", "Ученик " + (i + 1), [[0, "Нет"], ...skillList().map((t) => [t.source, t.ru])], skill)}${num("pupils." + i + ".level", "Шаг · 0–19", 0, 19, level)}</div>`).join("")}</section>
     <section class="sheet"><h2>Мои билды · ${list.length}/12</h2><p>${c.skills.map((i) => tree(i).ru).join(" · ")}</p>
     <label>Название<input id="buildname" maxlength="40" placeholder="Этап ${c.stage}"></label>
-    ${btn("save", "Сохранить", "btn")} ${btn("share", "Ссылка")}<div id="output" role="status"></div>
+    ${btn("save", "Сохранить", "btn")} ${btn("share", "Ссылка и QR")}<div id="output" role="status"></div>
     ${list.map(({ name }, i) => `<div class="stat"><button data-load="${i}">${esc(name)}</button><button data-del="${i}" aria-label="Удалить ${esc(name)}">×</button></div>`).join("")}
-    <small>Сохранение на устройстве. В ссылке только числовые параметры и режим.</small></section></div></div>`,
+    <details><summary>Сравнить по ссылке</summary><label>Ссылка на билд<input id="friend" maxlength="3100"></label>${btn("friend", "Сравнить")}</details><small>Сохранение на устройстве. В ссылке только числовые параметры и режим.</small></section></div></div>`,
     );
     if (shared)
       $("[data-act=use]").onclick = () => {
@@ -381,15 +377,27 @@ const Lab = (() => {
         hero();
       else $("#output").textContent = "Хранилище недоступно.";
     };
+    $("[data-act=friend]").onclick = () => {
+      const v = $("#friend").value.trim().split("#hero/")[1];
+      if (Planner.decode(v)) location.hash = "hero/" + v;
+      else $("#output").textContent = "Не удалось прочитать ссылку.";
+    };
     $("[data-act=share]").onclick = () => {
       const link =
         "https://konovar68.github.io/doodle-lab-site/#hero/" +
-        btoa(JSON.stringify(c))
-          .replaceAll("+", "-")
-          .replaceAll("/", "_")
-          .replace(/=+$/, "");
+        Planner.encode(c);
+      const qr = qrcode(0, "M");
+      qr.addData(link);
+      qr.make();
       $("#output").innerHTML =
-        "<label>Скопируйте ссылку<input readonly></label>";
+        '<label>Скопируйте ссылку<input readonly></label><div id="qr">' +
+        qr.createSvgTag({
+          cellSize: 5,
+          margin: 20,
+          scalable: true,
+          title: "Билд Doodle Lab",
+        }) +
+        "</div><small>QR-код содержит только билд и сценарий. Сканируйте камерой телефона.</small>";
       const field = $("#output input");
       field.value = link;
       field.select();
@@ -482,14 +490,29 @@ const Lab = (() => {
         { ...c, gear: [{ ...c.gear[0], gem }, ...c.gear.slice(1)] },
       ]);
     }
-    if (c.level < 40)
+    const levels = { ...c.levels };
+    let coins = 0,
+      shards = 0,
+      known = true;
+    for (const i of c.skills) {
+      const n = levels[i] ?? c.level;
+      const cost = n < 40 && Planner.magicCost(i > 15, n, n + 1);
+      if (!cost) {
+        known = false;
+        break;
+      }
+      coins += cost.coins;
+      shards += cost.shards;
+      levels[i] = n + 1;
+    }
+    if (known)
       items.push([
         "Все навыки +1 · " +
-          formatCost(c.skills.length * catalog.costs.coins[c.level]) +
+          formatCost(coins) +
           " монет, " +
-          formatCost(c.skills.length * catalog.costs.shards[c.level]) +
+          formatCost(shards) +
           " оск.",
-        { ...c, level: c.level + 1 },
+        { ...c, levels },
       ]);
     for (const [i, p] of c.pupils.entries())
       if (p.skill && p.level < 19)
@@ -525,7 +548,7 @@ const Lab = (() => {
       "analysis",
       `<section class="sheet"><div class="sub"><h2>Сравнение билдов</h2><a href="#lab">Изменить бой →</a></div>
     <p>${c.hm ? "ХМ" : "Обычный"} · этап ${c.stage} · ${c.waves} волн · seed ${c.seed}</p>
-    <p>${c.skills.map((i) => tree(i).ru).join(" + ")} · ур. ${c.level}</p>
+    <p>${c.skills.map((i) => tree(i).ru + " · " + (c.levels[i] ?? c.level)).join(" + ")}</p>
     <div class="fields">${select(
       "n",
       "Боёв на вариант",

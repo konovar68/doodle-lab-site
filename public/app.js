@@ -38,7 +38,7 @@ function atlas(hard = false) {
   main.innerHTML = `<section class="hero">
  <img src="assets/mage.svg" alt="">
  <div class="intro"><h1>${hard ? "Навыки ХМ" : "Атлас навыков"}</h1>
- <p>${hard ? "Hard Mode · Частичные схемы" : "15 навыков и 174 улучшения"} · <a class="benefit" href="#updates">Источники</a></p>
+ <p>${hard ? "Hard Mode · Частичные схемы" : "15 навыков и 174 улучшения"} · <a class="benefit" href="#updates">Источники</a> · <a class="benefit" href="#advisor">Помощник →</a></p>
  <label class="search">${icon("search", 23)}<input type="search" placeholder="Найти навык или улучшение…" aria-label="Поиск по русским и английским названиям"><kbd>/</kbd></label></div>
  </section>
  <div class="calc-tabs atlas-tabs"><a href="#atlas" ${hard ? "" : 'aria-current="page"'}>Обычные · ${trees.length}</a><a href="#hard" ${hard ? 'aria-current="page"' : ""}>ХМ · ${catalog.hard.length}</a></div>
@@ -399,11 +399,11 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="files/DoodleLab-5.1-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="files/DoodleLab-6.0-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "Версия 5.1.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "Версия 6.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
@@ -476,7 +476,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
-    <section class="sheet"><h2>5.2–5.5 · Планировщик</h2><p>Ученики, затраты на усиление, инвентарь самоцветов и проверка уязвимостей.</p><a href="#pupils">В планировщик →</a></section><section class="sheet"><h2>5.1 · Самоцветы</h2><p>В справочнике 99 свойств из двух таблиц игроков от 29.02.2024. В лаборатории можно сравнить два камня на одном предмете. Поддерживаются 37 свойств.</p><a href="#gems">Подобрать самоцвет →</a></section>
+    <section class="sheet"><h2>6.0 · Помощник</h2><p>Подбор билда под этап, импорт экипировки и учеников, планирование затрат и сравнение по QR-коду.</p><a href="#advisor">Открыть помощника →</a></section><section class="sheet"><h2>5.2–5.5 · Планировщик</h2><p>Ученики, затраты на усиление, инвентарь самоцветов и проверка уязвимостей.</p><a href="#pupils">В планировщик →</a></section><section class="sheet"><h2>5.1 · Самоцветы</h2><p>В справочнике 99 свойств из двух таблиц игроков от 29.02.2024. В лаборатории можно сравнить два камня на одном предмете. Поддерживаются 37 свойств.</p><a href="#gems">Подобрать самоцвет →</a></section>
     <section class="sheet"><h2>5.0 · Лаборатория</h2><p>Тренировочные бои, герой, сравнение билдов и журнал для проверки расчётов. Баланс экспериментальный. Реальная точность пока не измерена.</p><a href="#lab">Открыть лабораторию →</a></section>
     <section class="sheet"><h2>3.1 · Атлас навыков</h2><p>В веб-справочнике пересмотрены 174 улучшения. Вместо экспериментальных прибавок показаны описания с источниками. В разделе ХМ добавлены пути развития пяти навыков и записи ещё о трёх. Калькулятор считает затраты на прокачку и проверяет сочетания карт. Противники и самоцветы остаются примерами из симулятора.</p>
     <h2>3.0 · Исследования</h2><p>Появились повторы боёв, сравнение билдов и распознавание текста на устройстве.</p>

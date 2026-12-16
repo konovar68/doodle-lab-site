@@ -1,5 +1,6 @@
 const Planner = (() => {
   const tabs = {
+    advisor: "Помощник",
     scan: "Импорт",
     stages: "Подбор билда",
     bestiary: "Бестиарий",
@@ -305,6 +306,171 @@ const Planner = (() => {
     return Sim.config(next);
   }
 
+  const fields = [
+    "attack",
+    "crit",
+    "rampart",
+    "guard",
+    "scale",
+    "stack",
+    "pierce",
+    "bypass",
+    "bossControl",
+    "slots",
+    "stage",
+    "seed",
+    "waves",
+    "reduction",
+    "limit",
+    "level",
+    "target",
+  ];
+  function encode(c) {
+    const data = [
+      6,
+      +c.hm,
+      c.skills,
+      c.gear.map((g) => [g.level, g.gem, g.rank]),
+      c.pupils.map((p) => [p.skill, p.level, p.talents]),
+      c.levels,
+      fields.map((k) => c[k]),
+    ];
+    return btoa(JSON.stringify(data))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replace(/=+$/, "");
+  }
+  function decode(code) {
+    try {
+      if (!code || code.length > 3000) return null;
+      const v = JSON.parse(
+        atob(code.replaceAll("-", "+").replaceAll("_", "/")),
+      );
+      if (Array.isArray(v?.skills) && v.skills.length) return Sim.config(v);
+      const [version, hm, skills, gear, pupils, levels, values] = v;
+      if (
+        version !== 6 ||
+        ![0, 1].includes(hm) ||
+        !Array.isArray(skills) ||
+        !skills.length ||
+        gear.length !== 6 ||
+        pupils.length !== 2 ||
+        values.length !== fields.length
+      )
+        return null;
+      const result = Sim.config({
+        ...Object.fromEntries(fields.map((k, i) => [k, values[i]])),
+        hm: !!hm,
+        levels,
+        skills,
+        gear: gear.map(([level, gem, rank]) => ({ level, gem, rank })),
+        pupils: pupils.map(([skill, level, talents]) => ({
+          skill,
+          level,
+          talents,
+        })),
+      });
+      return encode(result) === code ? result : null;
+    } catch {
+      return null;
+    }
+  }
+  function versus(current, shared) {
+    // Replay both heroes in the sender's stage, with the same model settings.
+    if (
+      current.skills.length > shared.slots ||
+      (!shared.hm &&
+        [...current.skills, ...current.pupils.map((p) => p.skill)].some(
+          (k) => k > 15,
+        ))
+    )
+      return null;
+    const mine = { ...shared };
+    for (const k of [
+      "skills",
+      "level",
+      "levels",
+      "attack",
+      "crit",
+      "guard",
+      "rampart",
+      "gear",
+      "pupils",
+    ])
+      mine[k] = current[k];
+    return [mine, shared].map((x) => evaluate(x, 10));
+  }
+
+  const units = {
+    coins: "Монеты",
+    books: "Книги",
+    shards: "Осколки",
+    ...Object.fromEntries(
+      Sim.slots.map((s, i) => ["bp" + i, "Чертежи · " + s]),
+    ),
+  };
+  function budget(raw) {
+    return Object.fromEntries(
+      Object.keys(units).map((k) => [
+        k,
+        Number.isInteger(raw?.[k]) && raw[k] >= 0 && raw[k] <= 999999999
+          ? raw[k]
+          : 0,
+      ]),
+    );
+  }
+  function offers(c, wallet) {
+    const all = [];
+    const add = (name, patch, cost) => {
+      const remaining = { ...wallet },
+        missing = {};
+      for (const [k, v] of Object.entries(cost)) {
+        remaining[k] -= v;
+        if (remaining[k] < 0) missing[k] = -remaining[k];
+      }
+      all.push({
+        name,
+        build: Sim.config({ ...c, ...patch }),
+        cost,
+        remaining,
+        missing,
+        affordable: !Object.keys(missing).length,
+      });
+    };
+    for (const id of c.skills) {
+      const n = c.levels[id] ?? c.level;
+      const cost = n < 40 && magicCost(id > 15, n, n + 1);
+      if (cost)
+        add(
+          Sim.trees[id - 1].ru + " · " + n + " → " + (n + 1),
+          { levels: { ...c.levels, [id]: n + 1 } },
+          cost,
+        );
+    }
+    c.pupils.forEach(({ skill, level: n }, i) => {
+      if (skill && n < 19)
+        add(
+          "Ученик " + (i + 1) + " · шаг " + (n + 1),
+          {
+            pupils: c.pupils.map((p, j) =>
+              i === j ? { ...p, level: n + 1 } : p,
+            ),
+          },
+          { books: catalog.costs.books[n] },
+        );
+    });
+    c.gear.forEach(({ level: n }, i) => {
+      if (n >= 200) return;
+      const { coins, prints } = gearCost(n, n + 1);
+      add(
+        Sim.slots[i] + " · " + n + " → " + (n + 1),
+        { gear: c.gear.map((g, j) => (i === j ? { ...g, level: n + 1 } : g)) },
+        { coins, ["bp" + i]: prints },
+      );
+    });
+    return all;
+  }
+
   function render(tab, ctx) {
     const {
       c,
@@ -323,7 +489,7 @@ const Planner = (() => {
     } = ctx;
     const show = (body) =>
       shell(
-        "pupils",
+        "advisor",
         `<div class="switcher planTabs">${Object.entries(tabs)
           .map(
             ([k, title]) =>
@@ -692,6 +858,133 @@ const Planner = (() => {
       });
     }
 
+    if (tab === "advisor") {
+      const wallet = budget(read("wallet", {})),
+        undo = read("undo", null);
+      const isCurrent =
+        undo &&
+        JSON.stringify(c) === JSON.stringify(undo.after) &&
+        JSON.stringify(wallet) === JSON.stringify(undo.left);
+      const amounts = (v) =>
+        Object.entries(v)
+          .map(([k, n]) => units[k] + " " + formatCost(n))
+          .join(" · ");
+      show(`<section class="sheet overview"><small>ПЛАН РАЗВИТИЯ · ${c.hm ? "ХМ" : "ОБЫЧНЫЙ"} · ЭТАП ${c.stage}</small><h2>Что улучшить дальше?</h2>
+ <div class="myspells">${c.skills.map((i) => `<a href="#skill/${i}">${drawing(i)}${tree(i).ru} · ${c.levels[i] ?? c.level}</a>`).join("")}</div>
+ <div class="switcher"><a href="#hero">Мой герой и QR</a><a href="#lab">Условия боя</a><a href="#inventory">Самоцветы · ${inventory.reduce((a, x) => a + x.qty, 0)}</a></div>
+ ${isCurrent ? btn("undo", "Отменить последний шаг") : ""}</section>
+ <div class="labgrid"><section class="sheet"><h2>Мои ресурсы</h2><p>Введите остаток для сравнения одного следующего шага. Для каждого навыка берём указанное количество доступных осколков.</p>
+ <div class="fields">${["coins", "books", "shards"].map((k) => num(k, units[k], 0, 999999999, wallet[k])).join("")}</div>
+ <details><summary>Чертежи вещей</summary><div class="fields">${Sim.slots.map((s, i) => num("bp" + i, s, 0, 999999999, wallet["bp" + i])).join("")}</div></details>
+ <details><summary>Уровни моих навыков</summary><div class="fields">${c.skills.map((i) => num("lvl" + i, tree(i).ru, 1, 40, c.levels[i] ?? c.level)).join("")}</div></details>
+ ${btn("advise", "Сравнить улучшения", "btn")}<p id="saved" role="status"></p><small>Ресурсы и уровни сохраняются локально. Применение шага меняет только модель и записанный остаток. Для навыков ХМ 16–23 известны цены до шага 30. <a href="#equipment">Таблицы затрат →</a></small>
+ </section><section class="sheet"><h2>Результаты</h2><div id="advice" aria-live="polite">Добавьте в инвентарь камни для бесплатной примерки или укажите доступные ресурсы.</div>
+ <small>Экспериментальная модель. Сравнение по 10 одинаковым seed с автоматическим выбором карт. Приоритет по порядку — победы, остаток стены, убийства и скорость. Равный результат не считается улучшением. Для камней берём лидера предварительного подбора по 3 seed.</small></section></div>`);
+      if (isCurrent)
+        action("undo", () => {
+          change(Sim.config(undo.before));
+          save("wallet", budget(undo.wallet));
+          save("undo", null);
+          refresh();
+        });
+      let generation = 0;
+      const advice = $("#advice");
+      const persist = () => {
+        const levels = { ...c.levels };
+        for (const id of c.skills) {
+          const el = field("lvl" + id);
+          if (!valid(el)) return false;
+          levels[id] = +el.value;
+        }
+        for (const k of Object.keys(units)) {
+          const el = field(k);
+          if (!valid(el)) return false;
+          wallet[k] = +el.value;
+        }
+        const current = Sim.config({ ...c, levels });
+        change(current);
+        const saved = save("wallet", wallet);
+        $("#saved").textContent = saved
+          ? "Сохранено на устройстве"
+          : "Запись недоступна";
+        return current;
+      };
+      each(
+        "[data-option]",
+        (el) =>
+          (el.oninput = () => {
+            generation++;
+            if ($("[data-act=undo]")) $("[data-act=undo]").disabled = true;
+            $("[data-act=advise]").disabled = false;
+            advice.textContent = persist()
+              ? "Запустите сравнение."
+              : "Проверьте значения полей.";
+          }),
+      );
+      action("advise", async (e) => {
+        const current = persist();
+        if (!current) {
+          advice.textContent = "Проверьте значения полей.";
+          return;
+        }
+        const gen = ++generation;
+        e.target.disabled = true;
+        const base = evaluate(current, 10);
+        const list = offers(current, wallet);
+        if (inventory.length) {
+          const out = await runTask(advice, (step) =>
+            optimize(current, inventory, (n) => gen === generation && step(n)),
+          );
+          if (!out || gen !== generation) return;
+          const best = out.results[0].build;
+          if (JSON.stringify(best.gear) !== JSON.stringify(current.gear))
+            list.push({
+              name: "Переставить самоцветы",
+              affordable: true,
+              build: best,
+              cost: {},
+              remaining: wallet,
+            });
+        }
+        const ranked = list
+          .filter((x) => x.affordable)
+          .map((item) => ({ ...item, result: evaluate(item.build, 10) }))
+          .sort((a, b) => compare(a.result, b.result));
+        const improves = ranked.length && compare(ranked[0].result, base) < 0;
+        const locked = list.filter((x) => !x.affordable);
+        advice.innerHTML = `<h3>Сейчас</h3><p>${score(base)}</p><p><strong>${improves ? "Лучший результат · " + ranked[0].name : ranked.length ? "Улучшения результата не найдено. Сохраните ресурсы." : "Доступных шагов нет."}</strong></p>
+ ${ranked
+   .map(
+     (
+       x,
+       j,
+     ) => `<details ${j === 0 ? "open" : ""}><summary>${x.name}</summary><p>${score(x.result)}</p>
+ ${Object.keys(x.cost).length ? `<p>Затраты · ${amounts(x.cost)}</p><p>Останется · ${amounts(Object.fromEntries(Object.keys(x.cost).map((k) => [k, x.remaining[k]])))}</p>` : gearText(x.build.gear)}
+ ${btn("take" + j, "Применить в модели")}</details>`,
+   )
+   .join("")}
+ ${locked.length ? `<details><summary>Не хватает ресурсов · ${locked.length}</summary>${locked.map((x) => `<p><b>${x.name}</b><br>Нужно ещё · ${amounts(x.missing)}</p>`).join("")}</details>` : ""}`;
+        ranked.forEach((x, j) =>
+          action("take" + j, () => {
+            if (
+              !save("undo", {
+                before: current,
+                after: x.build,
+                wallet,
+                left: x.remaining,
+              }) ||
+              !save("wallet", x.remaining)
+            ) {
+              advice.textContent = "Нет доступа к хранилищу. Шаг не применён.";
+              return;
+            }
+            change(x.build);
+            refresh();
+          }),
+        );
+      });
+    }
+
     if (tab === "pupils") {
       const i = read("student", 0) === 1 ? 1 : 0,
         p = c.pupils[i];
@@ -735,7 +1028,7 @@ const Planner = (() => {
       <p>В модели ученик применяет один навык. Каждый шаг прибавляет 2 процентных пункта к его множителю урона. Записи в пути служат для планирования.</p></section>
       <section class="sheet"><h2>Как открыть</h2><p>По руководству 2024 года слоты открываются после этапов 30 и 40. Стартовая атака 300–1000, рост 3–6. Редкость определяет число талантов от 1 до 7.</p>
       <small>Данные сообщества · ${source("1afegx9", "31.01.2024")} · ${source("1boy6oj", "таланты 27.03.2024")} · ${source("1omn8cd", "книги 02.11.2025")}. Версия игры неизвестна.</small></section></div>
-      <section class="sheet"><h2>Зелёные таланты · ${p.talents.length}/7</h2><p>Отметьте таланты мага и выбранного ученика. В модели бонусы складываются, для «Правителя» учитывается только босс.</p>
+      <section class="sheet"><h2>Зелёные таланты · ${p.talents.length}/7</h2><p>Отметьте таланты мага и выбранного ученика. В модели бонусы складываются, для Ruler учитывается только босс.</p>
       ${Sim.talents.map(([title, key, v, ids], n) => `<button class="talent" data-talent="${n}" aria-pressed="${p.talents.includes(n)}" ${p.talents.length >= 7 && !p.talents.includes(n) ? "disabled" : ""}><b>${p.talents.includes(n) ? "✓ " : ""}${title}</b> · ${labels[key]} ${v > 0 ? "+" : ""}${v.toLocaleString("ru-RU")}%<small>${ids?.map((id) => tree(id).ru).join(" · ") || "Все навыки"}</small></button>`).join("")}</section></div>`);
       field("student").onchange = (e) => {
         save("student", +e.target.value);
@@ -777,6 +1070,11 @@ const Planner = (() => {
     search,
     scan,
     applyFields,
+    encode,
+    decode,
+    versus,
+    budget,
+    offers,
     evaluate,
     compare,
     score,

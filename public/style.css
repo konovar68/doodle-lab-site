@@ -1924,3 +1924,84 @@ footer > div + div {
   flex-wrap: wrap;
   gap: 0.45rem;
 }
+#qr svg {
+  display: block;
+  width: min(100%, 380px);
+  margin: 1rem auto;
+  height: auto;
+  background: white;
+}
+.studio .planTabs {
+  border-bottom: 1px solid var(--border);
+  gap: 4px;
+  padding-bottom: 8px;
+}
+.studio .planTabs a,
+.studio .planTabs a[aria-current] {
+  background: transparent;
+  color: var(--gray);
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 0;
+}
+.studio .planTabs a[aria-current] {
+  color: var(--purple);
+  box-shadow: 0 2px var(--purple);
+}
+.studio .myspells,
+.studio .myspells a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.studio .myspells {
+  flex-wrap: wrap;
+  margin: 16px 0;
+  gap: 10px 20px;
+}
+.studio .myspells a {
+  font-weight: 750;
+  color: #fff;
+  font-size: 14px;
+}
+.studio .sheet.overview {
+  background: linear-gradient(115deg, #231f51, #432d83);
+  color: #fff;
+}
+.studio .overview small {
+  display: block;
+  padding: 0;
+  color: #b1f5da;
+  background: transparent;
+  letter-spacing: 0.07em;
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.studio .overview h2 {
+  color: #fff;
+  font-size: clamp(22px, 3vw, 30px);
+}
+.studio .overview .switcher {
+  margin: 0;
+}
+.studio .overview .switcher a {
+  font-size: 13px;
+  background: #ffffff20;
+  color: #fff;
+  padding: 8px 10px;
+}
+.studio .overview button {
+  margin-top: 14px;
+}
+.studio .labgrid > .sheet {
+  margin-top: 0;
+}
+.studio .stat label {
+  max-width: 100%;
+}
+.studio .sheet button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}

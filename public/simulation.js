@@ -262,6 +262,12 @@ const Sim = (() => {
       reduction: hm ? integer(obj.reduction, 0, 85, 20) : 0,
       limit: hm ? integer(obj.limit, 0, 11, 4) : 11,
       level: integer(obj.level, 1, 40, 13),
+      levels: Object.fromEntries(
+        trees.flatMap(({ source: i }) => {
+          const n = integer(obj.levels?.[i], 1, 40, 0);
+          return n && n !== integer(obj.level, 1, 40, 13) ? [[i, n]] : [];
+        }),
+      ),
       target: integer(obj.target, -1, 4, -1),
     };
   }
@@ -283,7 +289,7 @@ const Sim = (() => {
         if (
           !chosen.includes(id) &&
           n.levelStatus !== "unclear" &&
-          !(n.level > c.level) &&
+          !(n.level > (c.levels?.[i] ?? c.level)) &&
           n.incoming.every(has) &&
           !n.excludes.some(has)
         )
@@ -320,7 +326,7 @@ const Sim = (() => {
         else p[key] = (p[key] || 0) + v;
       }
     }
-    p.hit = power * (1 + (c.level - 1) * 0.025);
+    p.hit = power * (1 + ((c.levels?.[i] ?? c.level) - 1) * 0.025);
     p.cooldown = Math.max(1, Math.round(cd * p.cd));
     p.targets = Math.ceil(p.targets * p.area);
     return p;
@@ -490,7 +496,7 @@ const Sim = (() => {
     c.pupils.forEach(({ skill, level }, i) => {
       if (skill)
         skills.push({
-          ...params(skill, { ...c, level: 1 }, []),
+          ...params(skill, { ...c, level: 1, levels: {} }, []),
           pupil: i + 1,
           scale: 0.18 + 0.02 * level,
           ready: 0,

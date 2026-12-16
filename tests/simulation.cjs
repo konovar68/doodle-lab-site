@@ -312,3 +312,34 @@ assert.deepEqual(
   ],
 );
 assert.equal(beforeScan.gear[0].level, 0);
+const custom = Sim.config({ ...students, levels: { 10: 25, 13: 2, 99: 5 } });
+assert.deepEqual(Plan.decode(Plan.encode(custom)), custom);
+assert.deepEqual(Plan.decode(btoa(JSON.stringify(custom))), custom);
+assert.equal(Plan.decode("nonsense"), null);
+assert.deepEqual(
+  Plan.versus(custom, custom)[0],
+  Plan.versus(custom, custom)[1],
+);
+assert(Sim.params(10, custom, []).hit > Sim.params(10, students, []).hit);
+assert.equal(Sim.params(15, custom, []).hit, Sim.params(15, students, []).hit);
+
+const broke = Plan.budget({ coins: -1, books: null, shards: "325" });
+assert(!Plan.offers(custom, broke).some((x) => x.affordable));
+const rich = Plan.budget({
+  coins: 100000,
+  books: 1000,
+  shards: 100000,
+  bp0: 1,
+});
+const choices = Plan.offers(custom, rich);
+assert.equal(choices.filter((x) => x.affordable).length, 6);
+assert.equal(choices[0].build.levels[10], 26);
+assert.equal(choices[0].build.levels[13], 2);
+assert.equal(choices[0].remaining.coins, 40000);
+assert.equal(choices[3].remaining.books, 990);
+assert.equal(choices[5].remaining.bp0, 0);
+assert(
+  !Plan.offers(Sim.config({ hm: true, level: 30, skills: [16] }), rich).some(
+    (x) => x.cost.shards,
+  ),
+);
