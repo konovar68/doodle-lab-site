@@ -2075,7 +2075,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 52.0 · " + title,
+      "Doodle AI Coach 53.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2104,6 +2104,7 @@ const AICoach = (() => {
       ...offers
         .filter((o) => o.confirmed && o.body)
         .map((o) => stamp(o.at) + " · OCR выбранной позиции · " + o.body),
+      ...damageLines(r),
       "План на следующие бои",
       ...practice(r),
       ...(r.ranked?.text || []),
@@ -2170,7 +2171,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 52.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 53.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2192,7 +2193,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-52.0.txt",
+            "Doodle-Coach-53.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -2281,6 +2282,17 @@ const AICoach = (() => {
       if (new Set(matches.map((x) => x[k])).size === 1) {
         r[k] = matches[0][k];
         r[k + "Evidence"] = matches[0];
+      }
+    }
+    if (r.outcomeEvidence && !r.signal.aborted) {
+      try {
+        await seek(r.v, r.outcomeEvidence.at, r.signal);
+        await readDamage(r, worker);
+      } finally {
+        await worker.setParameters({
+          tessedit_pageseg_mode: "6",
+          tessedit_char_whitelist: "",
+        });
       }
     }
   }
@@ -3556,6 +3568,185 @@ const AICoach = (() => {
     return candidates.length === 1 ? candidates[0] : "";
   }
   Object.assign(api, { nearCard });
+
+  function amount(text) {
+    const t = String(text)
+      .toLowerCase()
+      .replace(/[\s\u00a0]/g, "")
+      .replace(/,/g, ".")
+      .replace(/к/g, "k")
+      .replace(/м/g, "m");
+    if (
+      !/^(?:\d+(?:\.\d+)?[kmb]?|\d+b(?:\d{1,3}m)?(?:\d{1,3}k)?\d{0,3}|\d+m(?:\d{1,3}k)?\d{0,3}|\d+k\d{1,3})$/.test(
+        t,
+      )
+    )
+      return null;
+    const value = [...t.matchAll(/(\d+(?:\.\d+)?)([kmb]?)/g)].reduce(
+      (s, [, n, u]) => s + Number(n) * ({ b: 1e9, m: 1e6, k: 1e3 }[u] || 1),
+      0,
+    );
+    return Number.isSafeInteger(Math.round(value)) ? Math.round(value) : null;
+  }
+  function breakdown(rows) {
+    const pairs = rows.map(({ skill, value }) => ({ skill, n: amount(value) }));
+    if (
+      pairs.some((x) => x.n === null || !Sim.trees[x.skill - 1]) ||
+      new Set(pairs.map((x) => x.skill)).size !== pairs.length
+    )
+      return [];
+    const total = pairs.reduce((s, x) => s + x.n, 0);
+    return total
+      ? pairs
+          .map((x) => ({ ...x, share: (100 * x.n) / total }))
+          .sort((a, b) => b.n - a.n)
+      : [];
+  }
+  function damageLines(r) {
+    return (r.damage || []).map(
+      (x) =>
+        spell(x.skill) +
+        " · " +
+        x.n.toLocaleString("ru") +
+        " · " +
+        x.share.toFixed(1) +
+        "% учтённого урона",
+    );
+  }
+  // Estimate text bands in the total column, ignoring DPS, rewards and pupils.
+  async function readDamage(r, worker) {
+    const { v, w, h, ctx } = r;
+    if (h < w * 1.6) return;
+    ctx.drawImage(v, 0, 0, w, h);
+    const p = ctx.getImageData(0, 0, w, h).data;
+    const bands = [];
+    for (let y = Math.floor(h * 0.345); y < h * 0.567; y++) {
+      let dark = 0,
+        light = 0;
+      for (let x = Math.floor(w * 0.47); x < w * 0.65; x++) {
+        const val = p[(y * w + x) * 4 + 1];
+        if (val < 130) dark++;
+        if (val > 160) light++;
+      }
+      if (dark < 3 || light < w * 0.045) continue;
+      if (!bands.length || y - bands.at(-1)[1] > w * 0.015) bands.push([y, y]);
+      else bands.at(-1)[1] = y;
+    }
+    const rows = bands.filter(
+      ([a, b]) => b - a > w * 0.015 && b - a < w * 0.055,
+    );
+    if (!rows.length || rows.length > 5) return;
+    await worker.setParameters({
+      tessedit_pageseg_mode: "7",
+      tessedit_char_whitelist: "0123456789kKmMbB.,",
+    });
+    const result = [];
+    for (const [a, b] of rows) {
+      if (r.signal.aborted) return;
+      const c = document.createElement("canvas"),
+        ratio = v.videoWidth / w;
+      c.width = 420;
+      c.height = 100;
+      const cx = c.getContext("2d");
+      cx.drawImage(
+        v,
+        v.videoWidth * 0.425,
+        (a - w * 0.008) * ratio,
+        v.videoWidth * 0.23,
+        (b - a + w * 0.018) * ratio,
+        0,
+        0,
+        420,
+        100,
+      );
+      const img = cx.getImageData(0, 0, 420, 100),
+        pixels = img.data;
+      for (let i = 0; i < pixels.length; i += 4)
+        pixels[i] =
+          pixels[i + 1] =
+          pixels[i + 2] =
+            pixels[i + 1] < 162 ? 0 : 255;
+      cx.putImageData(img, 0, 0);
+      const { data } = await localOCR(worker.recognize(c), r.signal);
+      const raw = data.text.trim();
+      result.push({ skill: 0, value: amount(raw) != null ? raw : "" });
+    }
+    r.damageInput = result;
+  }
+  stages.push({
+    render(r) {
+      const { $, esc } = r;
+      const rows = (r.damageInput ??= [{ skill: 0, value: "" }]);
+      $("Review").insertAdjacentHTML(
+        "beforeend",
+        `<details id="aiDamage"><summary>Урон по навыкам · ${r.damage?.length || 0}</summary>
+    <p>Проверьте столбец Total DMG и выберите навык по значку. Например, 17m178k = 17 178 000. Доли считаются только по введённым строкам.</p>
+    ${r.outcomeEvidence ? `<button data-seek="${r.outcomeEvidence.at}">Открыть итоговый кадр</button>` : ""}
+    <div id="aiNumbers"></div><button id="aiMoreDamage">Ещё навык</button><button id="aiCalcDamage">Рассчитать доли</button>
+    <div id="aiShares" role="status"></div></details>`,
+      );
+      const invalidate = () => {
+        r.damage = [];
+        $("Shares").replaceChildren();
+        $("Damage").querySelector("summary").textContent =
+          "Урон по навыкам · проверьте данные";
+        r.refreshReport();
+      };
+      const draw = () => {
+        $("Numbers").innerHTML = rows
+          .map(
+            (row, i) =>
+              `<div class="fields"><select aria-label="Навык ${i + 1}">${options(["Навык " + (i + 1), ...Sim.trees.map((t) => t.ru)], row.skill)}</select><input aria-label="Урон ${i + 1}" maxlength="24" placeholder="17m178k" value="${esc(row.value)}"><button aria-label="Удалить строку ${i + 1}">×</button></div>`,
+          )
+          .join("");
+        [...$("Numbers").children].forEach((el, i) => {
+          const [skill, value, remove] = el.children;
+          skill.onchange = () => {
+            rows[i].skill = +skill.value;
+            invalidate();
+          };
+          value.oninput = () => {
+            rows[i].value = value.value;
+            invalidate();
+          };
+          remove.onclick = () => {
+            rows.splice(i, 1);
+            invalidate();
+            draw();
+          };
+        });
+        $("MoreDamage").disabled = rows.length >= 23;
+      };
+      draw();
+      $("MoreDamage").onclick = () => {
+        rows.push({ skill: 0, value: "" });
+        invalidate();
+        draw();
+      };
+      const show = () => {
+        $("Shares").innerHTML = damageLines(r)
+          .map(
+            (text, i) =>
+              `<p>${text}<br><progress max="100" value="${r.damage[i].share}"></progress></p>`,
+          )
+          .join("");
+      };
+      show();
+      $("CalcDamage").onclick = () => {
+        r.damage = breakdown(rows);
+        if (!r.damage.length) {
+          $("Shares").textContent =
+            "Нужны разные навыки и корректные значения с суммой больше нуля.";
+          return;
+        }
+        show();
+        $("Damage").querySelector("summary").textContent =
+          "Урон по навыкам · " + r.damage.length;
+        r.refreshReport();
+      };
+    },
+  });
+  Object.assign(api, { amount, breakdown });
   // MORE
   return api;
 })();

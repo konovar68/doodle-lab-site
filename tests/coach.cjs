@@ -333,3 +333,22 @@ assert.ok(A.enemyRisk(6, Sim.config()).effects.includes("оглушение"));
 assert.equal(A.nearCard("Plasrna"), "");
 assert.equal(A.nearCard("Plasna Blast"), "1.2");
 assert.equal(A.nearCard("Unknown words"), "");
+
+assert.equal(A.amount("17m178k"), 17178000);
+assert.equal(A.amount("1,2М"), 1200000);
+assert.equal(A.amount("8k4m"), null);
+assert.equal(A.amount(""), null);
+assert.equal(
+  A.breakdown([
+    { skill: 1, value: "3k" },
+    { skill: 2, value: "1k" },
+  ])[0].share,
+  75,
+);
+assert.deepEqual(
+  A.breakdown([
+    { skill: 1, value: "3k" },
+    { skill: 1, value: "1k" },
+  ]),
+  [],
+);

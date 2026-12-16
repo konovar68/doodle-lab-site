@@ -213,3 +213,9 @@ with sync_playwright() as pw:
     page.click("#aiForget")
     assert page.evaluate("Lab.context().read('vision',[]).length===0")
     assert not errors,errors
+
+    page.click("#aiDamage summary")
+    page.select_option("#aiNumbers select","1")
+    page.fill("#aiNumbers input","17m178k")
+    page.click("#aiCalcDamage")
+    assert "100.0%" in page.inner_text("#aiShares")
