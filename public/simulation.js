@@ -1,4 +1,4 @@
-// Doodle Lab 6.1 • independent experimental model, 2026-12-16.
+// Doodle Lab 6.2 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -116,13 +116,15 @@ const Sim = (() => {
     18: {
       1: { power: 60 },
       2: { area: 1.5, power: 120 },
+      3: { extraHits: 10 },
       4: { power: 30, STUN: 20 },
     },
-    19: { 1: { power: 60 }, 2: { area: 2 } },
+    19: { 1: { power: 60 }, 2: { area: 2 }, 3: { fireballs: 2 } },
     23: {
       1: { power: 60 },
       6: { area: 1.8, targets: 4 },
       7: { FREEZE: 10, chance: 0.1, deep: true },
+      8: { burst: 0.3 },
     },
   };
   const schools = [
@@ -420,9 +422,9 @@ const Sim = (() => {
       skills,
       stage: integer(obj.stage, 1, 20, 3),
       seed: integer(obj.seed, 1, 99999999, 42),
-      waves: integer(obj.waves, 2, 12, 6),
+      waves: integer(obj.waves, 2, 20, 6),
       reduction: hm ? integer(obj.reduction, 0, 85, 20) : 0,
-      limit: hm ? integer(obj.limit, 0, 11, 4) : 11,
+      limit: hm ? integer(obj.limit, 0, 19, 4) : 19,
       level: integer(obj.level, 1, 40, 13),
       levels: Object.fromEntries(
         trees.flatMap(({ source: i }) => {
@@ -592,7 +594,25 @@ const Sim = (() => {
         scale = n;
       }
     }
+    // Refine the best 10-point band without consulting the held-out battle.
+    const center = scale;
+    for (let delta = 1; delta <= 9; delta++)
+      for (const n of [center - delta, center + delta]) {
+        if (n < 60 || n > 140) continue;
+        const l = loss(n);
+        if (l < error) {
+          scale = n;
+          error = l;
+        }
+      }
     return {
+      expected: {
+        wall: check.wall,
+        kills: check.kills,
+        seconds: check.seconds,
+      },
+      predicted: observation(check, scale),
+      baseline: observation(check, 100),
       scale,
       base,
       error,
@@ -630,6 +650,7 @@ const Sim = (() => {
   function run(input, options = {}) {
     const c = config(input),
       profile = traits(c.trial),
+      secondary = rng(c.seed ^ 0x27a2d),
       evade = rng(c.seed ^ 0x6acd),
       encounter = rng(c.seed),
       random = rng(c.seed ^ 0x54321),
@@ -680,6 +701,8 @@ const Sim = (() => {
       stats[p.pupil ? "p" + p.pupil : p.i] = {
         damage: 0,
         casts: 0,
+        extras: 0,
+        extraDamage: 0,
         kills: 0,
         control: 0,
         blocked: 0,
@@ -748,141 +771,172 @@ const Sim = (() => {
       p.ready = tick + Math.floor(period);
       p.fraction = period % 1;
       const repeats = p.repeat * (b.again && gemRoll() < b.again / 100 ? 2 : 1);
-      const control = gemControl(p.i, b);
       const limit = p.targets + gemTargets(p.i, b);
       for (let r = 0; r < repeats; r++) {
-        let count = 0;
-        for (const m of mobs) {
-          if (m.hp <= 0) continue;
-          if (count >= limit) break;
-          const first = count++ === 0;
-          if (profile?.dodge && evade() * 100 < profile.dodge) {
-            events.dodges++;
-            continue;
-          }
-          if (tick < m.rageUntil) {
-            events.protected++;
-            continue;
-          }
-          const resist = profile
-            ? traitResistance(profile, p.i)
-            : resistance(m.e, p.i);
-          const raw =
-            ((p.hit * (p.power + (first ? p.first : p.splash))) / 100) *
-            (p.scale || 1) *
-            (b.attack / 100) *
-            (c.scale / 100) *
-            stack(
-              [
-                b.damage + t.damage,
-                b.learn || 0,
-                p.i === 11 || p.i === 14 ? b.laser || 0 : 0,
-                wall < maxWall * 0.3 ? b.lastStand || 0 : 0,
-                m.stop > tick || m.slow > tick || m.vulnerable > tick
-                  ? b.debuff || 0
-                  : 0,
-                b[schools[p.i]] || 0,
-                b["spell" + p.i] || 0,
-                m.boss ? b.boss + t.boss : 0,
-                wave <= 5 ? b.early + t.early : 0,
-                m.hp > m.max * 0.7 ? b.fresh + t.fresh : 0,
-              ],
-              c.stack,
-            ) *
-            (random() < b.crit / 100 ? 1 + b.critDamage / 100 : 1) *
-            (tick < m.vulnerable ? 1.25 : 1);
-          const potential = mitigate(
-            raw,
-            c.reduction,
-            defense(
-              resist,
-              c.pierce,
-              resist > 0 && b.ignore && random() < b.ignore / 100,
-            ),
+        strike(p, stat, limit);
+        // Secondary hits belong to the triggering card. They cannot roll
+        // another release, trigger a nested spell, or reset the cast clock.
+        if (p.extraHits) extra(p, stat, p.extraHits, 1);
+        if (p.fireballs) extra(subspell(15), stat, p.fireballs, 1);
+        if (p.burst && secondary() < p.burst) {
+          const nova = subspell(13);
+          extra(nova, stat, 1, nova.targets);
+        }
+      }
+    }
+    function subspell(id) {
+      const base = params(id, { level: 1 }, []);
+      return { ...base, effects: talentEffects(c, base) };
+    }
+    function extra(spell, stat, n, limit) {
+      for (let j = 0; j < n && mobs.some((m) => m.hp > 0); j++) {
+        const before = stat.damage;
+        strike(spell, stat, limit);
+        stat.extras++;
+        stat.extraDamage += stat.damage - before;
+      }
+    }
+    function strike(p, stat, limit) {
+      const t = p.effects,
+        control = gemControl(p.i, b);
+      let count = 0;
+      for (const m of mobs) {
+        if (m.hp <= 0) continue;
+        if (count >= limit) break;
+        const first = count++ === 0;
+        if (profile?.dodge && evade() * 100 < profile.dodge) {
+          events.dodges++;
+          continue;
+        }
+        if (tick < m.rageUntil) {
+          events.protected++;
+          continue;
+        }
+        const resist = profile
+          ? traitResistance(profile, p.i)
+          : resistance(m.e, p.i);
+        const raw =
+          ((p.hit * (p.power + (first ? p.first : p.splash))) / 100) *
+          (p.scale || 1) *
+          (b.attack / 100) *
+          (c.scale / 100) *
+          stack(
+            [
+              b.damage + t.damage,
+              b.learn || 0,
+              p.i === 11 || p.i === 14 ? b.laser || 0 : 0,
+              wall < maxWall * 0.3 ? b.lastStand || 0 : 0,
+              m.stop > tick || m.slow > tick || m.vulnerable > tick
+                ? b.debuff || 0
+                : 0,
+              b[schools[p.i]] || 0,
+              b["spell" + p.i] || 0,
+              m.boss ? b.boss + t.boss : 0,
+              wave <= 5 ? b.early + t.early : 0,
+              m.hp > m.max * 0.7 ? b.fresh + t.fresh : 0,
+            ],
+            c.stack,
+          ) *
+          (random() < b.crit / 100 ? 1 + b.critDamage / 100 : 1) *
+          (tick < m.vulnerable ? 1.25 : 1);
+        const potential = mitigate(
+          raw,
+          c.reduction,
+          defense(
+            resist,
+            c.pierce,
+            resist > 0 && b.ignore && random() < b.ignore / 100,
+          ),
+        );
+        if (profile && resist === 100 && !potential && raw >= 1)
+          events.immune++;
+        if (profile && resist < 0)
+          events.bonus +=
+            Math.min(m.hp, potential) -
+            Math.min(m.hp, mitigate(raw, c.reduction, 0));
+        const dealt = m.shield ? 0 : Math.min(m.hp, potential);
+        if (m.shield) m.shield--;
+        stat.blocked +=
+          Math.max(0, Math.round(raw) - potential) + (dealt ? 0 : potential);
+        m.hp -= dealt;
+        damage += dealt;
+        stat.damage += dealt;
+        if (capture)
+          trail.push({ i: p.i, x: m.x, y: m.y, dealt, kill: m.hp === 0 });
+        if (m.hp === 0) {
+          kills++;
+          stat.kills++;
+          wall = Math.min(
+            maxWall,
+            wall +
+              b.heal +
+              (m.boss ? Math.round((maxWall * (b.bossHeal || 0)) / 100) : 0),
           );
-          if (profile && resist === 100 && !potential && raw >= 1)
-            events.immune++;
-          if (profile && resist < 0)
-            events.bonus +=
-              Math.min(m.hp, potential) -
-              Math.min(m.hp, mitigate(raw, c.reduction, 0));
-          const dealt = m.shield ? 0 : Math.min(m.hp, potential);
-          if (m.shield) m.shield--;
-          stat.blocked +=
-            Math.max(0, Math.round(raw) - potential) + (dealt ? 0 : potential);
-          m.hp -= dealt;
-          damage += dealt;
-          stat.damage += dealt;
-          if (capture)
-            trail.push({ i: p.i, x: m.x, y: m.y, dealt, kill: m.hp === 0 });
-          if (m.hp === 0) {
-            kills++;
-            stat.kills++;
-            wall = Math.min(
-              maxWall,
-              wall +
-                b.heal +
-                (m.boss ? Math.round((maxWall * (b.bossHeal || 0)) / 100) : 0),
-            );
-            continue;
-          }
-          if (!dealt) continue;
-          if (rageStarts(profile, m.hp, m.max, m.rageUntil)) {
-            m.rageUntil = tick + 60;
-            m.slow = m.stop = m.vulnerable = 0;
-            events.rages++;
-            continue;
-          }
-          if (p.vulnerable) m.vulnerable = tick + p.vulnerable;
+          continue;
+        }
+        if (!dealt) continue;
+        if (rageStarts(profile, m.hp, m.max, m.rageUntil)) {
+          m.rageUntil = tick + 60;
+          m.slow = m.stop = m.vulnerable = 0;
+          events.rages++;
+          continue;
+        }
+        if (p.vulnerable) m.vulnerable = tick + p.vulnerable;
+        if (
+          control &&
+          gemRoll() < control[2] / 100 &&
+          (!m.boss || c.bossControl)
+        ) {
+          const [mode, ticks, , deep] = control;
           if (
-            control &&
-            gemRoll() < control[2] / 100 &&
-            (!m.boss || c.bossControl)
+            deep ||
+            !m.e.immune.includes(mode) ||
+            gemRoll() < c.bypass / 100
           ) {
-            const [mode, ticks, , deep] = control;
-            if (
-              deep ||
-              !m.e.immune.includes(mode) ||
-              gemRoll() < c.bypass / 100
-            ) {
-              const length = Math.max(
-                1,
-                Math.round(
-                  ticks *
-                    (1 + b.duration / 100) *
-                    (m.boss ? c.bossControl / 100 : 1),
-                ),
-              );
-              m.stop = Math.max(m.stop, tick + length);
-              stat.control++;
-            } else events.denied++;
-          }
-          if (random() > p.chance) continue;
-          for (const mode of ["FREEZE", "STUN", "SLOW", "PUSH"]) {
-            if (!p[mode] || (m.boss && !c.bossControl)) continue;
-            if (
-              !p.deep &&
-              m.e.immune.includes(mode) &&
-              (!c.bypass || random() >= c.bypass / 100)
-            ) {
-              events.denied++;
-              continue;
-            }
-            const len = Math.max(
+            const length = Math.max(
               1,
               Math.round(
-                p[mode] *
-                  (mode === "PUSH" ? 1 : 1 + b.duration / 100) *
+                ticks *
+                  (1 + b.duration / 100) *
                   (m.boss ? c.bossControl / 100 : 1),
               ),
             );
-            if (mode === "PUSH") m.y = Math.max(0, m.y - len * p.push * 0.008);
-            else {
-              const k = mode === "SLOW" ? "slow" : "stop";
-              m[k] = Math.max(m[k], tick + len);
-            }
+            m.stop = Math.max(m.stop, tick + length);
             stat.control++;
+          } else events.denied++;
+        }
+        // Blizzard's chance only applies to the freeze, not its base slow.
+        const proc = random() < p.chance;
+        if (!proc && p.i !== 23) continue;
+        for (const mode of ["FREEZE", "STUN", "SLOW", "PUSH"]) {
+          if (
+            !p[mode] ||
+            (m.boss && !c.bossControl) ||
+            (!proc && mode === "FREEZE")
+          )
+            continue;
+          if (
+            !(p.deep && mode === "FREEZE") &&
+            m.e.immune.includes(mode) &&
+            (!c.bypass || random() >= c.bypass / 100)
+          ) {
+            events.denied++;
+            continue;
           }
+          const len = Math.max(
+            1,
+            Math.round(
+              p[mode] *
+                (mode === "PUSH" ? 1 : 1 + b.duration / 100) *
+                (m.boss ? c.bossControl / 100 : 1),
+            ),
+          );
+          if (mode === "PUSH") m.y = Math.max(0, m.y - len * p.push * 0.008);
+          else {
+            const k = mode === "SLOW" ? "slow" : "stop";
+            m[k] = Math.max(m[k], tick + len);
+          }
+          stat.control++;
         }
       }
     }
@@ -963,7 +1017,57 @@ const Sim = (() => {
       history,
     };
   }
+  // Total DMG rows, in thousands as rounded on the victory screens. Game version unknown.
+  const samples = [
+    {
+      stage: 15,
+      skills: [3, 1, 6, 19],
+      seconds: 490,
+      damage: [27345, 739637, 132284, 104550],
+      date: "02.02.2025",
+      post: "1ifzll8",
+      video: "l37ekj64uqge1",
+      at: 171,
+    },
+    {
+      stage: 19,
+      skills: [10, 13, 7],
+      seconds: 486,
+      damage: [1089000, 475498, 56077],
+      date: "03.02.2025",
+      post: "1igg4s6",
+      video: "3p4r0e6eiuge1",
+      at: 105,
+    },
+  ];
+  function benchmark(c, sample) {
+    const scenario = config({
+      ...c,
+      stage: sample.stage,
+      skills: sample.skills,
+      hm: true,
+      slots: sample.skills.length,
+      waves: 20,
+      target: -1,
+      trial: 0,
+      reduction: c.hm ? c.reduction : 20,
+      limit: c.hm ? c.limit : 19,
+    });
+    const result = run(scenario);
+    const shares = (values) => {
+      const total = values.reduce((a, b) => a + b, 0);
+      return values.map((v) => (total ? v / total : null));
+    };
+    return {
+      scenario,
+      result,
+      observed: shares(sample.damage),
+      predicted: shares(sample.skills.map((i) => result.stats[i].damage)),
+    };
+  }
   return {
+    samples,
+    benchmark,
     monsters,
     traits,
     traitResistance,

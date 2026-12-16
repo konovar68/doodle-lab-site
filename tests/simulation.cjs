@@ -370,3 +370,36 @@ assert(!Sim.rageStarts(berserker, 0, 100, false));
 assert(!Sim.rageStarts(berserker, 9, 100, true));
 assert(Sim.rageStarts(berserker, 9, 100, false));
 assert(trialRun(10, 10).events.protected > 0);
+
+for (const [i, id, extra] of [
+  [18, 3, 10],
+  [19, 3, 2],
+  [23, 8, 0],
+]) {
+  const scenario = { hm: true, skills: [i], stage: 15, limit: 1, attack: 30 };
+  const options = { initial: i + "." + id };
+  const r = Sim.run(scenario, options),
+    stat = r.stats[i];
+  assert.deepEqual(r, Sim.run(scenario, options));
+  assert(
+    stat.extras > 0 && stat.extraDamage > 0 && stat.extraDamage <= r.damage,
+  );
+  if (extra) assert.equal(stat.extras, extra * stat.casts);
+  assert.equal(stat.damage, r.damage);
+}
+for (const sample of Sim.samples) {
+  const b = Sim.benchmark({ ...equipped, trial: 1, target: 3 }, sample);
+  assert.equal(b.scenario.waves, 20);
+  assert.equal(b.scenario.trial, 0);
+  assert.equal(b.scenario.target, -1);
+  assert.deepEqual(b.scenario.skills, sample.skills);
+  assert.deepEqual(b.result, Sim.run(b.scenario));
+  for (const shares of [b.observed, b.predicted])
+    assert(Math.abs(shares.reduce((a, v) => a + v, 0) - 1) < 1e-8);
+  assert.equal(
+    b.predicted[0],
+    b.result.stats[sample.skills[0]].damage /
+      sample.skills.reduce((d, i) => d + b.result.stats[i].damage, 0),
+  );
+}
+console.log("Hard Mode extra hits and gameplay comparisons passed");

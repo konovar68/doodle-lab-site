@@ -45,8 +45,8 @@ function atlas(hard = false) {
  ${
    hard
      ? `<div class="hard-note">Пунктирные стрелки показывают пути, которые описали игроки. В книге указаны уровни навыка, в бою — эффекты карт. <a class="benefit" href="#updates/pending">Что ещё проверить →</a>
- <details><summary>Что удалось проверить</summary><p>Для пяти навыков найдены боевые карты, для трёх других — записи в книге и взаимодействия. Игроки также упоминают Гравитационный шар (Gravity Ball). Его карточек пока нет. На снимке последняя ячейка закрыта до прохождения ХМ 45. Название в ней не видно.</p>
- <p>Для ХМ доступен <a href="#equipment">расчёт стоимости до 30-го шага</a>. Проверка сочетаний ХМ пока недоступна. На снимке первый уровень Серповидного импульса стоит 112 осколков и 750 монет. Общая таблица мага к нему не подходит.</p>${references(...catalog.hardRefs, catalog.hard[0].guide)}</details></div>`
+ <details><summary>Что удалось проверить</summary><p>Для пяти навыков найдены боевые карты. Для трёх других показаны записи в книге, взаимодействия и сообщения о формах. Игроки также упоминают Гравитационный шар (Gravity Ball). Его карточек пока нет. На снимке последняя ячейка закрыта до прохождения ХМ 45. Название в ней не видно.</p>
+ <p>Для ХМ доступен <a href="#equipment">расчёт стоимости до 30-го шага</a>. <a href="#hmplan/16">Проверить сочетания ХМ →</a> На снимке первый уровень Серповидного импульса стоит 112 осколков и 750 монет. Общая таблица мага к нему не подходит.</p>${references(...catalog.hardRefs, catalog.hard[0].guide)}</details></div>`
      : ""
  }
  <div class="toolbar"><div class="filters">${Object.entries(elements)
@@ -151,7 +151,7 @@ function skill(t, id) {
   const path = document.documentElement.hasAttribute("data-offline")
     ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(charts[t.kind])
     : "charts/" + file;
-  main.innerHTML = `${t.hard ? `<a class="back" href="#hard">${icon("back")} Навыки ХМ</a>` : back}<div class="title">${drawing(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div>${t.hard ? "" : button("#calc/" + i, icon("calc") + " Проверить сочетания")}</div>
+  main.innerHTML = `${t.hard ? `<a class="back" href="#hard">${icon("back")} Навыки ХМ</a>` : back}<div class="title">${drawing(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div>${t.hard ? button("#hmplan/" + i, "Сочетания ХМ") : button("#calc/" + i, icon("calc") + " Проверить сочетания")}</div>
  <div class="summary"><p>${t.description}</p>${t.hard ? references(t.guide, ...t.refs) : references("base", ...(i === 1 ? ["june"] : []), t.guide)}<a class="benefit" href="#updates">Как читать схемы →</a></div>
  <section class="sheet chart">
  <div class="sub"><b>Нажмите на блок, чтобы узнать эффект</b>
@@ -224,7 +224,7 @@ function detail(t, id) {
  ${["FIREBLAST", "SERIAL_FIREBALLS"].includes(n.perk) ? "<p>Огненный взрыв и серия совместимы с уровня 25 по допущению модели.</p>" : ""}
  <div class="actions">${other ? button(`#skill/${other}` + (n.linkedNode ? "/" + n.linkedNode[1] : ""), allTrees[other - 1].ru + " ↗") : n.perk ? button(`#calc/${t.source}/${n.id}`, "Проверить сочетание") : ""}
  ${n.level && n.role === "upgrade" ? `<a class="cost-link" href="#upgrade/mage/0/${n.level}">Стоимость до ур. ${n.level} →</a>` : ""}
- <button id="locate">Показать на схеме ↑</button></div>`;
+ ${t.hard ? button("#hmplan/" + t.source + "/" + n.id, "Проверить путь") : ""}<button id="locate">Показать на схеме ↑</button></div>`;
   for (const el of document.querySelectorAll("[data-card],[data-node]"))
     el.classList.toggle(
       "selected",
@@ -269,6 +269,65 @@ function firePair(t, ids) {
       t.nodes.some((n) => n.perk === p && ids.has(n.id)),
     )
   );
+}
+function hardPlan(t, start) {
+  const selected = new Set();
+  if (t.nodes[start - 1]) selected.add(start);
+  main.innerHTML =
+    `<a class="back" href="#hard">← Навыки ХМ</a>` +
+    heading(
+      "Сочетания ХМ",
+      "Выберите одну или несколько целей. Проверка учитывает известные стрелки и запреты. Игроки отметили часть условий предположительно.",
+    ) +
+    `<section class="studio"><div class="labgrid"><section class="sheet">
+  <div class="fields"><label>Навык<select id="hm-tree">${catalog.hard.map((v) => `<option value="${v.source}" ${v === t ? "selected" : ""}>${v.ru}</option>`).join("")}</select></label>
+  <label>Уровень книги<input id="hm-level" type="number" min="0" max="40" value="1"></label></div>
+  <div id="hm-goals">${t.nodes.map((n) => `<button class="talent" data-goal="${n.id}">${n.ru} · ${n.effect}<small>${evidence[n.status]}${n.level ? " · ур. " + n.level : ""}</small></button>`).join("")}</div></section>
+  <aside class="sheet"><div class="sub"><h2>Путь по схеме</h2><button id="clear-hm">Сбросить</button></div><div id="hm-result" aria-live="polite"></div><a href="#skill/${t.source}">Открыть схему →</a></aside></div></section>`;
+  const level = $("#hm-level"),
+    out = $("#hm-result");
+  function update() {
+    const ids = new Set();
+    selected.forEach((id) => pathTo(t, id, ids));
+    document
+      .querySelectorAll("[data-goal]")
+      .forEach((el) =>
+        el.setAttribute("aria-pressed", selected.has(+el.dataset.goal)),
+      );
+    if (!level.value || !level.checkValidity()) {
+      out.textContent = "Укажите уровень от 0 до 40.";
+      return;
+    }
+    if (!ids.size) {
+      out.textContent = "Выберите цель слева или сверху.";
+      return;
+    }
+    const nodes = [...ids].map((id) => t.nodes[id - 1]),
+      goal = Math.max(...nodes.map((n) => n.level || 0));
+    const conflict = blocked(t, ids, Infinity);
+    const cost =
+      goal > +level.value ? Planner.magicCost(true, +level.value, goal) : null;
+    out.innerHTML = `<ol>${nodes.map((n) => `<li><a href="#skill/${t.source}/${n.id}">${n.ru}</a> · ${n.effect}${selected.has(n.id) ? " ✓" : ""}</li>`).join("")}</ol>
+    <p class="${conflict ? "warn" : ""}">${conflict || "В выбранных связях нет известных конфликтов."}</p>
+    ${goal ? `<p>Наибольший известный порог · ур. ${goal}${nodes.some((n) => n.level === goal && n.levelStatus === "community") ? " по данным игроков" : ""}</p>` : ""}
+    ${cost ? `<p>До порога потребуется <strong>${formatCost(cost.coins)} монет · ${formatCost(cost.shards)} осколков</strong></p>` : ""}
+    <small>Галочкой отмечены цели. Стрелки указывают предполагаемые предпосылки. Блок без стрелок не гарантирует свободное открытие. Цены ХМ взяты из <a href="#equipment">таблицы до шага 30</a>.</small>`;
+  }
+  $("#hm-tree").onchange = (e) => (location.hash = "hmplan/" + e.target.value);
+  $("#clear-hm").onclick = () => {
+    selected.clear();
+    update();
+  };
+  $("#hm-goals").onclick = (e) => {
+    const button = e.target.closest("[data-goal]");
+    if (!button) return;
+    const id = +button.dataset.goal;
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+    update();
+  };
+  level.oninput = update;
+  update();
 }
 function calculator(t, id) {
   const i = t.source;
@@ -399,11 +458,11 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="files/DoodleLab-6.0-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="files/DoodleLab-6.2-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "Версия 6.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "Версия 6.2.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
@@ -476,6 +535,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>6.2 · Навыки ХМ и сверка</h2><p><a href="#hmplan/19/11">Проверить сочетания и стоимость</a> по схемам ХМ. В лаборатории доступны 20 волн, дополнительные попадания пилы, Огненной бури и Метели. <a href="#calibrate">Сравнить с записями ХМ 15 и 19 →</a></p></section>
     <section class="sheet"><h2>6.1 · Бестиарий</h2><p>15 противников для пробного боя. Уклонения, иммунитеты и уязвимости видны в отчёте. Характеристики и допущения указаны в карточках.</p><a href="#bestiary">Выбрать противника →</a></section>
     <section class="sheet"><h2>6.0 · Помощник</h2><p>Подбор билда под этап, импорт экипировки и учеников, планирование затрат и сравнение по QR-коду.</p><a href="#advisor">Открыть помощника →</a></section><section class="sheet"><h2>5.2–5.5 · Планировщик</h2><p>Ученики, затраты на усиление, инвентарь самоцветов и проверка уязвимостей.</p><a href="#pupils">В планировщик →</a></section><section class="sheet"><h2>5.1 · Самоцветы</h2><p>В справочнике 99 свойств из двух таблиц игроков от 29.02.2024. В лаборатории можно сравнить два камня на одном предмете. Поддерживаются 37 свойств.</p><a href="#gems">Подобрать самоцвет →</a></section>
     <section class="sheet"><h2>5.0 · Лаборатория</h2><p>Тренировочные бои, герой, сравнение билдов и журнал для проверки расчётов. Баланс экспериментальный. Реальная точность пока не измерена.</p><a href="#lab">Открыть лабораторию →</a></section>
@@ -508,6 +568,11 @@ function route() {
     analysis: Lab.analysis,
     hero: () => Lab.hero(key),
     hard: () => atlas(true),
+    hmplan: () =>
+      hardPlan(
+        catalog.hard.find((v) => v.source === +key) || catalog.hard[0],
+        +card,
+      ),
     upgrade: upgrades,
     calc: () => calculator(t, id),
     skill: () => skill(t, id),
@@ -518,7 +583,7 @@ function route() {
     updates,
   };
   const active = Object.hasOwn(pages, page) ? page : "atlas";
-  const name = ["skill", "hard"].includes(active)
+  const name = ["skill", "hard", "hmplan"].includes(active)
     ? "atlas"
     : [
           ...Object.keys(Planner.tabs),

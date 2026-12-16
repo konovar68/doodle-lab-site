@@ -719,7 +719,8 @@ const catalog = {
           "status": "stage",
           "refs": [
             "ref44",
-            "ref21"
+            "ref21",
+            "1ifzll8_49"
           ]
         },
         {
@@ -739,7 +740,8 @@ const catalog = {
           "status": "stage",
           "refs": [
             "ref44",
-            "ref21"
+            "ref21",
+            "1ifzll8_49"
           ]
         },
         {
@@ -759,7 +761,8 @@ const catalog = {
           "status": "stage",
           "refs": [
             "ref44",
-            "ref21"
+            "ref21",
+            "1ifzll8_49"
           ]
         },
         {
@@ -779,7 +782,8 @@ const catalog = {
           "status": "stage",
           "refs": [
             "ref44",
-            "ref21"
+            "ref21",
+            "1ifzll8_49"
           ]
         },
         {
@@ -1266,6 +1270,7 @@ const catalog = {
           "refs": [
             "ref44",
             "ref21",
+            "1ifzll8_49",
             "ja"
           ]
         },
@@ -1354,11 +1359,12 @@ const catalog = {
           "excludes": [],
           "perk": "POWER_GRID_RESISTANCE",
           "effect": "Урон и отбрасывание",
-          "detail": "На схеме несколько карт с названием Power Grid Resistance. На записи виден один выбор. Урон электросети +30%. Добавляется слабое отбрасывание. Какая это ступень, по кадру неясно.",
+          "detail": "У карты Power Grid Resistance есть две записанные подсказки. В одной урон электросети +30% и слабое отбрасывание, в другой +40% и двойное отбрасывание. Порядок ступеней и способ сложения бонусов не установлены.",
           "status": "stage",
           "refs": [
             "ref44",
-            "ref21"
+            "ref21",
+            "1ifzll8_49"
           ]
         },
         {
@@ -1374,11 +1380,12 @@ const catalog = {
           "excludes": [],
           "perk": "POWER_GRID_RESISTANCE_2",
           "effect": "Урон и отбрасывание",
-          "detail": "На схеме несколько карт с названием Power Grid Resistance. На записи виден один выбор. Урон электросети +30%. Добавляется слабое отбрасывание. Какая это ступень, по кадру неясно.",
+          "detail": "У карты Power Grid Resistance есть две записанные подсказки. В одной урон электросети +30% и слабое отбрасывание, в другой +40% и двойное отбрасывание. Порядок ступеней и способ сложения бонусов не установлены.",
           "status": "stage",
           "refs": [
             "ref44",
-            "ref21"
+            "ref21",
+            "1ifzll8_49"
           ]
         },
         {
@@ -4363,6 +4370,10 @@ const catalog = {
       "title": "Кадр 00:21 · 07.03.2025",
       "url": "https://v.redd.it/xsnd8e9elane1/DASH_720.mp4#t=21"
     },
+    "1ifzll8_49": {
+      "title": "Сопротивление сети · 00:49 · 02.02.2025",
+      "url": "https://v.redd.it/l37ekj64uqge1/DASH_720.mp4#t=49"
+    },
     "1ifzll8_98": {
       "title": "Кадр 01:38 · 02.02.2025",
       "url": "https://v.redd.it/l37ekj64uqge1/DASH_720.mp4#t=98"
@@ -4666,6 +4677,18 @@ const catalog = {
     "ice56": {
       "title": "Сборка для этапа 56 · 20.11.2024",
       "url": "https://www.reddit.com/r/Doodle_Magic/comments/1gv7oh3/comment/ly47td8/"
+    },
+    "charge10": {
+      "title": "Открытие рывка · 06.06.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1d9hfzv/comment/l7g6gx3/"
+    },
+    "barrageReport": {
+      "title": "Изменение рывка · 06.08.2025",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1mixwbi/"
+    },
+    "fireSet": {
+      "title": "Огненная сборка · 08.11.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1gmpx4q/"
     }
   },
   "costs": {
@@ -4986,12 +5009,13 @@ const catalog = {
       "kind": "CHARGE",
       "ru": "Огненный рывок",
       "en": "Flame Charge",
-      "description": "На снимке виден отскок Пылающего шара. На схеме сообщества показаны пути к нему и к заряженному рывку. Условия и уровни из этой схемы пока не проверены в бою.",
+      "description": "По сообщению игрока, навык открывается после ХМ 10. На снимке виден отскок Пылающего шара. На схеме сообщества показаны пути к нему и к заряженному рывку. Условия и уровни из этой схемы пока не проверены в бою. Названия форм со слов игроков переведены условно.",
       "guide": "img1gmpx4q",
       "refs": [
         "1kvg8km_57",
         "postnan0x1o",
-        "chargeMap"
+        "chargeMap",
+        "charge10"
       ],
       "nodes": [
         {
@@ -5214,6 +5238,23 @@ const catalog = {
             "chargeMap"
           ],
           "linkedTree": 15
+        },
+        {
+          "id": 13,
+          "ru": "Залп рывка",
+          "en": "Barrage (reported)",
+          "role": "branch",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Рывок переходит в залп",
+          "detail": "Игрок описал превращение Огненного рывка в залп. Подпись условная. Возможно, это уже известная форма. Число снарядов и путь не установлены.",
+          "status": "community",
+          "refs": [
+            "barrageReport"
+          ],
+          "needsCheck": true
         }
       ]
     },
@@ -5569,7 +5610,8 @@ const catalog = {
           "refs": [
             "stormMap",
             "fireCD",
-            "fireBuild"
+            "fireBuild",
+            "fireSet"
           ],
           "pathRef": "stormMap",
           "needsCheck": true
@@ -5632,6 +5674,23 @@ const catalog = {
             "stormMap"
           ],
           "linkedTree": 15
+        },
+        {
+          "id": 15,
+          "ru": "Благословение огня",
+          "en": "Fire Bless",
+          "role": "interaction",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Бонус от ученика",
+          "detail": "В заметках от 24.06.2024 исправлено действие благословения огня ученика на Flamestorm. Отнесение этого названия к Firestorm предположительно. Размер бонуса не указан.",
+          "status": "patch",
+          "refs": [
+            "post1dn2cak"
+          ],
+          "needsCheck": false
         }
       ]
     },
@@ -5641,7 +5700,7 @@ const catalog = {
       "kind": "CIRCLE",
       "ru": "Электрический круг",
       "en": "Electric Circle",
-      "description": "На видео видна карта изучения Electric Circle. Для этого навыка удалось найти только упоминание в книге. Боевые эффекты и ветви пока не подтверждены. Игроки упоминают фиолетовую форму, но точного рецепта нет.",
+      "description": "На видео видна карта изучения Electric Circle. Для этого навыка удалось найти только упоминание в книге. Боевые эффекты и ветви пока не подтверждены. Игроки упоминают фиолетовую форму, но точного рецепта нет. Названия форм со слов игроков переведены условно.",
       "guide": "1kvg8km_49",
       "refs": [
         "gravity"
@@ -5662,6 +5721,23 @@ const catalog = {
           "refs": [
             "june"
           ]
+        },
+        {
+          "id": 2,
+          "ru": "Фиолетовая форма",
+          "en": "Purple form (reported)",
+          "role": "branch",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Изменение формы",
+          "detail": "Игрок сообщает о фиолетовой форме Электрического круга. Название, эффект и условия открытия не подтверждены. Связь с Медленным кругом неизвестна.",
+          "status": "community",
+          "refs": [
+            "gravity"
+          ],
+          "needsCheck": true
         }
       ]
     },
@@ -5671,7 +5747,7 @@ const catalog = {
       "kind": "PHANTOM",
       "ru": "Призрачный шаг",
       "en": "Phantom Step",
-      "description": "На записи видна карта изучения навыка. Схема показывает известные взаимодействия с самоцветами. Боевые карты ещё не найдены. По сообщению игрока, возможна гигантская форма. Условия не названы.",
+      "description": "На записи видна карта изучения навыка. Схема показывает известные взаимодействия с самоцветами. Боевые карты ещё не найдены. По сообщению игрока, возможна гигантская форма. Условия не названы. Названия форм со слов игроков переведены условно.",
       "guide": "1kvg8km_247",
       "refs": [
         "gravity"
@@ -5708,6 +5784,23 @@ const catalog = {
           "refs": [
             "post1fd6vis"
           ]
+        },
+        {
+          "id": 3,
+          "ru": "Гигантский шаг",
+          "en": "Giant foot (reported)",
+          "role": "branch",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Увеличение формы",
+          "detail": "По описанию игрока, ступня становится гигантской. Увеличение зоны или урона не подтверждено. Название условное.",
+          "status": "community",
+          "refs": [
+            "gravity"
+          ],
+          "needsCheck": true
         }
       ]
     },
@@ -5717,7 +5810,7 @@ const catalog = {
       "kind": "SOUL",
       "ru": "Извлечение души",
       "en": "Soul Extraction",
-      "description": "В обновлениях упомянуты два взаимодействия с навыком. Сведения о принадлежности к ХМ взяты из обсуждения игроков. Условия открытия и боевые карты требуют проверки. Игрок также упоминает взрыв при Извлечении души. Название карты и условия срабатывания неизвестны.",
+      "description": "В обновлениях упомянуты два взаимодействия с навыком. Сведения о принадлежности к ХМ взяты из обсуждения игроков. Условия открытия и боевые карты требуют проверки. Игрок также упоминает взрыв при Извлечении души. Название карты и условия срабатывания неизвестны. Названия форм со слов игроков переведены условно.",
       "guide": "post1dxx8zx",
       "refs": [
         "post1p6juql",
@@ -5755,6 +5848,40 @@ const catalog = {
           "refs": [
             "post1dxx8zx"
           ]
+        },
+        {
+          "id": 3,
+          "ru": "Взрыв души",
+          "en": "Explosion (reported)",
+          "role": "branch",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Возможен взрыв",
+          "detail": "Игрок упоминает взрыв при Извлечении души. Частота, тип урона и необходимость других навыков неизвестны. Название условное.",
+          "status": "community",
+          "refs": [
+            "soulBlast"
+          ],
+          "needsCheck": true
+        },
+        {
+          "id": 4,
+          "ru": "Красная форма",
+          "en": "Red form (reported)",
+          "role": "branch",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Изменение формы",
+          "detail": "В обсуждении игрок отдельно упоминает красный вариант навыка. Связь со взрывом и рецепт превращения не установлены.",
+          "status": "community",
+          "refs": [
+            "post1p6juql"
+          ],
+          "needsCheck": true
         }
       ]
     },

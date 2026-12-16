@@ -57,22 +57,22 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 6.1</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 6.2</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
        `<a href="#${k}" ${tab === k ? 'aria-current="page"' : ""}>${name}</a>`,
    )
    .join("")}</div>
- ${body}<details class="sheet"><summary>Условия эксперимента</summary><p>Учебная модель Doodle Lab от 16.12.2026. Уровни, здоровье, базовый урон, дальность, скорость, критические удары и состав волн экспериментальные. Один шаг равен 0,1 с. Атаки выбирают ближайших к стене врагов. Площадь и пробивание меняют лимит целей. Полёт на рисунке показывает уже рассчитанное попадание. Множитель контроля босса · ${c.bossControl}%. В каждой второй волне появляется Страж.</p><p>Учитывается часть эффектов из атласа. Карты без правил расчёта не выпадают. При нехватке доступных карт выбор сокращается. Условия ХМ задаются вручную. Источник и точные формулировки смотрите в атласе. Результат относится только к симулятору.</p></details></section>`;
+ ${body}<details class="sheet"><summary>Условия эксперимента</summary><p>Учебная модель Doodle Lab от 16.12.2026. Уровни, здоровье, базовый урон, дальность, скорость, критические удары и состав волн экспериментальные. Один шаг равен 0,1 с. Атаки выбирают ближайших к стене врагов. Площадь и пробивание меняют лимит целей. Полёт на рисунке показывает уже рассчитанное попадание. Множитель контроля босса · ${c.bossControl}%. В каждой второй волне появляется Страж.</p><p>Учитывается часть эффектов из атласа. В ХМ Устойчивая пила даёт до 10 дополнительных попаданий по одной живой цели за удар. Для двух малых шаров после бури берётся базовый удар Огненной сферы. Для Морозного взрыва Метели шанс 30% проверяется раз за пуск, урон и контроль взяты у Морозной вспышки первого уровня. Дополнительные попадания происходят сразу. Момент, выбор целей и сила дополнительных атак экспериментальные. Карты без правил расчёта не выпадают. При нехватке доступных карт выбор сокращается. Условия ХМ задаются вручную. Источник и точные формулировки смотрите в атласе. Результат относится только к симулятору.</p></details></section>`;
   }
   function settings() {
     return `<section class="sheet"><div class="sub"><h2>Сценарий</h2><a href="#stages">Подобрать билд →</a><label class="inline"><input id="hm" type="checkbox" ${c.hm ? "checked" : ""}> ХМ</label></div>
- <div class="fields">${num("stage", "Этап · 1–20", 1, 20)}${num("waves", "Волны · 2–12", 2, 12)}
+ <div class="fields">${num("stage", "Этап · 1–20", 1, 20)}${num("waves", "Волны · 2–20", 2, 20)}
  ${num("level", "Ур. навыков", 1, 40)}${num("seed", "Seed", 1, 99999999)}
  ${select("trial", "Бестиарий", [[0, "Учебные профили"], ...Sim.monsters.map((m, i) => [i + 1, m[0]])])}
  ${c.trial ? `<small>${Planner.trialInfo(c.trial)}. Все цели, включая босса, получают эти свойства. <a href="#bestiary">Источники →</a></small>` : select("target", "Враги", [[-1, "Смешанные"], ...Sim.names.slice(0, 5).map((v, i) => [i, v])])}
- ${c.hm ? num("slots", "Навыки · 1–5", 1, 5) + num("reduction", "Срез урона, %", 0, 85) + num("limit", "Лимит карт", 0, 11) : ""}</div>
+ ${c.hm ? num("slots", "Навыки · 1–5", 1, 5) + num("reduction", "Срез урона, %", 0, 85) + num("limit", "Лимит карт", 0, 19) : ""}</div>
  <small><a href="#advisor">Уровни по навыкам →</a> ${Object.keys(c.levels).length ? "Изменение общего уровня сбросит индивидуальные." : ""}</small><div class="sub"><h2>Навыки · ${c.skills.length}/${c.slots}</h2></div>
  <div class="spells">${skillList()
    .map(
@@ -280,6 +280,13 @@ const Lab = (() => {
        `<tr><td>${i.startsWith("p") ? "Ученик " + i[1] + " · " + tree(c.pupils[+i[1] - 1].skill).ru : tree(i).ru}</td><td>${v.damage}</td><td>${((10 * v.damage) / r.tick).toFixed(1)}</td><td>${v.kills}</td><td>${v.control}</td><td>${v.blocked}</td><td>${v.casts}</td></tr>`,
    )
    .join("")}</tbody></table></div>
+ ${Object.entries(r.stats)
+   .filter(([, v]) => v.extras)
+   .map(
+     ([id, v]) =>
+       `<p>${tree(+id).ru} · дополнительных срабатываний по живым целям ${v.extras}, урон ${v.extraDamage} (включён в итог)</p>`,
+   )
+   .join("")}
  <small>Контроль — число наложенных эффектов. Остановки суммарно по целям · ${(r.stopped / 10).toFixed(1)} с.</small>
  <details><summary>Волны и карты</summary>${r.history.map((h) => `<p>${h.wave} · ${h.wall} HP · ${h.damage} урона · ${r.decisions.find((d) => d.tick === h.tick)?.pick ? Sim.card(r.decisions.find((d) => d.tick === h.tick).pick).ru : "—"}</p>`).join("")}</details></section>`;
   }
@@ -1062,6 +1069,27 @@ const Lab = (() => {
     );
     $('[data-lvl="19"]').click();
   }
+  function showReference() {
+    const sample = Sim.samples[$("#reference").selectedIndex];
+    const { scenario, result, observed, predicted } = Sim.benchmark(c, sample);
+    const time = (seconds) =>
+      Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+    const percent = (x) =>
+      x === null ? "—" : (x * 100).toFixed(1).replace(".", ",") + "%";
+    const delta = result.tick / 10 - sample.seconds;
+    $("#reference-result").innerHTML =
+      `<p><b>Запись · победа за ${time(sample.seconds)}</b> · 20 волн<br>
+    Модель · ${result.won ? `победа за ${result.tick / 10} с (${delta > 0 ? "+" : ""}${delta.toFixed(1)} с)` : `стена пала на волне ${result.wave} за ${result.tick / 10} с`}</p>
+    <h3>Доля в уроне мага</h3>
+    ${sample.skills.map((i, k) => `<p><a href="#skill/${i}">${tree(i).ru}</a><br>Запись ${percent(observed[k])} · модель ${percent(predicted[k])}<br><small>На экране · ${(sample.damage[k] * 1000).toLocaleString("ru-RU")} урона</small></p>`).join("")}
+    <p>Доли рассчитаны без учеников, до конца каждого боя. Значения на экране округлены. Навыки определены по значкам.${sample.stage === 19 ? " Ледоруб учтён в ветке Сосульки. В записи есть сопротивления ветру, замедлению и отбрасыванию. Их точные величины неизвестны." : ""}</p>
+    <p><a href="https://www.reddit.com/r/Doodle_Magic/comments/${sample.post}/">Публикация ${sample.date}</a> · <a href="https://v.redd.it/${sample.video}/DASH_720.mp4#t=${sample.at}">Итоговый кадр ${time(sample.at)}</a></p>
+    <small>Версия игры, снаряжение и весь порядок карт неизвестны. Модель использует вашего героя, учебные волны, срез ${scenario.reduction}% и лимит ${scenario.limit} карт. Примеры не участвуют в подборе урона.</small><p>${btn("sample", "Загрузить сценарий в бой")}</p>`;
+    $("[data-act=sample]").onclick = () => {
+      change(scenario);
+      location.hash = "lab";
+    };
+  }
   function calibrate() {
     let rows = [];
     try {
@@ -1095,10 +1123,13 @@ const Lab = (() => {
     <button class="btn">Добавить запись</button></form>
     <small>Данные хранятся на устройстве. Включайте только сопоставимые бои одной версии. Различия в волнах и выборе карт влияют на вывод.</small>
     </section></div>
-    <div><section class="sheet"><h2>Журнал · ${rows.length}/30</h2>
+    <div><section class="sheet"><h2>Бои из прохождений</h2>
+    <label>Этап и навыки<select id="reference">${Sim.samples.map((v) => `<option value="${v.stage}">ХМ ${v.stage} · ${tree(v.skills[0]).ru} и ещё ${v.skills.length - 1}</option>`).join("")}</select></label>
+    <div id="reference-result" aria-live="polite"></div></section>
+    <section class="sheet"><h2>Журнал · ${rows.length}/30</h2>
     <p>Для подбора коэффициента нужны минимум два боя и ещё один для проверки. Последняя добавленная запись остаётся контрольной.</p>
     ${btn("fit", "Подобрать урон", "btn")}<div id="validation" role="status"></div>
-    <small>Ошибка — среднее из абсолютной разницы долей HP и относительных ошибок по времени и убийствам. Для нуля убийств делитель равен 1. Меньше — лучше. Подбор от 60 до 140% с шагом 10.</small>
+    <small>Ошибка — среднее из абсолютной разницы долей HP и относительных ошибок по времени и убийствам. Для нуля убийств делитель равен 1. Меньше — лучше. Подбор от 60 до 140% с шагом 10 и уточнением вокруг лучшего значения с шагом 1.</small>
     <details><summary>Перенос журнала</summary><label>JSON с параметрами боёв<textarea id="records" rows="4" maxlength="120000"></textarea></label>${btn("copy", "Экспорт")} ${btn("import", "Добавить из JSON")}</details>
     <div id="message" role="alert"></div>
     ${rows
@@ -1113,6 +1144,8 @@ const Lab = (() => {
       .join("")}
     </section></div></div>`,
     );
+    $("#reference").onchange = showReference;
+    showReference();
     function persist(next) {
       try {
         if (!save("records", Sim.records(next)))
@@ -1146,6 +1179,19 @@ const Lab = (() => {
       try {
         const f = Sim.fit(rows);
         box.innerHTML = `<h3>Урон · ${f.scale}%</h3><p>Подбор · ${loss(f.base)} → ${loss(f.error)}</p><p>Проверка · ${esc(f.source)} · ${loss(f.before)} → ${loss(f.after)}</p>${f.after < f.before ? btn("applyScale", "Применить к текущему бою") : "На контрольном бое улучшения нет."}`;
+        box.insertAdjacentHTML(
+          "beforeend",
+          `<div class="scroll"><table><thead><tr><th>Показатель</th><th>Запись</th><th>До</th><th>После</th></tr></thead><tbody>${[
+            ["wall", "Стена, %"],
+            ["kills", "Убито"],
+            ["seconds", "Время, с"],
+          ]
+            .map(
+              ([key, title]) =>
+                `<tr><td>${title}</td>${[f.expected, f.baseline, f.predicted].map((row) => `<td>${+row[key].toFixed(1)}</td>`).join("")}</tr>`,
+            )
+            .join("")}</tbody></table></div>`,
+        );
         if (f.after < f.before)
           $("[data-act=applyScale]").onclick = () => {
             change({ scale: f.scale });

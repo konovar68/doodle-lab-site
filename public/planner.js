@@ -707,10 +707,10 @@ const Planner = (() => {
    ],
    +c.hm,
  )}${num("stage", "Этап", 1, 20)}
- ${num("waves", "Волн", 2, 12)}${num("size", "Навыков в билде", 1, 5, c.skills.length)}
+ ${num("waves", "Волн", 2, 20)}${num("size", "Навыков в билде", 1, 5, c.skills.length)}
  ${select("target", "Профиль", [[-1, "Смешанные"], ...Sim.names.slice(0, 5).map((s, i) => [i, s])])}
  ${select("foe", "Противник", [[-1, "По профилю"], ...monsters.map((m, i) => [i, m[0]])], c.trial - 1)}
- </div><div class="fields" id="caps">${num("reduction", "Срез ХМ, %", 0, 85, c.hm ? c.reduction : 20)}${num("limit", "Лимит карт ХМ", 0, 11, c.hm ? c.limit : 4)}</div>
+ </div><div class="fields" id="caps">${num("reduction", "Срез ХМ, %", 0, 85, c.hm ? c.reduction : 20)}${num("limit", "Лимит карт ХМ", 0, 19, c.hm ? c.limit : 4)}</div>
  <p id="banned"></p>
  <details><summary>Доступные навыки</summary><p>Снимите отметки с недоступных навыков.</p>${Sim.trees.map((t) => `<label class="inline"><input type="checkbox" checked value="${t.source}" data-allow>${t.ru}</label>`).join("")}</details>
  ${btn("search", "Подобрать билд", "btn")}
