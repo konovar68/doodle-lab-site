@@ -2217,7 +2217,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 78.0 · " + title,
+      "Doodle AI Coach 79.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2340,7 +2340,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 78.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 79.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2356,7 +2356,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-78.0.txt",
+            "Doodle-Coach-79.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -4649,21 +4649,34 @@ const AICoach = (() => {
         `<details class="coachTool" id="aiCommunity"><summary>Победы сообщества</summary>
       ${sample ? `<p>Запись ХМ ${n} · ${sample.skills.map(spell).join(", ")}. Время ${stamp(sample.seconds)}.</p>` : ""}
       <p><a href="#archive/wins/${n}/${+c.hm}">Победы на этапе ${n}</a> · <a href="#profiles">Обмен профилями по QR</a></p>
-      ${share ? `<p>В черновике будут настройки героя, навыки и режим. Видео и история в него не попадут. Проверьте текст перед отправкой в GitHub.</p><button id="aiDraft">Подготовить черновик победы</button><div id="aiPost"></div>` : "Для публикации подтвердите победу в разборе своего боя."}</details>`,
+      ${share ? `<p>В черновике будут настройки героя, навыки, режим и подтверждённый маршрут. Видео и история в него не попадут. Проверьте текст перед отправкой в GitHub.</p><button id="aiDraft">Подготовить черновик победы</button><div id="aiPost"></div>` : "Для публикации подтвердите победу в разборе своего боя."}</details>`,
       );
       if (share)
         r.$("Draft").onclick = () => {
           const url = new URL(Journey.draft(c).url);
           url.searchParams.set(
             "body",
-            url.searchParams.get("body") + "\nDL60-WIN 1\n",
+            url.searchParams.get("body") +
+              "\nDL60-WIN 1\n" +
+              (r.diagnosis.path.length &&
+              !r.diagnosis.problems.length &&
+              r.offers.every((x) => x.confirmed)
+                ? "DL79-PATH " + r.diagnosis.path.join(" ") + "\n"
+                : ""),
           );
           const a = document.createElement("a");
           a.href = url.href;
           a.rel = "noreferrer";
           a.target = "_blank";
           a.textContent = "Открыть черновик на GitHub";
-          r.$("Post").replaceChildren(a);
+          const preview = document.createElement("pre");
+          preview.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere";
+          preview.textContent = url.searchParams.get("body");
+          r.$("Post").replaceChildren(
+            "Проверьте открытые данные. Опубликовать можно только вручную на GitHub.",
+            preview,
+            a,
+          );
         };
     },
   });
@@ -5756,7 +5769,10 @@ const AICoach = (() => {
         const rows = similarWins(
           c,
           r.read("coachHistory", []),
-          r.publicWins || [],
+          r.publicWins ||
+            (Array.isArray(r.read("winStore", {})?.rows)
+              ? r.read("winStore", {}).rows.map(validVictory).filter(Boolean)
+              : []),
         )
           .filter((x) => !$("Same").checked || x.stage === c.stage)
           .slice(0, 6);
@@ -7331,6 +7347,201 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { pupilRoute });
+
+  function publicEntry(row) {
+    try {
+      if (typeof row?.body !== "string" || row.body.length > 20000) return null;
+      const post = Journey.readPost(row);
+      if (!post?.victory) return null;
+      const pathLine = row.body
+        .split(/\r?\n/)
+        .find((s) => s.startsWith("DL79-PATH "));
+      const path = pathLine?.slice(10).split(" ") || [];
+      if (
+        path.length > post.build.limit ||
+        path.some(
+          (k, i) =>
+            !/^\d{1,2}\.\d{1,2}$/.test(k) ||
+            !Sim.available(post.build, path.slice(0, i), true).includes(k),
+        )
+      )
+        return null;
+      return { id: post.id, code: post.code, path, verified: post.reviewed };
+    } catch {
+      return null;
+    }
+  }
+  function validVictory(x) {
+    try {
+      if (
+        !Number.isSafeInteger(x?.id) ||
+        x.id < 1 ||
+        typeof x.code !== "string" ||
+        !Array.isArray(x.path) ||
+        x.path.length > 19
+      )
+        return null;
+      const build = Planner.decode(x.code);
+      if (
+        !build ||
+        Planner.encode(build) !== x.code ||
+        x.path.length > build.limit ||
+        x.path.some(
+          (k, i) =>
+            typeof k !== "string" ||
+            !Sim.available(build, x.path.slice(0, i), true).includes(k),
+        )
+      )
+        return null;
+      return {
+        id: x.id,
+        build,
+        verified: x.verified === true,
+        path: x.path,
+        code: x.code,
+        victory: true,
+      };
+    } catch {
+      return null;
+    }
+  }
+  function victoryStats(rows, c, verified) {
+    const clean = [],
+      seen = new Set(),
+      freq = new Map();
+    for (const x of Array.isArray(rows) ? rows : []) {
+      const p = validVictory(x);
+      if (
+        !p ||
+        p.build.hm !== c.hm ||
+        p.build.stage !== c.stage ||
+        (verified && !p.verified)
+      )
+        continue;
+      const k = p.code + "|" + p.path.join(" ");
+      if (seen.has(k)) continue;
+      seen.add(k);
+      clean.push(p);
+      for (const skill of p.build.skills)
+        freq.set(skill, (freq.get(skill) || 0) + 1);
+    }
+    return {
+      rows: clean.sort((a, b) => +b.verified - +a.verified || b.id - a.id),
+      freq: [...freq].sort((a, b) => b[1] - a[1]),
+    };
+  }
+  function victoryBoard(env, box, build) {
+    const q = (s) => box.querySelector(s),
+      { read, save } = env;
+    const init = read("winStore", {});
+    let rows = Array.isArray(init.rows) ? init.rows.slice(0, 300) : [];
+    box.innerHTML = `<summary>База побед · подбор по этапу</summary>
+ <p>Публичные отчёты игроков через GitHub Issues. Обновление по кнопке. В запрос не включаются данные аккаунта. Хранятся только сборка, маршрут, номер обсуждения и отметка проверки.</p>
+ <div class="fields"><label>Этап<input type="number" required min="1" max="100" value="${build.stage}"></label>
+ <label>Режим<select>${options(["Обычный", "ХМ"], +build.hm)}</select></label></div>
+ <label><input type="checkbox"> Только с отметкой редактора dl-reviewed</label>
+ ${offline() ? '<a href="https://konovar68.github.io/doodle-lab-site/#aicoach">Обновить отчёты на сайте</a>' : "<button data-load>Обновить из GitHub</button>"} <button data-clear>Очистить локальную базу</button>
+ <small role="status"></small><div data-posts></div>`;
+    const status = q("[role]"),
+      out = q("[data-posts]"),
+      load = q("[data-load]");
+    let revision = 0;
+    function show() {
+      const stage = q("[type=number]").valueAsNumber,
+        hm = !!+q("select").value;
+      if (!q("[type=number]").checkValidity()) {
+        out.textContent = "Этап от 1 до 100.";
+        return;
+      }
+      const group = victoryStats(
+        rows,
+        { stage, hm },
+        q("[type=checkbox]").checked,
+      );
+      out.innerHTML =
+        `<h3>Уникальных сборок с маршрутами или без · ${group.rows.length}</h3>
+   <p>${group.freq.map(([id, n]) => spell(id) + " · " + n).join(", ") || "В этой выборке нет отчётов для этапа."}</p>
+   <small>Частота в опубликованных победах не показывает шанс пройти этап. Учитываются до 300 последних обсуждений. Сначала показаны проверенные редактором.</small>` +
+        group.rows
+          .slice(0, 24)
+          .map(
+            (
+              p,
+            ) => `<article><p><a target="_blank" rel="noreferrer" href="https://github.com/konovar68/doodle-lab-site/issues/${p.id}">№${p.id}</a> · ${p.verified ? "Проверено редактором" : "По словам игрока"} · атака ${Sim.bonuses(p.build).attack}</p>
+    <p>${p.build.skills.map(spell).join(" + ")}</p><small>${p.path.map(label).join(" → ") || "Нет маршрута"}</small><p><a href="#hero/${p.code}">Открыть сборку</a></p></article>`,
+          )
+          .join("");
+    }
+    box.oninput = show;
+    q("[data-clear]").onclick = () => {
+      revision++;
+      rows = [];
+      if (load) load.disabled = false;
+      status.textContent = save("winStore", {})
+        ? "Локальные данные удалены."
+        : "Не удалось обновить хранилище.";
+      show();
+    };
+    if (load)
+      load.onclick = async () => {
+        load.disabled = true;
+        const token = ++revision,
+          next = [];
+        try {
+          for (let page = 1; page <= 3; page++) {
+            status.textContent = "Читаю обсуждения · " + page + " / 3";
+            const response = await fetch(
+              "https://api.github.com/repos/konovar68/doodle-lab-site/issues?state=all&per_page=100&page=" +
+                page,
+              {
+                credentials: "omit",
+                referrerPolicy: "no-referrer",
+                signal: AbortSignal.timeout(20000),
+              },
+            );
+            if (!response.ok) throw Error();
+            const items = await response.json();
+            if (token !== revision || !box.isConnected) return;
+            if (!Array.isArray(items)) throw Error();
+            next.push(...items.slice(0, 100).map(publicEntry).filter(Boolean));
+            if (items.length < 100) break;
+          }
+          rows = next;
+          const ok = save("winStore", { rows, at: Date.now() });
+          status.textContent =
+            "Загружено побед · " +
+            rows.length +
+            (ok ? "" : " · без сохранения");
+          show();
+        } catch {
+          if (token === revision)
+            status.textContent =
+              "Нет ответа GitHub. Оставлена предыдущая выборка.";
+        } finally {
+          if (token === revision) load.disabled = false;
+        }
+      };
+    if (Number.isSafeInteger(init.at))
+      status.textContent = "Обновлено " + new Date(init.at).toLocaleString();
+    show();
+  }
+  stages.push({
+    setup(env) {
+      env
+        .$("Dashboard")
+        .insertAdjacentHTML("beforeend", '<details id="aiWinBook"></details>');
+      victoryBoard(env, env.$("WinBook"), env.c);
+      const prev = env.syncTools;
+      env.syncTools = () => {
+        prev?.();
+        const next = document.createElement("details");
+        next.id = "aiWinBook";
+        env.$("WinBook").replaceWith(next);
+        victoryBoard(env, next, env.c);
+      };
+    },
+  });
+  Object.assign(api, { publicEntry, validVictory, victoryStats });
 
   return api;
 })();

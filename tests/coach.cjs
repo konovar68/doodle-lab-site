@@ -1,9 +1,17 @@
 const fs = require("fs"),
   assert = require("node:assert/strict");
-const { A, Sim } = Function(
-  ["catalog", "gemdata", "simulation", "planner", "aimodel", "aicoach"]
+const { A, Sim, Planner } = Function(
+  [
+    "catalog",
+    "gemdata",
+    "simulation",
+    "planner",
+    "journey",
+    "aimodel",
+    "aicoach",
+  ]
     .map((x) => fs.readFileSync("public/" + x + ".js", "utf8"))
-    .join("\n") + "\nreturn {A:AICoach,Sim}",
+    .join("\n") + "\nreturn {A:AICoach,Sim,Planner}",
 )();
 const rgba = new Uint8Array(100 * 10 * 4);
 assert.equal(A.band(rgba, 100, 10), null);
@@ -724,4 +732,31 @@ assert.equal(A.matchup(6, 15), "Слабость");
   assert.equal(A.reserve({ coins: 1555 }, 100).coins, 0);
   assert.equal(A.reserve({ coins: 1555 }, 0).coins, 1555);
   assert.equal(A.jewelOptions(Sim.config(), {}).length, 0);
+}
+{
+  const c = Sim.config({ skills: [10] });
+  const post = {
+    number: 31,
+    title: "[DL15] test",
+    body:
+      "https://konovar68.github.io/doodle-lab-site/#hero/" +
+      Planner.encode(c) +
+      "\nDL60-WIN 1\nDL79-PATH 10.1 10.2",
+  };
+  const item = A.publicEntry(post);
+  assert.deepEqual(item.path, ["10.1", "10.2"]);
+  assert.equal(A.victoryStats([item, item], c, false).rows.length, 1);
+  assert.equal(A.victoryStats([item], c, true).rows.length, 0);
+  assert.equal(
+    A.publicEntry({
+      ...post,
+      body: post.body.replace("10.1 10.2", "10.2 10.1"),
+    }),
+    null,
+  );
+  assert.equal(A.publicEntry({ ...post, pull_request: {} }), null);
+  assert.equal(
+    A.publicEntry({ ...post, body: post.body.replace("WIN 1", "WIN 0") }),
+    null,
+  );
 }
