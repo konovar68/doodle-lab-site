@@ -1,5 +1,5 @@
 // The Pages workflow replaces the revision on every deployment.
-const id = "doodle-lab-40.0-REVISION";
+const id = "doodle-lab-40.1-REVISION";
 const files = [
   "./",
   "index.html",
@@ -25,6 +25,7 @@ const files = [
   "ruen.js","locale.js","app.js",
   "manifest.webmanifest",
   "assets/logo.svg",
+  "assets/coach-demo.webm",
   "assets/mage.svg",
   "assets/manrope.ttf",
   "assets/app192.png",

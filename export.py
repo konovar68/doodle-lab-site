@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 from build import build, catalog, public
 
 files = public / 'files'
-prefix = 'DoodleLab-40.0-'
+prefix = 'DoodleLab-40.1-'
 site = 'https://konovar68.github.io/doodle-lab-site/'
 
 
@@ -32,7 +32,7 @@ def offline():
         assert '</script' not in js.lower()
         scripts.append(f'<script>\n{js}</script>')
     html = re.sub(script, '', html).replace('</body>', '\n'.join(scripts) + '\n</body>')
-    for name, mime in [('mage.svg', 'image/svg+xml'), ('logo.svg', 'image/svg+xml'),
+    for name, mime in [('coach-demo.webm', 'video/webm'), ('mage.svg', 'image/svg+xml'), ('logo.svg', 'image/svg+xml'),
                        ('manrope.ttf', 'font/ttf')]:
         path = 'assets/' + name
         raw = base64.b64encode((public / path).read_bytes()).decode('ascii')

@@ -126,3 +126,48 @@ assert.ok(
     events: [],
   }).body.includes("недостаточно данных"),
 );
+assert.deepEqual(A.tail(123.25, 90), { start: 33.25, len: 90 });
+assert.deepEqual(A.tail(8.5, 30), { start: 0, len: 8.5 });
+assert.equal(A.interval(700, 0, 601), null);
+assert.equal(A.interval(100, 100, 30), null);
+assert.equal(A.interval(100, 0, NaN), null);
+assert.deepEqual(
+  A.measurements(
+    [
+      [0, null],
+      [1, 40],
+      [2, 50],
+    ],
+    new Map([
+      [0, 90],
+      [1, null],
+    ]),
+  ),
+  [
+    [0, 90, true],
+    [1, null, true],
+    [2, 50],
+  ],
+);
+for (const [text, stage] of [
+  ["Stage 19", 19],
+  ["Этап 32", 32],
+  ["Этап № 7", 7],
+  ["Уровень 100", 100],
+  ["Stage 121", 121],
+  ["17/20", null],
+  ["06:36", null],
+  ["Wave 10", null],
+  ["10", null],
+  ["Stage 0", null],
+])
+  assert.equal(A.stageNumber(text), stage);
+assert.equal(A.stageVote([null, 26, 26, 36]), 26);
+assert.equal(A.stageVote([26, 26, 36, 36]), null);
+assert.equal(A.stageVote([19]), null);
+assert.equal(A.diagnosis({ ...mock, detectedStage: 19 }).config.stage, 19);
+assert.equal(
+  A.diagnosis({ ...mock, detectedStage: 19, manualStage: 27 }).config.stage,
+  27,
+);
+assert.equal(mock.c.stage, Sim.config().stage);

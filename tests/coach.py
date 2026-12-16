@@ -54,8 +54,23 @@ with sync_playwright() as pw:
     assert "Иммунитет" in page.inner_text("#aiReview")
     assert "Взрыв плазмы" in page.inner_text("#aiReview")
 
+    assert "Этап не распознан" in page.inner_text("#aiTitle")
+    assert page.locator("#aiTry").is_disabled()
+    page.click("#aiProfileStage")
+    assert "Из профиля" in page.inner_text("#aiTitle")
+    page.click("#aiResetStage")
+    page.fill("#aiStage","101")
+    page.click("#aiStageForm button:first-of-type")
+    assert page.locator("#aiTry").is_disabled()
+    page.fill("#aiStage","49")
+    page.click("#aiStageForm button:first-of-type")
+    assert "Этап 49" in page.inner_text("#aiTrials")
     page.click("#aiTry")
     expect(page.locator("#aiCompare")).to_contain_text("12 боёв",timeout=60000)
+    page.fill("#aiStage","19")
+    page.click("#aiStageForm button:first-of-type")
+    assert not page.inner_text("#aiCompare")
+    assert "Этап 19" in page.inner_text("#aiTitle")
     page.select_option("#aiFoe","8")
     assert page.inner_text("#aiCompare")==""
     assert not errors,errors
@@ -63,6 +78,7 @@ with sync_playwright() as pw:
     page.click("#aiText")
     report=page.input_value("#aiOutput textarea")
     assert "Большой паук" in report and "hp-drop" not in report
+    assert "Этап 19" in report and "Этап 10" not in report
     page.click("#aiKeep")
     page.reload()
     page.click("#aiArchive summary")
@@ -74,4 +90,40 @@ with sync_playwright() as pw:
     page.click("#aiGo")
     page.evaluate("document.getElementById('aiStop').click()")
     assert page.locator("#aiGo").is_enabled()
+    assert not errors,errors
+    page.reload()
+    page.click("#aiDemo")
+    expect(page.locator("#aiTitle")).to_contain_text("100% → 50%",timeout=15000)
+    page.click('[data-go="Wall"]')
+    page.select_option("#aiMoment","7")
+    page.wait_for_selector("#aiSample:visible")
+    page.fill("#aiValue","35")
+    page.click("#aiSetHP .btn")
+    assert "100% → 35%" in page.inner_text("#aiTitle")
+    page.click("#aiText")
+    assert "HP · 35%" in page.input_value("#aiOutput textarea")
+    page.click("#aiSkip")
+    assert "100% → 50%" in page.inner_text("#aiTitle")
+    page.click("#aiUndo")
+    expect(page.locator("#aiUndo")).to_be_disabled()
+    page.set_input_files("#aiFile","tests/hp-drop.webm")
+    page.wait_for_selector("#aiGo:enabled")
+    assert page.locator('[data-last="0"]').get_attribute("aria-pressed")=="true"
+    page.click("#aiCustom summary")
+    page.fill("#aiStart","5")
+    assert page.locator("#aiGo").is_disabled()
+    page.click('[data-last="0"]')
+    assert page.locator("#aiGo").is_enabled()
+    assert not errors,errors
+    # Synthetic portrait clip with "Этап 57" and no wave counter.
+    page.set_input_files("#aiFile","tests/stage-ru.webm")
+    page.click("#aiGo")
+    expect(page.locator("#aiStage")).to_have_value("57",timeout=60000)
+    assert "Этап 57" in page.inner_text("#aiTrials")
+    page.fill("#aiStage","21")
+    page.click("#aiStageForm button:first-of-type")
+    assert "Этап 21" in page.inner_text("#aiTitle")
+    page.click("#aiResetStage")
+    assert page.input_value("#aiStage")=="57"
+    assert page.evaluate("Lab.context().c.stage===10")
     assert not errors,errors

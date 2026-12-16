@@ -332,6 +332,19 @@ const Locale = (() => {
     "Скачать отчёт": "Download report",
     "До десяти последних сохранённых разборов на этом устройстве. Видео и кадры не сохраняются": "Up to ten reports saved on this device. No video or frames are stored",
   });
+  Object.assign(terms, {
+    "Разобрать видео":"Analyze video", "Видео":"Video", "Выбрать видео":"Choose video",
+    "Выбрать другое видео":"Choose another video", "Попробовать на примере":"Try a sample",
+    "Взять из профиля":"Use profile stage", "Этап не распознан":"Stage not recognized",
+    "С видео":"From video", "Из профиля":"From profile", "Введено вручную":"Entered manually",
+    "Этап боя":"Battle stage", "Проверить и исправить HP":"Review and correct HP",
+    "Сколько взять с конца записи":"How much of the ending should I analyze",
+    "Всё видео":"Full video", "Задать свой интервал":"Custom interval",
+    "Распознать этап и карты на устройстве":"Read stage and cards on this device",
+    "Читаю этап и названия карт":"Reading stage and cards",
+    "Видео обрабатывается на устройстве и остаётся у вас":"Your video stays on this device",
+    "Проверить HP":"Check HP", "Исключить":"Exclude", "Вернуть замер":"Undo change"
+  });
   const ru = /[А-Яа-яЁё]/;
   function translate(s) {
     if (!s || !ru.test(s)) return s;

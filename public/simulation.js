@@ -1,4 +1,4 @@
-// Doodle Lab 40.0 • independent experimental model, 2026-12-16.
+// Doodle Lab 40.1 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {

@@ -2202,3 +2202,45 @@ body:has(.startPanel) .quickbar{display:none}
 .coach input[type="checkbox"] {accent-color:var(--purple)}
 #aiOutput textarea,#aiHistory textarea {height:240px}
 .coach .sheet:has(#aiCards) select {width:100%}
+.shortcuts {flex-wrap:wrap}
+.coach [hidden] {display:none!important}
+.coach #aiPicker {position:relative;display:grid;justify-items:center;gap:12px;padding:24px 12px;border:2px dashed #aa9ce8;border-radius:16px;background:var(--tint);cursor:pointer;text-align:center;color:var(--purple)}
+.coach #aiPicker:hover,.coach #aiPicker.drag,.coach #aiPicker:focus-within {outline:3px solid var(--purple);outline-offset:3px}
+.coach #aiFile {position:absolute;inset:0;height:100%;margin:0;cursor:pointer;opacity:0}
+#aiPickText {display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 24px;color:white;background:#6141cf;font-size:16px;font-weight:800;border-radius:12px}
+#aiFilename:empty {display:none}
+#aiHint,#aiFilename {color:var(--text);font-weight:600;max-width:100%;overflow-wrap:anywhere;min-width:0}
+#aiDrop.picked #aiPicker {padding:8px;gap:8px;grid-template-columns:1fr;border:1px solid var(--border);background:var(--paper)}
+#aiDrop.picked svg {display:none}
+#aiDrop.picked #aiPickText {background:var(--tint);color:var(--purple);font-size:14px;min-height:40px;padding:6px 12px}
+#aiExample {margin:14px auto;text-align:center}
+#aiExample small {margin-top:0}
+#aiState:not(:empty) {padding:8px 0;color:var(--text);font-weight:700}
+.coach #aiRange {padding:0;margin:0;border:0;min-width:0}
+#aiRange legend {font-weight:800;padding:0;font-size:15px}
+#aiPresets {display:flex;gap:5px;margin:9px 0;flex-wrap:wrap}
+#aiPresets button {margin:0;padding:10px 9px;min-height:44px;flex:auto}
+#aiPresets button[aria-pressed=true] {opacity:1;color:white;background:#6141cf}
+#aiClip .tokens {margin:10px auto}
+#aiGo {min-height:48px;flex:1}
+#aiOptions label {padding:5px 0}
+#aiCustom summary, #aiEditor summary {color:var(--purple)}
+#aiEditor {margin:10px 0}
+#aiEditor details {border-top:1px solid var(--border)}
+.aiSteps {list-style:none;padding:0;counter-reset:step}
+.aiSteps li {position:relative;counter-increment:step;margin:16px 0;padding-left:44px;font-size:15px}
+.aiSteps li::before {content:counter(step);position:absolute;top:0;left:0;background:var(--tint);color:var(--purple);border-radius:50%;width:32px;height:32px;display:grid;place-items:center;font-weight:800}
+#aiHealthEdit {margin-top:12px}
+#aiHealthEdit input {max-width:120px}
+#aiQuality {background:var(--tint);padding:10px 14px;border-radius:12px;margin:10px 0;color:var(--text)}
+#aiQuality:empty {display:none}
+#aiClip[hidden] + #aiEditor > details:first-child {display:none}
+#aiState {scroll-margin-top:12px}
+#aiSaved:empty {display:none}
+#aiExample small {background:transparent}
+@media (max-width:740px) {#aiPlayer {max-height:37vh}}
+#aiStageForm {display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:12px 0 16px;padding-bottom:14px;border-bottom:1px solid var(--border)}
+#aiStageForm input {width:95px}
+#aiStageForm p {width:100%}
+#aiStageForm .aiBadge {display:flex;gap:8px;align-items:center;padding:5px 10px}
+.aiBadge canvas {width:96px;height:auto;margin:0;border-radius:6px}

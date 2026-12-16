@@ -70,25 +70,234 @@ const AICoach = (() => {
       v.currentTime = t;
     });
   }
+  function interval(duration, start, length) {
+    if (
+      ![duration, start, length].every(Number.isFinite) ||
+      start < 0 ||
+      start >= duration ||
+      length <= 0 ||
+      length > 600
+    )
+      return null;
+    return { start, len: Math.min(duration - start, length) };
+  }
+  function tail(duration, seconds) {
+    return interval(duration, Math.max(0, duration - seconds), seconds);
+  }
+  function measurements(original, edits) {
+    return original.map(([time, hp], i) =>
+      edits.has(i) ? [time, edits.get(i), true] : [time, hp],
+    );
+  }
+  function quality(r) {
+    const { clean, noise } = r.summary;
+    const tips = [];
+    if (r.demo)
+      tips.push(
+        "Демо на тестовой шкале. В исходной записи HP падает вдвое на второй секунде.",
+      );
+    if (clean.length < 2)
+      tips.push("Недостаточно замеров. Укажите HP хотя бы на двух кадрах.");
+    else if (clean.length < r.samples.length * 0.7)
+      tips.push(
+        "На многих кадрах шкала скрыта. Сверьте начало и конец потери HP.",
+      );
+    if (noise)
+      tips.push(
+        "Одиночные провалы исключены из расчёта. Их можно вернуть вручную.",
+      );
+    if (r.edits?.size) tips.push("Ручных поправок HP · " + r.edits.size);
+    if (r.offers.some((o) => !o.confirmed))
+      tips.push("Неподтверждённые карты не участвуют в сравнении.");
+    return tips;
+  }
+  function corrections(r) {
+    const { $, v, points, edits } = r;
+    const panel = $("HealthEdit");
+    const fmt = (t) => stamp(t) + "." + Math.floor((t * 10) % 10);
+    panel.innerHTML = `<summary>Проверить и исправить HP</summary><p>Выберите замер. Можно заменить значение или исключить кадр с перекрытой шкалой.</p>
+    <label>Момент записи<select id="aiMoment">${points.map(([t, h, manual], i) => `<option value="${i}">${fmt(t)} · ${h === null ? "—" : h + "%"}${manual ? " ✓" : ""}</option>`).join("")}</select></label>
+    <canvas id="aiSample" aria-label="Кадр записи"></canvas>
+    <div class="tokens"><button id="aiPrev">← Назад</button><button id="aiNext">Вперёд →</button></div>
+    <form id="aiSetHP"><label>HP стены, %<input id="aiValue" type="number" inputmode="numeric" min="0" max="100" step="1" required></label>
+    <div class="tokens"><button class="btn">Применить</button><button type="button" id="aiSkip">Исключить</button><button type="button" id="aiUndo">Вернуть замер</button></div></form><small role="status" id="aiEdited"></small>`;
+    const select = $("Moment"),
+      img = $("Sample");
+    img.width = r.w;
+    img.height = r.h;
+    const preview = async () => {
+      const i = (r.moment = +select.value);
+      $("Prev").disabled = i === 0;
+      $("Next").disabled = i === points.length - 1;
+      $("Value").value = points[i][1] ?? "";
+      $("Undo").disabled = !edits.has(i);
+      $("Edited").textContent = "";
+      v.pause();
+      img.hidden = true;
+      try {
+        await seek(v, points[i][0], r.signal);
+        if (
+          !panel.isConnected ||
+          r.signal.aborted ||
+          i !== r.moment ||
+          Math.abs(v.currentTime - points[i][0]) > 0.05
+        )
+          return;
+        img.getContext("2d").drawImage(v, 0, 0, img.width, img.height);
+        img.hidden = false;
+      } catch {
+        if (panel.isConnected) $("Edited").textContent = "Кадр недоступен.";
+      }
+    };
+    select.onchange = preview;
+    $("Prev").onclick = () => {
+      select.selectedIndex--;
+      preview();
+    };
+    $("Next").onclick = () => {
+      select.selectedIndex++;
+      preview();
+    };
+    const apply = (value) => {
+      const i = +select.value;
+      if (value === undefined) edits.delete(i);
+      else edits.set(i, value);
+      r.moment = i;
+      r.editOpen = true;
+      r.render();
+      $("HealthEdit").scrollIntoView({ block: "nearest" });
+    };
+    $("SetHP").onsubmit = (e) => {
+      e.preventDefault();
+      apply($("Value").valueAsNumber);
+    };
+    $("Skip").onclick = () => apply(null);
+    $("Undo").onclick = () => apply(undefined);
+    panel.ontoggle = () => {
+      if (!panel.isConnected) return;
+      if (panel.open) {
+        select.selectedIndex =
+          r.moment ??
+          points.reduce(
+            (best, p, i) =>
+              Math.abs(p[0] - v.currentTime) <
+              Math.abs(points[best][0] - v.currentTime)
+                ? i
+                : best,
+            0,
+          );
+        preview();
+        if (r.editOpen) $("Edited").textContent = "Расчёт обновлён.";
+      } else r.moment = undefined;
+      r.editOpen = false;
+    };
+    if (r.editOpen) panel.open = true;
+  }
   function show(root, { c, esc, read, save, onStop }) {
     root.innerHTML =
       heading(
         "Doodle AI Coach",
-        "Выберите запись боя. Анализ выполняется на устройстве, видео остаётся у вас.",
+        "Видео обрабатывается на устройстве и остаётся у вас.",
       ) +
-      `<div class="labgrid coach"><section class="sheet"><h2>Запись боя</h2><p>До 10 минут за раз. Для точного разбора выберите 30–90 секунд до потери HP.</p><input id="aiFile" aria-label="Запись боя" type="file" accept="video/*"><video controls playsinline muted id="aiPlayer"></video><div class="fields"><label>Начало, с<input type="number" id="aiStart" min="0" value="0"></label><label>Длительность, с<input id="aiLen" type="number" min="1" max="600" value="90"></label></div><div id="aiOptions"></div><div class="tokens"><button class="btn" id="aiGo" disabled>Разобрать бой</button><button class="btn" id="aiStop" disabled>Остановить</button><a href="#film">Ручной разбор</a></div><progress id="aiProgress" value="0" max="1"></progress><p role="status" id="aiState">Лучше всего подходит полная запись экрана без обрезки.</p><div id="aiEditor"></div></section><div id="aiResult"><section class="sheet"><h2>Как получить совет</h2><ol><li>Загрузите видео и нажмите «Разобрать бой».</li><li>Проверьте события на ленте. В разделе выбора навыков подтвердите карту в каждом меню.</li><li>Укажите противника и сравните варианты сборки.</li></ol><p>Распознавание мобов экспериментальное. Лучше всего читаются светлое поле, зелёная полоска стены и красная панель с таймером.</p></section></div></div>`;
+      `<div class="labgrid coach"><section class="sheet">
+      <div id="aiDrop">
+        <label id="aiPicker">
+          <input id="aiFile" type="file" accept="video/*" aria-label="Выбрать видео">
+          <svg width="40" height="40" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="5"/><path d="M13 11l8 5-8 5z"/></svg>
+          <span id="aiPickText">Выбрать видео</span>
+          <span id="aiFilename" translate="no"></span>
+          <span id="aiHint">Из галереи или файлов · MP4, WebM</span>
+        </label>
+        <div id="aiExample"><button id="aiDemo">Попробовать на примере</button><small>4 секунды · тестовая шкала HP</small></div>
+      </div>
+      <p role="status" id="aiState"></p>
+      <div id="aiClip" hidden>
+        <video controls playsinline muted id="aiPlayer"></video>
+        <fieldset id="aiRange"><legend>Сколько взять с конца записи?</legend>
+        <div id="aiPresets"><button aria-label="Последние 30 секунд" data-last="30">30 с</button><button aria-label="Последние 60 секунд" data-last="60">60 с</button><button aria-label="Последние 90 секунд" data-last="90">90 с</button><button data-last="0">Всё видео</button></div>
+        <p id="aiSpan"></p>
+        <details id="aiCustom"><summary>Задать свой интервал</summary>
+          <div class="fields"><label>Начало, с<input type="number" id="aiStart" min="0" step="any" value="0"></label><label>Длительность, с<input id="aiLen" type="number" step="any" min="0" max="600" value="90"></label></div>
+          <button id="aiBefore">До текущего кадра · 60 с</button><small>Можно разобрать до 10 минут за раз.</small>
+        </details></fieldset>
+        <div class="tokens"><button class="btn" id="aiGo" disabled>Разобрать бой</button><button id="aiStop" hidden disabled>Остановить</button></div>
+        <progress id="aiProgress" value="0" max="1" hidden></progress>
+        <div id="aiOptions"></div>
+      </div>
+      <div id="aiEditor"></div>
+      <a href="#film">Ручной разбор</a>
+      </section>
+      <div id="aiResult"><section class="sheet"><h2>Как получить совет</h2>
+      <ol class="aiSteps"><li>Выберите запись боя. По умолчанию разберём последние 90 секунд.</li>
+      <li>Нажмите «Разобрать бой». Проверьте потери HP и подтвердите выбранные карты.</li>
+      <li>Проверьте этап на миниатюре, укажите противника и сравните сборки.</li></ol>
+      <small>Лучше всего читаются светлое поле, зелёная шкала стены и красная панель с таймером. Распознавание мобов экспериментальное.</small></section></div></div>`;
     const $ = (id) => root.querySelector("#ai" + id),
       v = $("Player"),
       prior = $("Result").innerHTML;
-    let url, job, report;
+    let url,
+      job,
+      report,
+      preset = 90,
+      demo = false;
+    const selection = () =>
+      interval(v.duration, $("Start").valueAsNumber, $("Len").valueAsNumber);
+    const buttons = [...$("Presets").querySelectorAll("button")];
+    const updateRange = () => {
+      const segment = selection();
+      $("Go").disabled = !segment || !!job || !!v.error;
+      $("Span").textContent = segment
+        ? (preset ? "Конец боя" : "Фрагмент") +
+          " · " +
+          stamp(segment.start) +
+          " – " +
+          stamp(segment.start + segment.len)
+        : "Укажите начало в пределах видео и длительность до 600 секунд.";
+      for (const b of buttons) {
+        const seconds = Number(b.dataset.last);
+        b.disabled = seconds === 0 ? v.duration > 600 : v.duration <= seconds;
+        b.setAttribute("aria-pressed", String(seconds === preset));
+      }
+    };
+    function choose(segment, key) {
+      if (!segment) return;
+      preset = key;
+      $("Start").value = segment.start;
+      $("Len").value = segment.len;
+      updateRange();
+    }
+    $("Presets").onclick = (e) => {
+      const b = e.target.closest("[data-last]");
+      if (!b || b.disabled) return;
+      const seconds = Number(b.dataset.last);
+      choose(tail(v.duration, seconds || v.duration), seconds);
+    };
+    $("Start").oninput = $("Len").oninput = () => {
+      preset = null;
+      updateRange();
+    };
+    $("Before").onclick = () => {
+      v.pause();
+      if (v.currentTime <= 0)
+        return info("Перемотайте видео к концу нужного фрагмента.");
+      choose(tail(v.currentTime, 60), null);
+      info("Выбрано до текущего кадра.");
+    };
+    function busy(active) {
+      $("Stop").hidden = $("Stop").disabled = !active;
+      $("Progress").hidden = !active;
+      $("Range").disabled = active;
+      for (const input of $("Options").querySelectorAll("input"))
+        input.disabled = active;
+      v.controls = !active;
+      updateRange();
+    }
     const stop = () => {
       report?.abort();
       report = null;
       job?.abort();
       job = null;
-      $("Go").disabled = !v.videoWidth;
-      $("Stop").disabled = true;
-      v.controls = true;
+      busy(false);
     };
     onStop(() => {
       report?.abort();
@@ -101,29 +310,81 @@ const AICoach = (() => {
     const info = (t) => ($("State").textContent = t);
     const env = { $, v, c, esc, read, save, info };
     for (const m of stages) m.setup?.(env);
-    $("File").onchange = (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
+    function loadVideo(file, isExample = false) {
+      if (file && file.type && !file.type.startsWith("video/"))
+        return info("Выберите видео в формате MP4 или WebM.");
       stop();
+      demo = isExample;
       $("Result").innerHTML = prior;
+      $("Clip").hidden = true;
       $("Go").disabled = true;
-      if (url) URL.revokeObjectURL(url);
-      v.src = url = URL.createObjectURL(file);
-      $("Start").value = 0;
+      $("Custom").open = false;
+      $("PickText").textContent = "Выбрать другое видео";
+      $("Filename").textContent = demo ? "Демо · HP" : file.name;
+      $("Hint").hidden = $("Example").hidden = true;
+      $("Drop").classList.add("picked");
       $("Progress").value = 0;
       for (const m of stages) m.reset?.(env);
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(file);
       info("Читаю запись…");
+      v.src = url;
+    }
+    $("File").onchange = (e) => {
+      const file = e.target.files[0];
+      if (file) loadVideo(file);
+      e.target.value = "";
+    };
+    $("Picker").ondragover = (e) => {
+      e.preventDefault();
+      $("Picker").classList.add("drag");
+    };
+    $("Picker").ondragleave = () => $("Picker").classList.remove("drag");
+    $("Picker").ondrop = (e) => {
+      e.preventDefault();
+      $("Picker").classList.remove("drag");
+      if (e.dataTransfer.files.length === 1) loadVideo(e.dataTransfer.files[0]);
+      else info("Выберите одну запись боя.");
+    };
+    $("Demo").onclick = async (e) => {
+      const btn = e.currentTarget,
+        previous = url;
+      btn.disabled = true;
+      try {
+        const response = await fetch("assets/coach-demo.webm");
+        if (!response.ok) throw Error();
+        const sample = await response.blob();
+        if (btn.isConnected && url === previous) loadVideo(sample, true);
+      } catch {
+        if (btn.isConnected && url === previous)
+          info("Пример недоступен. Выберите свою запись.");
+      } finally {
+        btn.disabled = false;
+      }
     };
     v.onloadedmetadata = () => {
-      if (Number.isFinite(v.duration) && v.duration > 0) {
-        $("Go").disabled = false;
-        info("Запись готова · " + stamp(v.duration));
-      } else info("Не удалось определить длину записи.");
+      if (
+        !Number.isFinite(v.duration) ||
+        v.duration <= 0 ||
+        !v.videoWidth ||
+        !v.videoHeight
+      ) {
+        info("Не удалось прочитать видео. Попробуйте другую запись.");
+        $("Example").hidden = false;
+        return;
+      }
+      $("Clip").hidden = false;
+      choose(tail(v.duration, 90), v.duration > 90 ? 90 : 0);
+      info("Запись готова · " + stamp(v.duration));
+      if (demo) $("Go").click();
+      else if (innerWidth < 740) $("State").scrollIntoView({ block: "start" });
     };
     v.onerror = () => {
       if (!root.contains(v)) return;
       stop();
       $("Go").disabled = true;
+      $("Example").hidden = false;
+      $("Clip").hidden = true;
       info("Не удалось открыть запись. Попробуйте MP4 или WebM.");
     };
     $("Stop").onclick = () => {
@@ -131,16 +392,15 @@ const AICoach = (() => {
       info("Анализ остановлен.");
     };
     $("Go").onclick = async () => {
-      const start = Math.max(0, +$("Start").value),
-        len = Math.min(600, v.duration - start, Math.max(1, +$("Len").value));
-      if (!(len > 0)) return info("Начало за пределами видео.");
+      const selected = selection();
+      if (!selected || job) return;
+      const { start, len } = selected;
       stop();
       job = new AbortController();
       const { signal } = job;
       v.pause();
-      v.controls = false;
-      $("Go").disabled = true;
-      $("Stop").disabled = false;
+      $("Progress").value = 0;
+      busy(true);
       $("Result").innerHTML = "";
       const canvas = document.createElement("canvas"),
         w = (canvas.width = Math.min(480, v.videoWidth)),
@@ -151,7 +411,7 @@ const AICoach = (() => {
         ctx = canvas.getContext("2d", { willReadFrequently: true });
       const samples = [],
         n = Math.min(240, Math.ceil(len * 2)),
-        run = { ...env, signal, w, h, canvas, ctx, samples, start, len };
+        run = { ...env, demo, signal, w, h, canvas, ctx, samples, start, len };
       try {
         for (const m of stages) m.init?.(run);
         let lock;
@@ -170,13 +430,15 @@ const AICoach = (() => {
           $("Progress").value = (i + 1) / n;
           info("Кадр " + (i + 1) + " / " + n);
         }
-        run.points = health(samples, w);
+        const original = health(samples, w);
+        run.edits = new Map();
         run.marks = [];
         for (const m of stages) {
           await m.finish?.(run);
           if (signal.aborted) return;
         }
         run.render = () => {
+          run.points = measurements(original, run.edits);
           const { clean, rows, gaps } = (run.summary = Expedition.filmSummary(
             run.points,
             run.marks,
@@ -188,9 +450,9 @@ const AICoach = (() => {
             )
             .join("");
           $("Result").innerHTML =
-            `<section class="sheet"><h2>Здоровье стены</h2>${
+            `<section class="sheet" id="aiWall"><h2>Здоровье стены</h2>${
               clean.length
-                ? `<strong>${clean[0][1]}% → ${clean.at(-1)[1]}%</strong><svg viewBox="0 0 308 108" fill="currentColor" style="color:var(--purple)">${plot}</svg><p>Оценка по длине зелёной полосы. Пропущено кадров · ${gaps} / ${n}</p>${rows
+                ? `<strong>${clean.length > 1 ? clean[0][1] + "% → " : ""}${clean.at(-1)[1]}%</strong><svg viewBox="0 0 308 108" fill="currentColor" style="color:var(--purple)">${plot}</svg><p>Оценка по длине зелёной полосы. Если края обрезаны, за полную шкалу может быть принята максимальная видимая длина. Пропущено кадров · ${gaps} / ${n}</p>${rows
                     .slice(0, 6)
                     .map(
                       (r) =>
@@ -198,7 +460,8 @@ const AICoach = (() => {
                     )
                     .join("")}`
                 : "Шкала не найдена. Проверьте область вручную."
-            }</section>`;
+            }<details id="aiHealthEdit"></details></section>`;
+          corrections(run);
           for (const m of stages) m.render?.(run);
         };
         env.refresh = () => {
@@ -227,12 +490,13 @@ const AICoach = (() => {
     $("Result").onclick = (e) => {
       const b = e.target.closest("[data-seek]");
       if (b && v.controls) {
+        v.pause();
         v.currentTime = +b.dataset.seek;
         v.scrollIntoView({ block: "center" });
       }
     };
   }
-  Object.assign(api, { show, band, health, stamp });
+  Object.assign(api, { show, band, health, stamp, interval, tail });
   // Digit occupancy sampled from the in-game timer, 1igg4s6 and 1ifzll8.
   const glyphs = [
     "079970550055550055900009900009520055590095079950",
@@ -498,18 +762,170 @@ const AICoach = (() => {
       signal.removeEventListener("abort", abort);
     }
   }
+  // Read only the stage badge, never bare numbers from the wave counter or timer.
+  function stageNumber(text) {
+    const value = text
+      .normalize("NFKC")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/^[‘’'"|.,\s]+|[|.,;'’"\s]+$/g, "");
+    const m =
+      /^(?:stage|этап|уровень|stufe|nivel|niveau|fase)\s*(?:No|[#.:–-])?\s*([1-9]\d{0,2})$/iu.exec(
+        value,
+      );
+    return m ? Number(m[1]) : null;
+  }
+  function stageVote(readings) {
+    const counts = new Map();
+    for (const n of readings) if (n) counts.set(n, 1 + (counts.get(n) || 0));
+    const [stage, count] = [...counts].sort((a, b) => b[1] - a[1])[0] || [];
+    return count >= 2 && count * 2 > readings.filter(Boolean).length
+      ? stage
+      : null;
+  }
+  function stageBadge(r, s, p) {
+    const { w, v } = r,
+      scale = w / 480;
+    let score = 0,
+      center;
+    const first = 18,
+      last = Math.min(190, (r.h * 110) / w);
+    for (let y = first; y <= last; y++) {
+      let total = 0,
+        dark = 0;
+      let textRows = 0;
+      for (const dy of [-4, 0, 4]) {
+        let row = 0;
+        for (let x = 396; x < 451; x += 2) {
+          const i =
+            (Math.floor((y + dy) * scale) * w + Math.floor(x * scale)) * 4;
+          if (Math.max(p[i], p[i + 1], p[i + 2]) < 155) row++;
+        }
+        if (row >= 2 && row < 21) textRows++;
+        dark += row;
+      }
+      if (textRows < 2 || dark < 7 || dark > 53) continue;
+      for (let x = 396; x < 451; x += 2)
+        for (const dy of [-10, -9, 9, 10]) {
+          const i =
+            (Math.floor((y + dy) * scale) * w + Math.floor(x * scale)) * 4;
+          if (Math.min(p[i], p[i + 1], p[i + 2]) > 184) total++;
+        }
+      let outline = 0;
+      for (let x = 398; x < 447; x += 4)
+        for (const dy of [-17, 17]) {
+          const i =
+            (Math.floor((y + dy) * scale) * w + Math.floor(x * scale)) * 4;
+          if (p[i + 1] < 150) outline++;
+        }
+      const weight =
+        total +
+        dark +
+        outline +
+        10 * textRows +
+        (s.hud && Math.abs(y - s.hud.y) <= 9 ? 40 : 0);
+      if (total >= 78 && weight > score) {
+        score = weight;
+        center = y;
+      }
+    }
+    if (!center) return null;
+    const image = document.createElement("canvas");
+    image.width = 376;
+    image.height = 136;
+    const ctx = image.getContext("2d"),
+      ratio = v.videoWidth / 480;
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, 376, 136);
+    ctx.drawImage(
+      v,
+      390 * ratio,
+      (center - 10) * ratio,
+      66 * ratio,
+      20 * ratio,
+      23,
+      18,
+      330,
+      100,
+    );
+    // Suppress coloured ornaments on the right of the black-on-white badge.
+    const pixels = ctx.getImageData(0, 0, image.width, image.height),
+      data = pixels.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const high = Math.max(data[i], data[i + 1], data[i + 2]);
+      if (high - Math.min(data[i], data[i + 1], data[i + 2]) > 36)
+        data[i] = data[i + 1] = data[i + 2] = 255;
+    }
+    ctx.putImageData(pixels, 0, 0);
+    return image;
+  }
+  async function readStage(r, worker) {
+    const readings = [];
+    for (const { at, image } of r.badges) {
+      if (r.signal.aborted) return;
+      const { data } = await localOCR(worker.recognize(image), r.signal);
+      const n = stageNumber(data.text);
+      if (n) readings.push({ at, n, image });
+    }
+    const winner = stageVote(readings.map((x) => x.n));
+    r.detectedStage = winner;
+    r.evidence = readings.find((x) => x.n === winner) || readings[0];
+    r.badges = [];
+  }
+  function stageSource(r) {
+    return r.profileStage
+      ? "Из профиля"
+      : r.manualStage
+        ? "Введено вручную"
+        : r.detectedStage
+          ? "С видео"
+          : "Этап не распознан";
+  }
+  const stageOf = (r) => r.manualStage ?? r.detectedStage ?? null;
+  function showStage(r) {
+    const { $ } = r,
+      n = stageOf(r);
+    const form = $("StageForm");
+    form.innerHTML = `<label>Этап боя<input type="number" inputmode="numeric" id="aiStage" value="${n ?? ""}" required min="1" max="999" step="1" placeholder="№"></label>
+    <div><button>Применить</button>${!n ? '<button type="button" id="aiProfileStage">Взять из профиля</button>' : ""}${r.manualStage ? '<button type="button" id="aiResetStage">Сбросить</button>' : ""}</div>
+    <p>${stageSource(r)}${!n ? ". Укажите номер, чтобы сравнить сборки для своего этапа." : ""}</p>`;
+    if (r.evidence) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.seek = r.evidence.at;
+      b.className = "aiBadge";
+      b.setAttribute("aria-label", "Показать этап на видео");
+      b.append(r.evidence.image, stamp(r.evidence.at));
+      form.append(b);
+    }
+    const apply = (value, profile = false) => {
+      r.profileStage = profile;
+      r.manualStage = value;
+      r.render();
+      $("Stage").focus({ preventScroll: true });
+    };
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      apply($("Stage").valueAsNumber);
+    };
+    if ($("ResetStage")) $("ResetStage").onclick = () => apply(null);
+    if ($("ProfileStage"))
+      $("ProfileStage").onclick = () => apply(r.c.stage, true);
+  }
+  Object.assign(api, { stageNumber, stageVote, stageBadge, stageOf });
   async function scanCards(r) {
     const { $, v, w, h, ctx, signal, offers } = r;
-    if (!offers.length) return;
+    if (!offers.length && !r.badges.length) return;
     let worker;
     try {
       if ($("OCR")?.checked) {
         try {
           const status = document.createElement("span");
-          r.info("Читаю названия карт…");
+          r.info("Читаю этап и названия карт…");
           worker = await localOCR(Reader.create(status), signal);
           if (signal.aborted) return;
           await worker.setParameters({ tessedit_pageseg_mode: "6" });
+          await readStage(r, worker);
         } catch {
           r.ocrFailed = true;
         }
@@ -582,14 +998,25 @@ const AICoach = (() => {
     setup({ $ }) {
       $("Options").innerHTML =
         offline() && !bundledOCR()
-          ? "<small>Текст карт можно распознать на сайте. Здесь доступен ручной выбор.</small>"
-          : `<label><input id="aiOCR" type="checkbox" checked> Читать названия карт на устройстве ${bundledOCR() ? "" : "(первая загрузка около 12 МБ)"}</label>`;
+          ? "<small>Этап и карты можно распознать на сайте. Здесь доступен ручной ввод.</small>"
+          : `<label><input id="aiOCR" type="checkbox" checked> Распознать этап и карты на устройстве ${bundledOCR() ? "" : "(первая загрузка около 12 МБ)"}</label>`;
     },
     init(r) {
       r.offers = [];
+      r.badges = [];
     },
     frame(r, s, p) {
       const { w, h, offers } = r;
+      if (
+        h >= w &&
+        w >= 245 &&
+        r.$("OCR")?.checked &&
+        r.badges.length < 5 &&
+        (!r.badges.length || s.at - r.badges.at(-1).at >= r.len / 6)
+      ) {
+        const image = stageBadge(r, s, p);
+        if (image) r.badges.push({ image, at: s.at });
+      }
       if (h < w * 1.35) return;
       const last = offers.at(-1),
         slots = [3, 4].find((k) => {
@@ -1030,12 +1457,29 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { follow, flash });
-  function chronology({ marks, summary, offers, tracks, notes, start, len }) {
+  function chronology({
+    marks,
+    summary,
+    offers,
+    tracks,
+    notes,
+    start,
+    len,
+    points = [],
+  }) {
     const events = [];
     const add = (at, type, text, source) =>
       events.push({ at: +at.toFixed(3), type, text, source });
     for (const [at, n, manual] of marks)
       add(at, "wave", "Волна " + n, manual ? "Игрок" : "Панель");
+    for (const [at, hp, manual] of points)
+      if (manual)
+        add(
+          at,
+          "wall",
+          hp === null ? "Замер исключён" : "HP · " + hp + "%",
+          "Игрок",
+        );
     for (const { at, drop } of summary.rows)
       add(at, "wall", "−" + drop + " п. п. HP", "Шкала");
     for (const o of offers)
@@ -1097,7 +1541,14 @@ const AICoach = (() => {
           $("LogData"),
           "Скачать события",
           JSON.stringify(
-            { format: "doodle-events-1", start: r.start, len: r.len, events },
+            {
+              format: "doodle-events-1",
+              start: r.start,
+              len: r.len,
+              stage: stageOf(r),
+              stageSource: stageSource(r),
+              events,
+            },
             null,
             2,
           ),
@@ -1157,7 +1608,15 @@ const AICoach = (() => {
     return { config, path, problems, observed };
   }
   function diagnosis(r) {
-    const { config, path, problems, observed } = confirmed(r.c, r.offers);
+    const stage = stageOf(r);
+    const { config, path, problems, observed } = confirmed(
+      stage && stage <= 100 ? { ...r.c, stage } : r.c,
+      r.offers,
+    );
+    if (stage > 100)
+      problems.push(
+        "Симулятор поддерживает этапы 1–100. Для этого этапа сравнение недоступно.",
+      );
     const { rows, clean } = r.summary,
       peak = rows[0],
       findings = [],
@@ -1213,9 +1672,9 @@ const AICoach = (() => {
       findings.push(m[0] + " · " + m[3]);
       if (bad.length)
         tips.unshift(
-          "Проверьте замену против " +
+          "Противник — " +
             m[0] +
-            " для навыков «" +
+            ". Попробуйте заменить навыки «" +
             bad.map(spell).join("», «") +
             "».",
         );
@@ -1273,8 +1732,9 @@ const AICoach = (() => {
         d = (r.diagnosis = diagnosis(r));
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet" id="aiReview"><h2>Разбор потерь</h2><div class="fields"><label>Исход боя<select id="aiOutcome">${options(outcome, r.outcome)}</select></label><label>Что происходило<select id="aiScenario">${options(scenarios, r.scenario)}</select></label></div><label>Подтверждённый противник<select id="aiFoe">${options(["Не определён", ...Sim.monsters.map((m) => m[0])], r.foe)}</select></label><p>${d.observed.length ? "По подтверждённым картам" : "Из профиля"} · ${d.config.skills.map(spell).join(" · ")}</p><h3>Наблюдения</h3>${lines(d.findings)}${d.peak ? `<button data-seek="${Math.max(r.start, d.peak.at - 2)}">Перед спадом HP</button>` : ""}${d.problems.length ? "<h3>Проверьте порядок</h3>" + lines(d.problems) : ""}<h3>Что проверить</h3>${lines(d.tips)}<small>Причину нельзя установить по одной шкале HP. Выводы зависят от ваших отметок и данных справочника.</small></section>`,
+        `<section class="sheet" id="aiReview"><h2>Разбор потерь</h2><form id="aiStageForm"></form><div class="fields"><label>Исход боя<select id="aiOutcome">${options(outcome, r.outcome)}</select></label><label>Что происходило<select id="aiScenario">${options(scenarios, r.scenario)}</select></label></div><label>Подтверждённый противник<select id="aiFoe">${options(["Не определён", ...Sim.monsters.map((m) => m[0])], r.foe)}</select></label><p>${d.observed.length ? "По подтверждённым картам" : "Из профиля"} · ${d.config.skills.map(spell).join(" · ")}</p><h3>Наблюдения</h3>${lines(d.findings)}${d.peak ? `<button data-seek="${Math.max(r.start, d.peak.at - 2)}">Перед спадом HP</button>` : ""}${d.problems.length ? "<h3>Проверьте порядок</h3>" + lines(d.problems) : ""}<h3>Что проверить</h3>${lines(d.tips)}<small>Причину нельзя установить по одной шкале HP. Выводы зависят от ваших отметок и данных справочника.</small></section>`,
       );
+      showStage(r);
       for (const id of ["Outcome", "Scenario", "Foe"])
         $(id).onchange = (e) => {
           r[id.toLowerCase()] = +e.target.value;
@@ -1329,6 +1789,7 @@ const AICoach = (() => {
     render(r) {
       const { $, diagnosis: d } = r;
       const key = JSON.stringify([
+        d.config.stage,
         d.config.skills,
         d.path,
         d.problems,
@@ -1341,9 +1802,13 @@ const AICoach = (() => {
       }
       $("Review").insertAdjacentHTML(
         "afterend",
-        `<section class="sheet" id="aiTrials"><h2>Проверка замен</h2><p>Профиль · этап ${d.config.stage} · ${d.config.hm ? "Hard Mode" : "Обычный"} · ${d.config.skills.map(spell).join(" / ")}</p><p>Навыки сравниваются с автоматической прокачкой, следующая карта — отдельно с фиксированным порядком подтверждённых улучшений. Расчёт приблизительный. Параметры берутся из профиля.</p><button id="aiTry" class="btn">Сравнить варианты</button><div id="aiCompare" role="status"></div></section>`,
+        `<section class="sheet" id="aiTrials"><h2>Проверка замен</h2><p>${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Укажите этап для расчёта"} · ${d.config.hm ? "Hard Mode" : "Обычный"} · ${d.config.skills.map(spell).join(" / ")}</p><p>Навыки сравниваются с автоматической прокачкой, следующая карта — отдельно с фиксированным порядком подтверждённых улучшений. Расчёт приблизительный. Параметры берутся из профиля.</p><button id="aiTry" class="btn">Сравнить варианты</button><div id="aiCompare" role="status"></div></section>`,
       );
       const out = $("Compare");
+      if (!stageOf(r) || stageOf(r) > 100) {
+        $("Try").disabled = true;
+        return;
+      }
       const display = () => {
         const { better, next } = r.trial;
         out.innerHTML =
@@ -1397,9 +1862,9 @@ const AICoach = (() => {
       s.clean.length >= 2
         ? s.clean[0][1] + "% → " + s.clean.at(-1)[1] + "%"
         : "недостаточно данных";
-    const title = `${outcome[r.outcome || 0]} · ${d.config.hm ? "ХМ" : "Этап"} ${d.config.stage} · HP ${hp}`;
+    const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 40.0 · " + title,
+      "Doodle AI Coach 40.1 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -1412,6 +1877,7 @@ const AICoach = (() => {
         d.config.skills.map(spell).join(", "),
       d.path.length ? "Порядок · " + d.path.map(label).join(" → ") : "",
       "",
+      ...quality(r),
       ...d.findings,
       ...d.problems,
       ...d.tips,
@@ -1480,12 +1946,13 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 40.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><div class="tokens" id="aiJump"><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 40.1</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
         if (target) {
           const el = $(target);
+          if (target === "Wall") $("HealthEdit").open = true;
           (el.closest("section") || el).scrollIntoView({ block: "start" });
         }
       };
@@ -1499,7 +1966,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-40.txt",
+            "Doodle-Coach-40.1.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -1522,7 +1989,7 @@ const AICoach = (() => {
       r.refreshReport();
     },
   });
-  Object.assign(api, { personal });
+  Object.assign(api, { personal, measurements, quality });
   // MORE
   return api;
 })();

@@ -1842,7 +1842,7 @@ const Expedition = (() => {
     for (let i = 1; i < points.length - 1; i++) {
       const l = points[i - 1][1],
         r = points[i + 1][1];
-      if (Math.abs(l - r) < 2 && points[i][1] <= Math.min(l, r) - 3)
+      if (!points[i][2] && Math.abs(l - r) < 2 && points[i][1] <= Math.min(l, r) - 3)
         noisy.add(i);
     }
     const clean = points.filter((_, i) => !noisy.has(i)),
