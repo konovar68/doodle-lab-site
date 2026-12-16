@@ -1,5 +1,10 @@
 const Planner = (() => {
-  const tabs = { inventory: "Инвентарь", equipment: "Вещи", pupils: "Ученики" };
+  const tabs = {
+    bestiary: "Бестиарий",
+    inventory: "Инвентарь",
+    equipment: "Вещи",
+    pupils: "Ученики",
+  };
   const source = (id, label) =>
     `<a href="https://www.reddit.com/r/Doodle_Magic/comments/${id}/">${label}</a>`;
   // Community Gear Level Cost table, 2025-11-02. First row is an exception.
@@ -131,6 +136,81 @@ const Planner = (() => {
       beam.push(evaluate(c));
     return { results: beam.sort(compare).slice(0, 3), trials };
   }
+
+  // Listed skill IDs refer only to base attacks. Cards can change damage type.
+  const monsters = [
+    [
+      "Стихийный гигант",
+      "Elemental Giant",
+      "Стихии",
+      "Невосприимчив к стихийному урону и эффектам. В руководстве рекомендуют физический урон и оглушение.",
+      [1, 2, 3, 6, 7, 8, 10, 13, 15],
+      [5, 4],
+      "1cn0ujw",
+      "08.05.2024",
+    ],
+    [
+      "Летучая мышь",
+      "Bat",
+      "Земля",
+      "Летает над наземными атаками. Граната и бревно не попадают.",
+      [4, 12],
+      [],
+      "18kxn62/comment/kdu9ka4",
+      "18.12.2023",
+    ],
+    [
+      "Земляной голем",
+      "Earth Golem",
+      "Молния",
+      "Иммунитет к электричеству. Проверьте долю молний в билде.",
+      [1, 3, 6, 8],
+      [],
+      "18kxn62/comment/kdu9ka4",
+      "18.12.2023",
+    ],
+    [
+      "Ледяной голем",
+      "Ice Golem",
+      "Лёд",
+      "Игрок сообщает об иммунитете к ледяному урону.",
+      [10, 13],
+      [],
+      "1adupc8/comment/kocgzz2",
+      "31.01.2024",
+    ],
+    [
+      "Ледяная кукла",
+      "Ice Puppet",
+      "Лёд",
+      "Игроки на этапе 35 сообщают об иммунитете ко льду и рекомендуют гранату.",
+      [10, 13],
+      [4],
+      "1be13u1/comment/kur5fcj",
+      "13.03.2024",
+    ],
+    [
+      "Кристальный рыцарь",
+      "Crystal Knight",
+      "Лёд",
+      "Босс атакует издалека. По сообщению игрока, невосприимчив ко льду, наземным атакам, оглушению и параличу. Получает на 100% больше урона огнём.",
+      [10, 13, 4, 12],
+      [15],
+      "1ojws1d/comment/nm6d31d",
+      "30.10.2025",
+    ],
+    [
+      "Паучок",
+      "Spiderling",
+      "Стена",
+      "При контакте снижает максимальное здоровье стены. Игрок рекомендует быстро убивать крупных пауков.",
+      [],
+      [],
+      "1ehf78g/comment/lg020ed",
+      "01.08.2024",
+    ],
+  ];
+  const conflicts = (m, skills) => skills.filter((id) => m[4].includes(id));
 
   function render(tab, ctx) {
     const {
@@ -350,6 +430,50 @@ const Planner = (() => {
       });
     }
 
+    if (tab === "bestiary") {
+      show(`<section class="sheet"><div class="sub"><h2>Противники · ${monsters.length}</h2><a href="#enemies">Профили симулятора →</a></div>
+ <p>Проверка базовых атак текущего билда по сообщениям сообщества. Преобразования карт, ХМ и обход иммунитета не проверяются. Версия игры неизвестна.</p>
+ <div class="fields"><label>Поиск<input type="search" id="monster" placeholder="Например, голем"></label>
+ ${select(
+   "trait",
+   "Особенность",
+   ["Все", ...new Set(monsters.map((m) => m[2]))].map((s, i) => [i, s]),
+   0,
+ )}</div>
+ <label class="inline"><input type="checkbox" id="risk"> Только с риском для моего билда</label></section><div class="grid" id="beasts"></div>`);
+      const filter = () => {
+        $("#beasts").innerHTML =
+          monsters
+            .map((m, i) => {
+              const [name, en, trait, info, block, good, id, date] = m,
+                risks = conflicts(m, c.skills);
+              if (
+                ($("#risk").checked && !risks.length) ||
+                (+field("trait").value &&
+                  field("trait").selectedOptions[0].textContent !== trait) ||
+                !text(m.slice(0, 4).join(" ")).includes(
+                  text($("#monster").value.trim()),
+                )
+              )
+                return "";
+              const links = (ids) =>
+                ids
+                  .map((k) => `<a href="#skill/${k}">${tree(k).ru}</a>`)
+                  .join(" · ");
+              return `<article class="sheet"><small>${en} · ${trait}</small><h2>${name}</h2><p>${info}</p>
+ ${risks.length ? `<p><b>Под риском</b> · ${links(risks)}</p>` : "<p>Известных конфликтов с билдом нет.</p>"}
+ ${good.length ? `<p>Рекомендуют · ${links(good)}</p>` : ""}
+ <small>${source(id, (i ? "Сообщение игрока" : "Monster Handbook") + " · " + date)}</small></article>`;
+            })
+            .join("") || "<p>Совпадений нет.</p>";
+      };
+      $("#monster").oninput =
+        $("#risk").onchange =
+        field("trait").onchange =
+          filter;
+      filter();
+    }
+
     if (tab === "pupils") {
       const i = read("student", 0) === 1 ? 1 : 0,
         p = c.pupils[i];
@@ -430,6 +554,8 @@ const Planner = (() => {
     }
   }
   return {
+    monsters,
+    conflicts,
     evaluate,
     compare,
     score,

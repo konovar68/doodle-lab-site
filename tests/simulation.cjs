@@ -275,3 +275,6 @@ assert.deepEqual(
   console.error(err);
   process.exitCode = 1;
 });
+
+assert.deepEqual(Plan.conflicts(Plan.monsters[0], [1, 3, 4, 5]), [1, 3]);
+for (const m of Plan.monsters) assert.deepEqual(Plan.conflicts(m, m[5]), []);
