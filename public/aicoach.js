@@ -76,7 +76,7 @@ const AICoach = (() => {
       start < 0 ||
       start >= duration ||
       length <= 0 ||
-      length > 600
+      length > 1800
     )
       return null;
     return { start, len: Math.min(duration - start, length) };
@@ -217,8 +217,8 @@ const AICoach = (() => {
         <div id="aiPresets"><button aria-label="Последние 30 секунд" data-last="30">30 с</button><button aria-label="Последние 60 секунд" data-last="60">60 с</button><button aria-label="Последние 90 секунд" data-last="90">90 с</button><button data-last="0">Всё видео</button></div>
         <p id="aiSpan"></p>
         <details id="aiCustom"><summary>Задать свой интервал</summary>
-          <div class="fields"><label>Начало, с<input type="number" id="aiStart" min="0" step="any" value="0"></label><label>Длительность, с<input id="aiLen" type="number" step="any" min="0" max="600" value="90"></label></div>
-          <button id="aiBefore">До текущего кадра · 60 с</button><small>Можно разобрать до 10 минут за раз.</small>
+          <div class="fields"><label>Начало, с<input type="number" id="aiStart" min="0" step="any" value="0"></label><label>Длительность, с<input id="aiLen" type="number" step="any" min="0" max="1800" value="90"></label></div>
+          <button id="aiBefore">До текущего кадра · 60 с</button><small>Можно разобрать до 30 минут за раз. На длинной записи проверяйте короткие меню вручную.</small>
         </details></fieldset>
         <div class="tokens"><button class="btn" id="aiGo" disabled>Разобрать бой</button><button id="aiStop" hidden disabled>Остановить</button></div>
         <progress id="aiProgress" value="0" max="1" hidden></progress>
@@ -252,10 +252,10 @@ const AICoach = (() => {
           stamp(segment.start) +
           " – " +
           stamp(segment.start + segment.len)
-        : "Укажите начало в пределах видео и длительность до 600 секунд.";
+        : "Укажите начало в пределах видео и длительность до 1800 секунд.";
       for (const b of buttons) {
         const seconds = Number(b.dataset.last);
-        b.disabled = seconds === 0 ? v.duration > 600 : v.duration <= seconds;
+        b.disabled = seconds === 0 ? v.duration > 1800 : v.duration <= seconds;
         b.setAttribute("aria-pressed", String(seconds === preset));
       }
     };
@@ -410,7 +410,7 @@ const AICoach = (() => {
         )),
         ctx = canvas.getContext("2d", { willReadFrequently: true });
       const samples = [],
-        n = Math.min(240, Math.ceil(len * 2)),
+        n = Math.min(1800, Math.ceil(len * 2)),
         run = { ...env, demo, signal, w, h, canvas, ctx, samples, start, len };
       try {
         for (const m of stages) m.init?.(run);
@@ -689,7 +689,7 @@ const AICoach = (() => {
       .concat(Sim.trees.map((t) => ["s" + t.source, t.ru + " · " + t.en]));
   const label = (id) =>
     names().find((a) => a[0] === id)?.[1] || "Не определено";
-  function identify(text) {
+  function identify(text, legal) {
     const plain = (s) =>
       s
         .toLowerCase()
@@ -700,7 +700,11 @@ const AICoach = (() => {
     const matches = ids().filter((id) =>
       [Sim.card(id).en, Sim.card(id).ru].some((n) => n && plain(n) === a),
     );
-    if (matches.length) return matches.length === 1 ? matches[0] : "";
+    if (matches.length === 1) return matches[0];
+    if (matches.length > 1) {
+      const possible = matches.filter((k) => legal?.includes(k));
+      return possible.length === 1 ? possible[0] : "";
+    }
     const base = Sim.trees.find((t) =>
       [t.en, t.ru].some(
         (n) => n && plain(n) === a.replace(/^(learn|изучить)/, ""),
@@ -1054,12 +1058,12 @@ const AICoach = (() => {
           last.last = s.at;
           return;
         }
-        if (offers.length < 16)
+        if (offers.length < 48)
           offers.push({
             slots,
             at: s.at,
             last: s.at,
-            imgs: capture(r, slots),
+            imgs: r.$("OCR")?.checked ? capture(r, slots) : [],
             selected: -1,
             keys: [],
           });
@@ -1073,11 +1077,32 @@ const AICoach = (() => {
         `<section class="sheet"><h2>Выбор навыков · ${offers.length}</h2><p>${r.ocrFailed ? "Не удалось прочитать текст. " : ""}Проверяйте выбор по анимации. Подтвердите карту перед расчётом.</p><div id="aiCards"></div><button id="aiAdd">Добавить выбор на этом кадре</button></section>`,
       );
       const wrap = $("Cards");
+      const draft = route(r.c, offers, r.mode);
+      if (offers.length) {
+        wrap.innerHTML = `<p>Порядок выбора · ${offers.filter((o) => o.confirmed).length} из ${offers.length} подтверждено</p><div class="tokens">${draft.map((x, i) => `<button data-index="${i}">${stamp(x.at)} · ${x.confirmed ? "✓ " : "? "}${label(x.key)}</button>`).join("")}</div><p>Знак вопроса означает, что нужно проверить кадр. Пропущенные меню можно добавить вручную.</p>`;
+        wrap.querySelectorAll("[data-index]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              const el = wrap.querySelectorAll("details")[+b.dataset.index];
+              el.open = true;
+              el.scrollIntoView({ block: "center" });
+            }),
+        );
+      }
       offers.forEach((o, i) => {
+        if (!o.confirmed) o.key = draft[i].key;
         const block = document.createElement("details");
         block.open = !!o.open;
-        block.innerHTML = `<summary>${stamp(o.at)} · ${o.confirmed ? "✓ " : ""}${label(o.key)}</summary><button data-seek="${o.pickedAt ?? o.at}">К кадру</button><p>${o.selected >= 0 ? "По анимации · " + (1 + o.selected) : "Выбор не распознан"}</p><ol>${(o.text || []).map((t, k) => `<li translate="no">${esc(t) || "?"} · ${label(o.keys[k])}</li>`).join("")}</ol><label>Выбранная карта<select>${choices(o)}</select></label><button data-ok>Подтвердить</button><button data-del>Удалить</button>`;
+        block.innerHTML = `<summary>${stamp(o.at)} · ${o.confirmed ? "✓ " : ""}${label(o.key)}</summary><button data-seek="${o.pickedAt ?? o.at}">К кадру</button><p>${o.selected >= 0 ? "По анимации · " + (1 + o.selected) : "Выбор не распознан"}</p><ol>${(o.text || []).map((t, k) => `<li translate="no">${esc(t) || "?"} · ${label(o.keys[k])}</li>`).join("")}</ol><label>Выбранная карта<select>${choices(o)}</select></label><label>Секунда выбора<input data-when type="number" step="any" min="0" max="${r.v.duration}" value="${o.at}"></label><button data-ok>Подтвердить</button><button data-del>Удалить</button>`;
         block.querySelector("[data-ok]").onclick = () => {
+          const when = block.querySelector("[data-when]");
+          if (!when.reportValidity() || !Number.isFinite(when.valueAsNumber))
+            return;
+          if (o.at !== when.valueAsNumber) {
+            o.at = when.valueAsNumber;
+            delete o.pickedAt;
+            offers.sort((a, b) => a.at - b.at);
+          }
           o.key = block.querySelector("select").value;
           o.confirmed = !!o.key;
           o.open = false;
@@ -1090,7 +1115,7 @@ const AICoach = (() => {
         wrap.append(block);
       });
       $("Add").onclick = () => {
-        if (offers.length >= 32) return r.info("Достигнут предел записей.");
+        if (offers.length >= 64) return r.info("Достигнут предел записей.");
         offers.push({
           at: r.v.currentTime,
           open: true,
@@ -1382,7 +1407,13 @@ const AICoach = (() => {
       r.small = cv.getContext("2d", { willReadFrequently: true });
     },
     frame(r, s) {
-      if (!r.detect || s.menu || r.height < 310) return;
+      if (
+        !r.detect ||
+        s.menu ||
+        r.height < 310 ||
+        (r.samples.length - 1) % Math.max(1, Math.ceil(r.len / 240))
+      )
+        return;
       const { small, height } = r;
       small.drawImage(r.canvas, 0, 0, 240, height);
       const data = small.getImageData(0, 0, 240, height).data,
@@ -1955,7 +1986,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 43.0 · " + title,
+      "Doodle AI Coach 44.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2039,7 +2070,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 43.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 44.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2059,7 +2090,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-43.0.txt",
+            "Doodle-Coach-44.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -2330,6 +2361,23 @@ const AICoach = (() => {
       };
     },
   });
+
+  // Only earlier confirmed picks may disambiguate repeated upgrade names.
+  function route(c, offers, mode) {
+    const past = [];
+    const base = mode ? { ...c, hm: mode === 2, normalOnly: mode === 1 } : c;
+    return offers.map((o) => {
+      let key = o.confirmed ? o.key : o.keys[o.selected] || "";
+      if (!key && !o.confirmed && o.text?.[o.selected] && past.length) {
+        const { config, path, problems } = confirmed(base, past);
+        if (!problems.length && path.length < config.limit)
+          key = identify(o.text[o.selected], Sim.available(config, path, true));
+      }
+      if (o.confirmed) past.push(o);
+      return { at: o.at, key, confirmed: o.confirmed };
+    });
+  }
+  Object.assign(api, { route });
   // MORE
   return api;
 })();

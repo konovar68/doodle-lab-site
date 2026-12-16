@@ -128,7 +128,8 @@ assert.ok(
 );
 assert.deepEqual(A.tail(123.25, 90), { start: 33.25, len: 90 });
 assert.deepEqual(A.tail(8.5, 30), { start: 0, len: 8.5 });
-assert.equal(A.interval(700, 0, 601), null);
+assert.equal(A.interval(1900, 0, 1801), null);
+assert.equal(A.interval(1500, 0, 1500).len, 1500);
 assert.equal(A.interval(100, 100, 30), null);
 assert.equal(A.interval(100, 0, NaN), null);
 assert.deepEqual(
@@ -204,4 +205,20 @@ assert.equal(A.sceneText("Stage 10").mode, 0);
       (o) => o.foe === 19,
     ),
   );
+}
+
+{
+  const cards = [
+    { at: 0, confirmed: true, key: "s10" },
+    { at: 1, keys: [""], text: ["Icicle Impact"], selected: 0 },
+  ];
+  assert.equal(A.route(Sim.config(), cards, 1)[0].key, "s10");
+  assert.equal(
+    A.route(Sim.config(), cards, 1)[1].key,
+    A.identify(
+      "Icicle Impact",
+      Sim.available(Sim.config({ skills: [10] }), [], true),
+    ),
+  );
+  assert.equal(cards[1].key, undefined);
 }
