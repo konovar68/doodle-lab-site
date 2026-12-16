@@ -99,7 +99,8 @@ function results() {
       (state.bookmarks && !marked.has(t.source))
     )
       continue;
-    const match = (n) => text(n.ru + " " + n.en).includes(term);
+    const match = (n) =>
+      text(n.ru + " " + n.en + " " + (n.alias || "")).includes(term);
     if (match(t)) found.push({ t });
     else for (const n of t.nodes.filter(match)) found.push({ t, n });
   }
@@ -221,7 +222,7 @@ function detail(t, id) {
  ${next.length ? `<p>Далее по схеме · ${next.map(link).join(", ")}</p>` : ""}
  ${n.excludes.length ? `<p class="warn">${t.hard ? "По данным игроков, несовместимо с" : "Несовместимо с"} ${n.excludes.map(link).join(", ")}</p>` : ""}
  ${["FIREBLAST", "SERIAL_FIREBALLS"].includes(n.perk) ? "<p>Огненный взрыв и серия совместимы с уровня 25 по допущению модели.</p>" : ""}
- <div class="actions">${other ? button(`#skill/${other}` + (n.linkedNode ? "/" + n.linkedNode[1] : ""), trees[other - 1].ru + " ↗") : n.perk ? button(`#calc/${t.source}/${n.id}`, "Проверить сочетание") : ""}
+ <div class="actions">${other ? button(`#skill/${other}` + (n.linkedNode ? "/" + n.linkedNode[1] : ""), allTrees[other - 1].ru + " ↗") : n.perk ? button(`#calc/${t.source}/${n.id}`, "Проверить сочетание") : ""}
  ${n.level && n.role === "upgrade" ? `<a class="cost-link" href="#upgrade/mage/0/${n.level}">Стоимость до ур. ${n.level} →</a>` : ""}
  <button id="locate">Показать на схеме ↑</button></div>`;
   for (const el of document.querySelectorAll("[data-card],[data-node]"))
