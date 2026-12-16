@@ -799,11 +799,11 @@ const AICoach = (() => {
       const ctx = tmp.getContext("2d");
       ctx.fillStyle = "white";
       ctx.fillRect(0, 0, 380, 122);
-      const width = v.videoWidth / count;
+      const width = (v.videoWidth || v.width) / count;
       ctx.drawImage(
         v,
         (k + 0.5) * width - width * 0.32,
-        v.videoHeight / 2 - width * 0.9,
+        (v.videoHeight || v.height) / 2 - width * 0.9,
         width * 0.64,
         width * 0.23,
         25,
@@ -2209,7 +2209,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 72.0 · " + title,
+      "Doodle AI Coach 73.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2332,7 +2332,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 72.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 73.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2348,7 +2348,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-72.0.txt",
+            "Doodle-Coach-73.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -6311,6 +6311,174 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { rankOCR, battlefield });
+
+  function dealt(o) {
+    const chosen = o.confirmed
+      ? o.key
+      : o.selected >= 0
+        ? o.keys[o.selected]
+        : "";
+    return Array.from({ length: o.slots || o.keys.length }, (_, i) => {
+      const key = o.keys[i] || "";
+      return {
+        key,
+        selected: !!key && chosen === key && (o.confirmed || o.selected === i),
+        skipped: !!key && !!chosen && o.keys.includes(chosen) && key !== chosen,
+      };
+    });
+  }
+  function evaluateHand(c, keys, path = [], count = 8) {
+    const eligible = Sim.available(c, path, true);
+    const rows = keys.map((key) => {
+      if (!key) return { key, why: "Название не распознано" };
+      let build = c,
+        route = path;
+      if (key.startsWith("s")) {
+        const id = +key.slice(1);
+        if (
+          c.skills.includes(id) ||
+          (!c.hm && id > 15) ||
+          c.skills.length >= c.slots
+        )
+          return { key, why: "Проверьте режим и свободные слоты" };
+        build = Sim.config({ ...c, skills: [...c.skills, id] });
+      } else if (!eligible.includes(key) || path.length >= c.limit)
+        return { key, why: "Проверьте навыки, уровень и порядок карт" };
+      else route = [...path, key];
+      return {
+        key,
+        result: Planner.evaluate(build, count, { fixed: true, path: route }),
+      };
+    });
+    return rows.sort((a, b) =>
+      a.result && b.result
+        ? Planner.compare(a.result, b.result)
+        : Number(!!b.result) - Number(!!a.result),
+    );
+  }
+  stages.push({
+    render(r) {
+      if (!r.offers.length) return;
+      const el = document.createElement("details");
+      el.innerHTML = `<summary>Выбор и пропущенные карты</summary><p>До подтверждения это предположение по подсветке карты. Исправьте ошибки чтения названий ниже.</p>`;
+      for (const [i, o] of r.offers.entries()) {
+        const box = document.createElement("div");
+        const slots = dealt(o);
+        if (!slots.length) continue;
+        box.innerHTML =
+          `<button data-seek="${o.at}">${stamp(o.at)} · меню ${i + 1}</button>` +
+          slots
+            .map(
+              (s, j) =>
+                `<label>${s.selected ? "Выбрано" : s.skipped ? "Пропущено" : "Вариант"}${o.confirmed ? "" : "?"} · ${j + 1}<select>${choices({ keys: o.keys, key: s.key })}</select></label>`,
+            )
+            .join("");
+        box.querySelectorAll("select").forEach(
+          (input, j) =>
+            (input.onchange = () => {
+              o.keys[j] = input.value;
+              if (o.selected === j) {
+                o.confirmed = false;
+                o.batch = false;
+                o.exact = false;
+              }
+              r.handOpen = true;
+              r.render();
+            }),
+        );
+        el.append(box);
+      }
+      el.open = !!r.handOpen;
+      r.$("Cards").prepend(el);
+    },
+    setup(env) {
+      const { $ } = env;
+      $("Drop").insertAdjacentHTML(
+        "afterend",
+        `<details id="aiHand"><summary>Что выбрать из трёх карт?</summary><p>Загрузите вертикальный снимок целого меню или укажите карты вручную. Расчёт по текущему профилю. Уточните распознанные названия.</p>
+  ${offline() && !bundledOCR() ? "" : '<input type="file" accept="image/*" aria-label="Снимок трёх карт">'}
+  <div role="status"></div>${[1, 2, 3].map((i) => `<label>Карта ${i}<select>${choices({ keys: [] })}</select></label>`).join("")}
+  <label>Уже взятые улучшения по порядку<input type="text" placeholder="10.4 10.6"></label>
+  <button>Сравнить карты</button><div data-ranking></div></details>`,
+      );
+      const el = $("Hand"),
+        file = el.querySelector("[type=file]"),
+        btn = el.querySelector("button"),
+        msg = el.querySelector("[role]"),
+        out = el.querySelector("[data-ranking]"),
+        fields = [...el.querySelectorAll("select")];
+      el.oninput = () => out.replaceChildren();
+      if (file)
+        file.onchange = async () => {
+          const f = file.files[0];
+          if (!f) return;
+          fields.forEach((s) => (s.value = ""));
+          out.replaceChildren();
+          file.disabled = btn.disabled = true;
+          msg.textContent = "Читаю три карты…";
+          let img, worker;
+          const ctrl = new AbortController();
+          try {
+            if (f.size > 15 * 1024 * 1024) throw Error();
+            img = await createImageBitmap(f);
+            if (img.width >= img.height) throw Error();
+            const imgs = capture({ v: img }, 3);
+            worker = await localOCR(Reader.create(msg), ctrl.signal);
+            await worker.setParameters({ tessedit_pageseg_mode: "6" });
+            const raw = [];
+            for (const [i, pic] of imgs.entries()) {
+              const text = (
+                await localOCR(worker.recognize(pic), ctrl.signal)
+              ).data.text
+                .trim()
+                .slice(0, 80);
+              raw.push(text || "—");
+              fields[i].value = identify(text) || nearCard(text) || "";
+            }
+            msg.textContent = raw.join(" · ");
+          } catch {
+            msg.textContent =
+              "Проверьте вертикальный снимок до 15 МБ. Можно выбрать карты вручную.";
+          } finally {
+            img?.close();
+            file.disabled = btn.disabled = false;
+            file.value = "";
+            await worker?.terminate();
+          }
+        };
+      btn.onclick = () => {
+        const path = el
+          .querySelector("[type=text]")
+          .value.split(/[\s,;]+/)
+          .filter(Boolean);
+        const c = env.c;
+        if (
+          path.length > c.limit ||
+          path.some(
+            (k, i) => !Sim.available(c, path.slice(0, i), true).includes(k),
+          )
+        ) {
+          out.textContent = "Проверьте порядок и номера улучшений.";
+          return;
+        }
+        const rows = evaluateHand(
+          c,
+          fields.map((s) => s.value),
+          path,
+        );
+        out.innerHTML =
+          `<h3>${c.hm ? "ХМ" : "Этап"} ${c.stage} · ${c.skills.map(spell).join(", ")}</h3>` +
+          rows
+            .map(
+              (x, i) =>
+                `<p><b>${!i && x.result ? "Лучший результат · " : ""}${label(x.key)}</b><br>${x.result ? score(x.result) : x.why}</p>`,
+            )
+            .join("") +
+          "<small>8 одинаковых сценариев для каждой карты. Симуляция без дальнейших улучшений.</small>";
+      };
+    },
+  });
+  Object.assign(api, { dealt, evaluateHand });
 
   return api;
 })();

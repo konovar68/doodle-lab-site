@@ -1,7 +1,7 @@
 const fs = require("fs"),
   assert = require("node:assert/strict");
 const { A, Sim } = Function(
-  ["catalog", "gemdata", "simulation", "aimodel", "aicoach"]
+  ["catalog", "gemdata", "simulation", "planner", "aimodel", "aicoach"]
     .map((x) => fs.readFileSync("public/" + x + ".js", "utf8"))
     .join("\n") + "\nreturn {A:AICoach,Sim}",
 )();
@@ -644,4 +644,18 @@ assert.equal(A.matchup(6, 15), "Слабость");
   assert.equal(map.cells[25].peak, 2);
   assert.equal(map.cells[25].at, 2);
   assert.equal(map.foes[0].rank, 2);
+}
+{
+  const o = { selected: 1, keys: ["10.1", "10.3", "10.4"] };
+  assert.deepEqual(
+    A.dealt(o).map((s) => s.skipped),
+    [true, false, true],
+  );
+  assert(!A.dealt({ ...o, selected: -1 }).some((s) => s.skipped));
+  assert.equal(
+    A.evaluateHand(Sim.config(), ["10.1", "10.5", "10.4"], [], 1).filter(
+      (x) => x.result,
+    ).length,
+    2,
+  );
 }
