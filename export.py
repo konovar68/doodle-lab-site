@@ -19,6 +19,7 @@ site = 'https://konovar68.github.io/doodle-lab-site/'
 def offline():
     html = (public / 'index.html').read_text(encoding='utf-8')
     html = html.replace('<html lang="ru">', '<html lang="ru" data-offline>')
+    html = html.replace('<link rel="manifest" href="manifest.webmanifest" />', "")
     html = re.sub(r'<link\s+rel="preload"[^>]+>', '', html)
     css = (public / 'style.css').read_text(encoding='utf-8')
     license_text = (public / 'assets/OFL.txt').read_text(encoding='utf-8')

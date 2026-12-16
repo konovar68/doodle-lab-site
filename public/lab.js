@@ -39,7 +39,12 @@ const Lab = (() => {
     `<button type="button" class="${cls}" data-act="${action}">${title}</button>`;
   const each = (s, f) => main.querySelectorAll(s).forEach(f);
   const skillList = () => Sim.trees.slice(0, c.hm ? 23 : 15);
-  const tabs = { lab: "Бой", hero: "Герой", analysis: "Анализ" };
+  const tabs = {
+    lab: "Бой",
+    hero: "Герой",
+    analysis: "Анализ",
+    growth: "Развитие",
+  };
   function change(v) {
     c = Sim.config({ ...c, ...v });
     save("active", c);
@@ -50,7 +55,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 4.2</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 4.3</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -659,6 +664,165 @@ const Lab = (() => {
         .join("")
     );
   }
+  function gems() {
+    shell(
+      "hero",
+      `<section class="sheet"><div class="sub"><h2>Самоцветы · ${Sim.gems.length - 1}</h2><a href="#hero">Экипировка →</a></div>
+    <p>Подборка по <a href="https://www.reddit.com/r/Doodle_Magic/comments/1b2plzg/comment/ksp1jvr/">таблице сообщества от 29.02.2024 ↗</a>. Версия игры неизвестна. Шанс обхода применяется только к положительному сопротивлению типа. Сложение эффектов и связь со школами экспериментальные.</p>
+    <div class="fields">${select("slot", "Предмет", [[-1, "Все"], ...Sim.slots.map((s, i) => [i, s])], -1)}${select(
+      "rank",
+      "Редкость",
+      Sim.ranks.map((v, i) => [i, v]),
+      0,
+    )}</div>
+    <div id="gemlist"></div></section>`,
+    );
+    function update() {
+      const slot = +$("[data-option=slot]").value,
+        rank = +$("[data-option=rank]").value;
+      $("#gemlist").innerHTML = Sim.gems
+        .map((g, i) =>
+          !i || (slot >= 0 && g[3] && !g[3].includes(slot))
+            ? ""
+            : `<div class="stat"><div><b>${gemName(i, rank)}</b><small>${g[3] ? g[3].map((k) => Sim.slots[k]).join(" · ") : "Все предметы"}</small></div>${slot < 0 ? "" : btn("equip" + i, "Надеть")}</div>`,
+        )
+        .join("");
+      each(
+        "[data-act^=equip]",
+        (e) =>
+          (e.onclick = () => {
+            change({
+              gear: c.gear.map((v, i) =>
+                i === slot ? { ...v, gem: +e.dataset.act.slice(5), rank } : v,
+              ),
+            });
+            openSlots = new Set([slot]);
+            location.hash = "hero";
+          }),
+      );
+    }
+    each("[data-option]", (el) => (el.onchange = update));
+    update();
+  }
+  function enemies() {
+    const schoolNames = {
+      wind: "ветер",
+      rock: "камень",
+      arc: "магия",
+      ice: "лёд",
+      fire: "огонь",
+      bolt: "молния",
+    };
+    const el = document.createElement("section");
+    el.className = "studio";
+    el.innerHTML = `<section class="sheet"><h2>Проверка урона</h2><div class="fields">${select(
+      "skill",
+      "Навык",
+      skillList().map((t) => [t.source, t.ru]),
+      c.skills[0],
+    )}${num("power", "Урон до защиты", 1, 100000, 100)}</div><p>Один удар после снятия щитов. Учтены сопротивление и текущий срез ХМ (${c.reduction}%). Без крита и самоцветов.</p><div id="versus"></div></section>`;
+    main.insertBefore(el, main.querySelector(".grid"));
+    function update() {
+      const i = +$("[data-option=skill]").value,
+        hit = $("[data-option=power]");
+      if (!hit.value || !hit.checkValidity()) {
+        $("#versus").textContent = "Укажите урон от 1 до 100 000.";
+        return;
+      }
+      $("#versus").innerHTML = catalog.enemies
+        .map((m, k) => {
+          const resist = Sim.resistance(m, i),
+            total = Sim.mitigate(+hit.value, c.reduction, resist);
+          return `<div class="stat"><div>${Sim.names[k]} · ${schoolNames[Sim.schools[i]]}<small>${m.shields ? "Щит поглотит ударов · " + m.shields : "Без щита"}</small></div><b>${total}</b>${k === 5 ? "Босс" : btn("target" + k, "В бой")}</div>`;
+        })
+        .join("");
+      each(
+        "[data-act^=target]",
+        (e) =>
+          (e.onclick = () => {
+            change({
+              target: +e.dataset.act.slice(6),
+              skills: [i, ...c.skills],
+            });
+            location.hash = "lab";
+          }),
+      );
+    }
+    each("[data-option]", (e) => (e.oninput = update));
+    update();
+  }
+  // 2024-01-06. Two sequential costs per row, last cell is the total, not level 34.
+  const stones = [
+    7, 11, 17, 25, 35, 47, 61, 77, 95, 115, 137, 161, 187, 215, 245, 277, 311,
+    347, 385, 425, 467, 511, 557, 605, 655, 707, 761, 817, 875, 935, 997, 1061,
+    1127,
+  ];
+  const unlocks = [
+    "Бревно у стены",
+    "Снижение урона по стене",
+    "Стена огня",
+    "Огненное бревно",
+    "Ответный урон",
+    "Копьё маны",
+    "Ряд гранат",
+    "Отражение снаряда",
+    "Мины",
+    "Отмена попадания",
+    "Зубчатая ловушка",
+    "Паралич",
+    "Разряд ловушки",
+    "Лазерная стена",
+    "Телепортация врага",
+    "Лазерный обстрел",
+    "Оглушение обстрелом",
+  ];
+  function growth() {
+    shell(
+      "growth",
+      `<div class="labgrid"><section class="sheet"><h2>Стена · рунные камни</h2>
+    <p>Стоимость достижения уровня. На нечётных уровнях открываются умения, доступность зависит от материала стены.</p>
+    <div class="fields">${num("from", "Уже есть", 0, 33, 0)}${num("to", "Цель", 0, 33, 33)}</div>
+    <div id="stones"></div>
+    <details><summary>Материалы и ядра</summary><p>Земля · этап 20. Камень · ур. 10 и 20 000 монет. Сталь · ур. 20 и 50 000. Магия · ур. 30 и 120 000. Для одного умения уровни 2, 3 и 4 стоят 25, 100 и 500 ядер. Всего 625.</p></details>
+    <small><a href="https://www.reddit.com/r/Doodle_Magic/comments/1904we1/comment/kgm3jrk/">Таблица сообщества от 06.01.2024 ↗</a> · версия игры неизвестна. Расчёт ресурсов не меняет параметры боя.</small>
+    </section>
+    <section class="sheet"><h2>Путь ученика</h2><p>Выберите целевой уровень. Под ним показана стоимость шага в книгах.</p>
+    <div class="path">${catalog.costs.books.map((n, i) => `<button data-lvl="${i + 1}">Ур. ${i + 1}<small>+${n}</small></button>`).join("")}</div>
+    <p id="books"></p><small>Источник · таблица игрока, уровень означает достигнутую ступень. Данных о разных ветках учеников пока нет.</small>
+    <a href="#upgrade">Все расчёты прокачки →</a></section></div>`,
+    );
+    function update() {
+      const a = $("[data-option=from]"),
+        b = $("[data-option=to]");
+      $("#stones").innerHTML =
+        !a.value ||
+        !b.value ||
+        !a.checkValidity() ||
+        !b.checkValidity() ||
+        +b.value < +a.value
+          ? "Укажите диапазон от 0 до 33."
+          : `<h3>${formatCost(stones.slice(+a.value, +b.value).reduce((x, y) => x + y, 0))} рунных камней</h3>${stones.map((n, i) => (i >= +a.value && i < +b.value ? `<div class="stat">Ур. ${i + 1} · ${i % 2 ? "Укрепление" : unlocks[i / 2]}<b>${n}</b></div>` : "")).join("")}`;
+    }
+    each("[data-option]", (e) => (e.oninput = update));
+    update();
+    each(
+      "[data-lvl]",
+      (e) =>
+        (e.onclick = () => {
+          const n = +e.dataset.lvl;
+          each("[data-lvl]", (v) =>
+            v.setAttribute("aria-pressed", +v.dataset.lvl <= n),
+          );
+          $("#books").textContent =
+            "До уровня " +
+            n +
+            " с нуля · " +
+            formatCost(costBetween("books", 0, n)) +
+            " книг";
+        }),
+    );
+    $('[data-lvl="19"]').click();
+  }
   function battle() {
     shell(
       "lab",
@@ -751,5 +915,5 @@ const Lab = (() => {
         }),
     );
   }
-  return { analysis, hero, battle, dispose };
+  return { gems, enemies, growth, analysis, hero, battle, dispose };
 })();

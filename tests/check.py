@@ -280,11 +280,32 @@ def check(page, base):
     page.click('[data-act=suggest]')
     expect(page.locator('#advice')).to_contain_text('Прогноз')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.goto(base+'#growth')
+    expect(page.locator('#stones h3')).to_contain_text('13 255')
+    expect(page.locator('#books')).to_contain_text('4 783')
+    page.goto(base+'#gems')
+    page.select_option('[data-option=slot]','0')
+    page.click('[data-act=equip2]')
+    expect(page.locator('[data-slot="0"] summary')).to_contain_text('Урон навыков')
+    page.goto(base+'#enemies')
+    page.click('[data-act=target2]')
+    expect(page.locator('[data-option=target]')).to_have_value('2')
+    page.click('#night')
+    expect(page.locator('html')).to_have_class('night')
+    page.click('#night')
     for route in ['calc','gems','enemies','download','updates','atlas']:
         page.goto(base+'#'+route)
         page.wait_for_function("document.title.startsWith(document.querySelector('h1').textContent) && location.hash === '#'+current.split('/')[0]")
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), route
     assert not errors, errors
+    if not os.getenv('SITE_URL'):
+        page.evaluate('navigator.serviceWorker.ready')
+        page.wait_for_function('!!navigator.serviceWorker.controller')
+        page.context.set_offline(True)
+        page.goto(base+'#lab')
+        page.reload()
+        expect(page.locator('#timeline')).to_be_visible()
+        page.context.set_offline(False)
     print('Passed atlas, navigation, diagrams, calculator, bookmarks and layout checks')
 
 

@@ -334,6 +334,9 @@ const Sim = (() => {
       )
       .slice(0, 3);
   }
+  const resistance = (e, i) => e.resistance[elementsBySchool[schools[i]]] || 0;
+  const mitigate = (raw, reduction, resist) =>
+    Math.round(raw * (1 - reduction / 100) * (1 - resist / 100));
   function run(input, options = {}) {
     const c = config(input),
       encounter = rng(c.seed),
@@ -440,7 +443,7 @@ const Sim = (() => {
           if (m.hp <= 0) continue;
           if (count >= p.targets) break;
           const first = count++ === 0;
-          const resist = m.e.resistance[elementsBySchool[schools[p.i]]] || 0;
+          const resist = resistance(m.e, p.i);
           const raw =
             ((p.hit * (p.power + (first ? p.first : p.splash))) / 100) *
             (p.scale || 1) *
@@ -455,10 +458,10 @@ const Sim = (() => {
                 100) *
             (random() < b.crit / 100 ? 1 + b.critDamage / 100 : 1) *
             (tick < m.vulnerable ? 1.25 : 1);
-          const potential = Math.round(
-            raw *
-              (1 - c.reduction / 100) *
-              (b.ignore && random() < b.ignore / 100 ? 1 : 1 - resist / 100),
+          const potential = mitigate(
+            raw,
+            c.reduction,
+            resist > 0 && b.ignore && random() < b.ignore / 100 ? 0 : resist,
           );
           const dealt = m.shield ? 0 : Math.min(m.hp, potential);
           if (m.shield) m.shield--;
@@ -584,6 +587,8 @@ const Sim = (() => {
     config,
     card,
     params,
+    resistance,
+    mitigate,
     matchCards,
     available,
     run,

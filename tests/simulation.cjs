@@ -51,3 +51,5 @@ assert.equal(Sim.run(c, { initial: "10.1" }).chosen[0], "10.1");
 assert(
   !Sim.run({ ...c, hm: true, limit: 0 }, { initial: "10.1" }).chosen.length,
 );
+assert.equal(Sim.mitigate(200, 20, 50), 80);
+assert.equal(Sim.mitigate(200, 0, -20), 240);

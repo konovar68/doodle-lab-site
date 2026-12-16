@@ -394,19 +394,7 @@ function enemies() {
  }</section>`,
       )
       .join("")}</div>`;
-}
-function gems() {
-  const examples = [
-    ["Рубин", "Атака", "#e4446b"],
-    ["Нефрит", "Прочность стены", "#0a9c87"],
-    ["Опал", "Шанс критического удара", "#8065e9"],
-  ];
-  main.innerHTML =
-    heading(
-      "Самоцветы",
-      "Примеры из симулятора Doodle Lab. В игре названия и свойства камней могут отличаться.",
-    ) +
-    `<div class="grid">${examples.map(([name, label, color]) => `<section class="sheet"><span style="color:${color}">${icon("gems", 52)}</span><h2>${name}</h2><p>${label}</p></section>`).join("")}</div>`;
+  Lab.enemies();
 }
 function downloads() {
   const file = (suffix, title) =>
@@ -514,13 +502,18 @@ function route() {
     upgrade: upgrades,
     calc: () => calculator(t, id),
     skill: () => skill(t, id),
-    gems,
+    gems: Lab.gems,
+    growth: Lab.growth,
     enemies,
     download: downloads,
     updates,
   };
   const active = Object.hasOwn(pages, page) ? page : "atlas";
-  const name = ["skill", "hard"].includes(active) ? "atlas" : active;
+  const name = ["skill", "hard"].includes(active)
+    ? "atlas"
+    : ["growth", "hero", "analysis", "calibrate"].includes(active)
+      ? "lab"
+      : active;
   for (const a of nav.children)
     a.setAttribute(
       "aria-current",
@@ -534,6 +527,14 @@ function route() {
   current = next;
   window.scrollTo(0, 0);
   pages[active]();
+  $("#correction").href =
+    "https://github.com/konovar68/doodle-lab-site/issues/new?body=" +
+    encodeURIComponent(
+      "Раздел " +
+        active +
+        (active === "skill" ? " " + t.ru + " / " + (id || "") : "") +
+        "\nЧто исправить\n\nВерсия игры и источник (можно прикрепить скриншот)\n",
+    );
   document.title = $("h1").textContent + " · Doodle Lab";
 }
 document.addEventListener("keydown", (e) => {
@@ -550,3 +551,33 @@ document.addEventListener("keydown", (e) => {
 });
 window.addEventListener("hashchange", route);
 route();
+function darkMode(enabled) {
+  document.documentElement.classList.toggle("night", enabled);
+  $("#night").setAttribute("aria-pressed", enabled);
+  $("#night").textContent = enabled ? "☀" : "☾";
+}
+let night = matchMedia("(prefers-color-scheme: dark)").matches;
+try {
+  night = JSON.parse(localStorage.getItem("lab.dark")) ?? night;
+} catch {}
+darkMode(night);
+$("#night").onclick = () => {
+  darkMode((night = !night));
+  try {
+    localStorage.setItem("lab.dark", JSON.stringify(night));
+  } catch {}
+};
+if (
+  !document.documentElement.hasAttribute("data-offline") &&
+  window.isSecureContext &&
+  "serviceWorker" in navigator
+) {
+  const controlled = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (controlled) $("#refresh").hidden = false;
+  });
+  $("#refresh").onclick = () => location.reload();
+  navigator.serviceWorker
+    .register("./sw.js", { updateViaCache: "none" })
+    .catch(() => {});
+}

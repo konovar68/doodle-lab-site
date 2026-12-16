@@ -10,6 +10,7 @@
     />
     <meta name="theme-color" content="#f8f8fd" />
     <link rel="icon" href="assets/logo.svg" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <link
       rel="preload"
       href="assets/manrope.ttf"
@@ -34,10 +35,10 @@
           <span>Lab</span></a
         >
         <nav aria-label="Разделы"></nav>
-        <a href="#download" class="btn get">Скачать APK</a>
+        <div class="top-tools"><button id="night" aria-label="Тёмная тема"></button><a href="#download" class="btn get">Скачать APK</a></div>
       </div>
     </header>
-    <main class="wrap" id="main">
+    <button id="refresh" hidden>Доступно обновление · перезагрузить</button><main class="wrap" id="main">
       <noscript
         >Для интерактивных схем нужен JavaScript.
         <a href="files/DoodleLab-3.1-diagrams.pdf"
@@ -47,11 +48,11 @@
     </main>
     <footer class="wrap">
       <div>
-        <b>Doodle Lab · 4.0</b><br />Материалы 2023–2026 годов. Версия игры
+        <b>Doodle Lab · 4.3</b><br />Материалы 2023–2026 годов. Версия игры
         неизвестна.
       </div>
       <div>
-        <a href="#updates">Источники и версии</a><a href="#download">Файлы</a
+        <a id="correction" href="https://github.com/konovar68/doodle-lab-site/issues/new">Сообщить об ошибке ↗</a><a href="#updates">Источники и версии</a><a href="#download">Файлы</a
         ><a href="https://github.com/konovar68/doodle-lab-site">GitHub ↗</a>
       </div>
     </footer>

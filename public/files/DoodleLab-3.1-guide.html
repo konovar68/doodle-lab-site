@@ -11,6 +11,7 @@
     <meta name="theme-color" content="#f8f8fd" />
     <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNDggNDgiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGcgc3Ryb2tlPSIjMjcyMTQyIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGZpbGw9IiM4NDVhZjkiIGQ9Ik00IDM1TDEyIDI5UTE1IDEgNDMgOUwzMiAxNkwzNyAyOVE1OSA0MiAyMSA0MVEtMiA0MSA0IDM1WiIvPjxwYXRoIGZpbGw9IiNmZmNjNTciIGQ9Ik0xMiAzMEwxMyAyNEwzNCAyMUwzNyAyOVoiLz48L2c+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0yMyAxMEwyNSAxNEwyOSAxNUwyNSAxN0wyNCAyMUwyMiAxN0wxOCAxNkwyMiAxNFoiLz48cGF0aCBmaWxsPSIjZmZiYTI5IiBkPSJNOCAzTDEwIDlMMTUgMTBMMTAgMTJMOCAxOEw2IDEyTDEgMTBMNiA5WiIvPjwvc3ZnPgo=" />
 
+
     <style>/* Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -117,7 +118,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   --gray: #66677f;
   --border: #e4e3ee;
   color: var(--text);
-  background: #f8f8fd;
+  background: var(--muted, #f8f8fd);
   font:
     500 16px/1.5 Manrope,
     sans-serif;
@@ -142,7 +143,7 @@ body {
   margin: 0 auto;
 }
 header {
-  background: white;
+  background: var(--surface, white);
   border-bottom: 1px solid var(--border);
 }
 .bar,
@@ -228,7 +229,7 @@ nav a,
 nav a {
   height: 100%;
   position: relative;
-  color: #595870;
+  color: var(--secondary, #595870);
 }
 nav a[aria-current="page"] {
   color: var(--purple);
@@ -290,17 +291,17 @@ h1 {
 }
 .intro p {
   font-size: 17px;
-  color: #504574;
+  color: var(--secondary, #504574);
   margin: 9px 0 25px;
   font-weight: 600;
 }
 .search {
   width: min(490px, 50%);
-  background: white;
+  background: var(--surface, white);
   box-shadow: 0 4px 12px #50379e0b;
   border-radius: 15px;
   gap: 13px;
-  color: #76738b;
+  color: var(--secondary, #76738b);
   padding: 15px 19px;
 }
 .search:focus-within {
@@ -313,11 +314,11 @@ h1 {
   color: var(--text);
 }
 .search input::placeholder {
-  color: #74728a;
+  color: var(--secondary, #74728a);
 }
 kbd {
   font: 600 14px Manrope;
-  background: #f7f7fb;
+  background: var(--muted, #f7f7fb);
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 2px 9px;
@@ -341,7 +342,7 @@ footer,
 .controls > *,
 #locate,
 #reset {
-  background: #fff;
+  background: var(--surface, #fff);
   border: 1px solid var(--border);
   border-radius: 12px;
   gap: 7px;
@@ -379,8 +380,8 @@ small {
   display: inline-block;
   vertical-align: middle;
   line-height: 1.3;
-  background: #eae5ff;
-  color: #6341c7;
+  background: var(--muted, #eae5ff);
+  color: var(--secondary, #6341c7);
   font-size: 14px;
   letter-spacing: 0;
   padding: 3px 9px;
@@ -402,7 +403,7 @@ small {
 .card,
 .sheet {
   position: relative;
-  background: white;
+  background: var(--surface, white);
   border: 1px solid var(--border);
   box-shadow: 0 3px 8px #2c224304;
   border-radius: 20px;
@@ -468,7 +469,7 @@ h3 {
   padding-top: 13px;
   font-size: 14px;
   font-weight: 650;
-  color: #616179;
+  color: var(--secondary, #616179);
 }
 .line span {
   gap: 8px;
@@ -513,7 +514,7 @@ footer > div + div {
 .sheet a,
 .benefit,
 em {
-  color: #5940bb;
+  color: var(--secondary, #5940bb);
   font-weight: 750;
   font-style: normal;
 }
@@ -621,7 +622,7 @@ aside {
   padding: 10px;
   border: 1px solid #cac7da;
   border-radius: 10px;
-  background: white;
+  background: var(--surface, white);
   margin: 6px 0 16px;
 }
 .choice {
@@ -1004,8 +1005,8 @@ aside {
   font-size: 13px;
   font-weight: 750;
   border-radius: 7px;
-  color: #525970;
-  background: #eef0f6;
+  color: var(--secondary, #525970);
+  background: var(--muted, #eef0f6);
 }
 .badge.screen,
 .badge.patch {
@@ -1018,8 +1019,8 @@ aside {
   color: #854804;
 }
 .badge.scheme {
-  background: #f0edff;
-  color: #553db1;
+  background: var(--muted, #f0edff);
+  color: var(--secondary, #553db1);
 }
 .node-label {
   font-weight: 730;
@@ -1037,7 +1038,7 @@ aside {
   font-size: 14px;
 }
 .refs a {
-  color: #5940bb;
+  color: var(--secondary, #5940bb);
   font-weight: 700;
 }
 .refs a:hover,
@@ -1073,7 +1074,7 @@ a.benefit:hover {
 }
 .calc-tabs {
   margin-bottom: 22px;
-  background: #eae7f7;
+  background: var(--muted, #eae7f7);
   border-radius: 14px;
   padding: 4px;
   width: fit-content;
@@ -1085,11 +1086,11 @@ a.benefit:hover {
   font-weight: 750;
   padding: 10px 16px;
   border-radius: 11px;
-  color: #595870;
+  color: var(--secondary, #595870);
 }
 .calc-tabs [aria-current] {
-  color: #5939c3;
-  background: white;
+  color: var(--secondary, #5939c3);
+  background: var(--surface, white);
   box-shadow: 0 2px 6px #38286312;
 }
 .upgrade-layout {
@@ -1111,8 +1112,8 @@ a.benefit:hover {
 }
 .roles [aria-pressed="true"] {
   border-color: #7957df;
-  background: #f2efff;
-  color: #5a35c8;
+  background: var(--muted, #f2efff);
+  color: var(--secondary, #5a35c8);
 }
 .levels {
   flex-wrap: nowrap;
@@ -1135,16 +1136,16 @@ a.benefit:hover {
 .limits button {
   font-size: 14px;
   padding: 8px 11px;
-  background: #f2efff;
-  color: #5e3dbe;
+  background: var(--muted, #f2efff);
+  color: var(--secondary, #5e3dbe);
 }
 .limits [aria-pressed="true"] {
   background: var(--purple);
   color: white;
 }
 .limits :disabled {
-  background: #f6f5f9;
-  color: #797688;
+  background: var(--muted, #f6f5f9);
+  color: var(--secondary, #797688);
   cursor: default;
 }
 .upgrade-layout p.hint {
@@ -1224,11 +1225,11 @@ a.benefit:hover {
 .breakdown thead th {
   position: sticky;
   top: 0;
-  background: white;
+  background: var(--surface, white);
 }
 .breakdown .included {
-  background: #f4f1ff;
-  color: #4e35ac;
+  background: var(--muted, #f4f1ff);
+  color: var(--secondary, #4e35ac);
 }
 .source-filter {
   max-width: 380px;
@@ -1269,8 +1270,8 @@ a.benefit:hover {
   padding: 14px 18px;
   margin-top: 16px;
   border-radius: 12px;
-  background: #edeafb;
-  color: #473b72;
+  background: var(--muted, #edeafb);
+  color: var(--secondary, #473b72);
   font-size: 15px;
 }
 .hard-note summary {
@@ -1465,7 +1466,7 @@ a.benefit:hover {
 }
 .studio .transport button[aria-pressed="true"] {
   background: #e5e0ff;
-  color: #402697;
+  color: var(--secondary, #402697);
 }
 .studio .transport button.btn {
   flex: 2;
@@ -1556,6 +1557,109 @@ a.benefit:hover {
   color: var(--purple);
   font-weight: 750;
 }
+.top-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#night {
+  font-size: 23px;
+  background: var(--muted, #eeeafe);
+  color: var(--purple);
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+#refresh {
+  padding: 10px;
+  background: #6643dc;
+  color: white;
+}
+.studio .path {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+  gap: 7px;
+  margin: 12px 0;
+}
+.studio .path button[aria-pressed="true"] {
+  background: #6043c9;
+  color: white;
+}
+.studio .path button[aria-pressed="true"] small {
+  color: white;
+}
+.studio progress {
+  accent-color: var(--purple);
+}
+.studio .stat {
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+.studio .stat b {
+  overflow-wrap: anywhere;
+}
+.studio .sheet .btn {
+  color: white;
+}
+footer > div + div {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+.night {
+  color-scheme: dark;
+  --text: #f4f0ff;
+  --gray: #c3bcd9;
+  --border: #433c5b;
+  --purple: #b7a3ff;
+  --surface: #242138;
+  --muted: #302b48;
+  --secondary: #c6bbec;
+  background: #181528;
+}
+.night .studio {
+  --tint: #383052;
+  --paper: #252038;
+  --faint: #d3cdea;
+}
+.night .btn,
+.night .studio .switcher a[aria-current],
+.night [aria-current="page"].btn {
+  background: #6944d7;
+  color: #fff;
+}
+.night .warn {
+  color: #ffa392 !important;
+}
+.night .benefit {
+  color: #80ead6;
+}
+@media (max-width: 390px) {
+  .top-tools {
+    gap: 4px;
+  }
+  .bar .get {
+    padding: 9px;
+    font-size: 12px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+  .brand img {
+    width: 30px;
+    margin-right: 3px;
+  }
+  #night {
+    width: 32px;
+    height: 34px;
+  }
+}
+.night .hero {
+  background: linear-gradient(125deg, #393260, #4b3b8c);
+}
+.night .toolbar button[aria-pressed="true"],
+.night .limits [aria-pressed="true"] {
+  background: #6944d7;
+}
 </style>
 
 
@@ -1573,10 +1677,10 @@ a.benefit:hover {
           <span>Lab</span></a
         >
         <nav aria-label="Разделы"></nav>
-        <a href="#download" class="btn get">Скачать APK</a>
+        <div class="top-tools"><button id="night" aria-label="Тёмная тема"></button><a href="#download" class="btn get">Скачать APK</a></div>
       </div>
     </header>
-    <main class="wrap" id="main">
+    <button id="refresh" hidden>Доступно обновление · перезагрузить</button><main class="wrap" id="main">
       <noscript
         >Для интерактивных схем нужен JavaScript.
         <a href="https://konovar68.github.io/doodle-lab-site/files/DoodleLab-3.1-diagrams.pdf"
@@ -1586,11 +1690,11 @@ a.benefit:hover {
     </main>
     <footer class="wrap">
       <div>
-        <b>Doodle Lab · 4.0</b><br />Материалы 2023–2026 годов. Версия игры
+        <b>Doodle Lab · 4.3</b><br />Материалы 2023–2026 годов. Версия игры
         неизвестна.
       </div>
       <div>
-        <a href="#updates">Источники и версии</a><a href="#download">Файлы</a
+        <a id="correction" href="https://github.com/konovar68/doodle-lab-site/issues/new">Сообщить об ошибке ↗</a><a href="#updates">Источники и версии</a><a href="#download">Файлы</a
         ><a href="https://github.com/konovar68/doodle-lab-site">GitHub ↗</a>
       </div>
     </footer>
@@ -8118,6 +8222,9 @@ const Sim = (() => {
       )
       .slice(0, 3);
   }
+  const resistance = (e, i) => e.resistance[elementsBySchool[schools[i]]] || 0;
+  const mitigate = (raw, reduction, resist) =>
+    Math.round(raw * (1 - reduction / 100) * (1 - resist / 100));
   function run(input, options = {}) {
     const c = config(input),
       encounter = rng(c.seed),
@@ -8224,7 +8331,7 @@ const Sim = (() => {
           if (m.hp <= 0) continue;
           if (count >= p.targets) break;
           const first = count++ === 0;
-          const resist = m.e.resistance[elementsBySchool[schools[p.i]]] || 0;
+          const resist = resistance(m.e, p.i);
           const raw =
             ((p.hit * (p.power + (first ? p.first : p.splash))) / 100) *
             (p.scale || 1) *
@@ -8239,10 +8346,10 @@ const Sim = (() => {
                 100) *
             (random() < b.crit / 100 ? 1 + b.critDamage / 100 : 1) *
             (tick < m.vulnerable ? 1.25 : 1);
-          const potential = Math.round(
-            raw *
-              (1 - c.reduction / 100) *
-              (b.ignore && random() < b.ignore / 100 ? 1 : 1 - resist / 100),
+          const potential = mitigate(
+            raw,
+            c.reduction,
+            resist > 0 && b.ignore && random() < b.ignore / 100 ? 0 : resist,
           );
           const dealt = m.shield ? 0 : Math.min(m.hp, potential);
           if (m.shield) m.shield--;
@@ -8368,6 +8475,8 @@ const Sim = (() => {
     config,
     card,
     params,
+    resistance,
+    mitigate,
     matchCards,
     available,
     run,
@@ -8417,7 +8526,12 @@ const Lab = (() => {
     `<button type="button" class="${cls}" data-act="${action}">${title}</button>`;
   const each = (s, f) => main.querySelectorAll(s).forEach(f);
   const skillList = () => Sim.trees.slice(0, c.hm ? 23 : 15);
-  const tabs = { lab: "Бой", hero: "Герой", analysis: "Анализ" };
+  const tabs = {
+    lab: "Бой",
+    hero: "Герой",
+    analysis: "Анализ",
+    growth: "Развитие",
+  };
   function change(v) {
     c = Sim.config({ ...c, ...v });
     save("active", c);
@@ -8428,7 +8542,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 4.2</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 4.3</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -9037,6 +9151,165 @@ const Lab = (() => {
         .join("")
     );
   }
+  function gems() {
+    shell(
+      "hero",
+      `<section class="sheet"><div class="sub"><h2>Самоцветы · ${Sim.gems.length - 1}</h2><a href="#hero">Экипировка →</a></div>
+    <p>Подборка по <a href="https://www.reddit.com/r/Doodle_Magic/comments/1b2plzg/comment/ksp1jvr/">таблице сообщества от 29.02.2024 ↗</a>. Версия игры неизвестна. Шанс обхода применяется только к положительному сопротивлению типа. Сложение эффектов и связь со школами экспериментальные.</p>
+    <div class="fields">${select("slot", "Предмет", [[-1, "Все"], ...Sim.slots.map((s, i) => [i, s])], -1)}${select(
+      "rank",
+      "Редкость",
+      Sim.ranks.map((v, i) => [i, v]),
+      0,
+    )}</div>
+    <div id="gemlist"></div></section>`,
+    );
+    function update() {
+      const slot = +$("[data-option=slot]").value,
+        rank = +$("[data-option=rank]").value;
+      $("#gemlist").innerHTML = Sim.gems
+        .map((g, i) =>
+          !i || (slot >= 0 && g[3] && !g[3].includes(slot))
+            ? ""
+            : `<div class="stat"><div><b>${gemName(i, rank)}</b><small>${g[3] ? g[3].map((k) => Sim.slots[k]).join(" · ") : "Все предметы"}</small></div>${slot < 0 ? "" : btn("equip" + i, "Надеть")}</div>`,
+        )
+        .join("");
+      each(
+        "[data-act^=equip]",
+        (e) =>
+          (e.onclick = () => {
+            change({
+              gear: c.gear.map((v, i) =>
+                i === slot ? { ...v, gem: +e.dataset.act.slice(5), rank } : v,
+              ),
+            });
+            openSlots = new Set([slot]);
+            location.hash = "hero";
+          }),
+      );
+    }
+    each("[data-option]", (el) => (el.onchange = update));
+    update();
+  }
+  function enemies() {
+    const schoolNames = {
+      wind: "ветер",
+      rock: "камень",
+      arc: "магия",
+      ice: "лёд",
+      fire: "огонь",
+      bolt: "молния",
+    };
+    const el = document.createElement("section");
+    el.className = "studio";
+    el.innerHTML = `<section class="sheet"><h2>Проверка урона</h2><div class="fields">${select(
+      "skill",
+      "Навык",
+      skillList().map((t) => [t.source, t.ru]),
+      c.skills[0],
+    )}${num("power", "Урон до защиты", 1, 100000, 100)}</div><p>Один удар после снятия щитов. Учтены сопротивление и текущий срез ХМ (${c.reduction}%). Без крита и самоцветов.</p><div id="versus"></div></section>`;
+    main.insertBefore(el, main.querySelector(".grid"));
+    function update() {
+      const i = +$("[data-option=skill]").value,
+        hit = $("[data-option=power]");
+      if (!hit.value || !hit.checkValidity()) {
+        $("#versus").textContent = "Укажите урон от 1 до 100 000.";
+        return;
+      }
+      $("#versus").innerHTML = catalog.enemies
+        .map((m, k) => {
+          const resist = Sim.resistance(m, i),
+            total = Sim.mitigate(+hit.value, c.reduction, resist);
+          return `<div class="stat"><div>${Sim.names[k]} · ${schoolNames[Sim.schools[i]]}<small>${m.shields ? "Щит поглотит ударов · " + m.shields : "Без щита"}</small></div><b>${total}</b>${k === 5 ? "Босс" : btn("target" + k, "В бой")}</div>`;
+        })
+        .join("");
+      each(
+        "[data-act^=target]",
+        (e) =>
+          (e.onclick = () => {
+            change({
+              target: +e.dataset.act.slice(6),
+              skills: [i, ...c.skills],
+            });
+            location.hash = "lab";
+          }),
+      );
+    }
+    each("[data-option]", (e) => (e.oninput = update));
+    update();
+  }
+  // 2024-01-06. Two sequential costs per row, last cell is the total, not level 34.
+  const stones = [
+    7, 11, 17, 25, 35, 47, 61, 77, 95, 115, 137, 161, 187, 215, 245, 277, 311,
+    347, 385, 425, 467, 511, 557, 605, 655, 707, 761, 817, 875, 935, 997, 1061,
+    1127,
+  ];
+  const unlocks = [
+    "Бревно у стены",
+    "Снижение урона по стене",
+    "Стена огня",
+    "Огненное бревно",
+    "Ответный урон",
+    "Копьё маны",
+    "Ряд гранат",
+    "Отражение снаряда",
+    "Мины",
+    "Отмена попадания",
+    "Зубчатая ловушка",
+    "Паралич",
+    "Разряд ловушки",
+    "Лазерная стена",
+    "Телепортация врага",
+    "Лазерный обстрел",
+    "Оглушение обстрелом",
+  ];
+  function growth() {
+    shell(
+      "growth",
+      `<div class="labgrid"><section class="sheet"><h2>Стена · рунные камни</h2>
+    <p>Стоимость достижения уровня. На нечётных уровнях открываются умения, доступность зависит от материала стены.</p>
+    <div class="fields">${num("from", "Уже есть", 0, 33, 0)}${num("to", "Цель", 0, 33, 33)}</div>
+    <div id="stones"></div>
+    <details><summary>Материалы и ядра</summary><p>Земля · этап 20. Камень · ур. 10 и 20 000 монет. Сталь · ур. 20 и 50 000. Магия · ур. 30 и 120 000. Для одного умения уровни 2, 3 и 4 стоят 25, 100 и 500 ядер. Всего 625.</p></details>
+    <small><a href="https://www.reddit.com/r/Doodle_Magic/comments/1904we1/comment/kgm3jrk/">Таблица сообщества от 06.01.2024 ↗</a> · версия игры неизвестна. Расчёт ресурсов не меняет параметры боя.</small>
+    </section>
+    <section class="sheet"><h2>Путь ученика</h2><p>Выберите целевой уровень. Под ним показана стоимость шага в книгах.</p>
+    <div class="path">${catalog.costs.books.map((n, i) => `<button data-lvl="${i + 1}">Ур. ${i + 1}<small>+${n}</small></button>`).join("")}</div>
+    <p id="books"></p><small>Источник · таблица игрока, уровень означает достигнутую ступень. Данных о разных ветках учеников пока нет.</small>
+    <a href="#upgrade">Все расчёты прокачки →</a></section></div>`,
+    );
+    function update() {
+      const a = $("[data-option=from]"),
+        b = $("[data-option=to]");
+      $("#stones").innerHTML =
+        !a.value ||
+        !b.value ||
+        !a.checkValidity() ||
+        !b.checkValidity() ||
+        +b.value < +a.value
+          ? "Укажите диапазон от 0 до 33."
+          : `<h3>${formatCost(stones.slice(+a.value, +b.value).reduce((x, y) => x + y, 0))} рунных камней</h3>${stones.map((n, i) => (i >= +a.value && i < +b.value ? `<div class="stat">Ур. ${i + 1} · ${i % 2 ? "Укрепление" : unlocks[i / 2]}<b>${n}</b></div>` : "")).join("")}`;
+    }
+    each("[data-option]", (e) => (e.oninput = update));
+    update();
+    each(
+      "[data-lvl]",
+      (e) =>
+        (e.onclick = () => {
+          const n = +e.dataset.lvl;
+          each("[data-lvl]", (v) =>
+            v.setAttribute("aria-pressed", +v.dataset.lvl <= n),
+          );
+          $("#books").textContent =
+            "До уровня " +
+            n +
+            " с нуля · " +
+            formatCost(costBetween("books", 0, n)) +
+            " книг";
+        }),
+    );
+    $('[data-lvl="19"]').click();
+  }
   function battle() {
     shell(
       "lab",
@@ -9129,7 +9402,7 @@ const Lab = (() => {
         }),
     );
   }
-  return { analysis, hero, battle, dispose };
+  return { gems, enemies, growth, analysis, hero, battle, dispose };
 })();
 </script>
 <script>
@@ -9529,19 +9802,7 @@ function enemies() {
  }</section>`,
       )
       .join("")}</div>`;
-}
-function gems() {
-  const examples = [
-    ["Рубин", "Атака", "#e4446b"],
-    ["Нефрит", "Прочность стены", "#0a9c87"],
-    ["Опал", "Шанс критического удара", "#8065e9"],
-  ];
-  main.innerHTML =
-    heading(
-      "Самоцветы",
-      "Примеры из симулятора Doodle Lab. В игре названия и свойства камней могут отличаться.",
-    ) +
-    `<div class="grid">${examples.map(([name, label, color]) => `<section class="sheet"><span style="color:${color}">${icon("gems", 52)}</span><h2>${name}</h2><p>${label}</p></section>`).join("")}</div>`;
+  Lab.enemies();
 }
 function downloads() {
   const file = (suffix, title) =>
@@ -9649,13 +9910,18 @@ function route() {
     upgrade: upgrades,
     calc: () => calculator(t, id),
     skill: () => skill(t, id),
-    gems,
+    gems: Lab.gems,
+    growth: Lab.growth,
     enemies,
     download: downloads,
     updates,
   };
   const active = Object.hasOwn(pages, page) ? page : "atlas";
-  const name = ["skill", "hard"].includes(active) ? "atlas" : active;
+  const name = ["skill", "hard"].includes(active)
+    ? "atlas"
+    : ["growth", "hero", "analysis", "calibrate"].includes(active)
+      ? "lab"
+      : active;
   for (const a of nav.children)
     a.setAttribute(
       "aria-current",
@@ -9669,6 +9935,14 @@ function route() {
   current = next;
   window.scrollTo(0, 0);
   pages[active]();
+  $("#correction").href =
+    "https://github.com/konovar68/doodle-lab-site/issues/new?body=" +
+    encodeURIComponent(
+      "Раздел " +
+        active +
+        (active === "skill" ? " " + t.ru + " / " + (id || "") : "") +
+        "\nЧто исправить\n\nВерсия игры и источник (можно прикрепить скриншот)\n",
+    );
   document.title = $("h1").textContent + " · Doodle Lab";
 }
 document.addEventListener("keydown", (e) => {
@@ -9685,6 +9959,36 @@ document.addEventListener("keydown", (e) => {
 });
 window.addEventListener("hashchange", route);
 route();
+function darkMode(enabled) {
+  document.documentElement.classList.toggle("night", enabled);
+  $("#night").setAttribute("aria-pressed", enabled);
+  $("#night").textContent = enabled ? "☀" : "☾";
+}
+let night = matchMedia("(prefers-color-scheme: dark)").matches;
+try {
+  night = JSON.parse(localStorage.getItem("lab.dark")) ?? night;
+} catch {}
+darkMode(night);
+$("#night").onclick = () => {
+  darkMode((night = !night));
+  try {
+    localStorage.setItem("lab.dark", JSON.stringify(night));
+  } catch {}
+};
+if (
+  !document.documentElement.hasAttribute("data-offline") &&
+  window.isSecureContext &&
+  "serviceWorker" in navigator
+) {
+  const controlled = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (controlled) $("#refresh").hidden = false;
+  });
+  $("#refresh").onclick = () => location.reload();
+  navigator.serviceWorker
+    .register("./sw.js", { updateViaCache: "none" })
+    .catch(() => {});
+}
 </script>
 </body>
 </html>
