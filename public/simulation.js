@@ -154,6 +154,82 @@ const Sim = (() => {
   const trees = [...catalog.trees, ...catalog.hard];
   const integer = (n, min, max, fallback = min) =>
     Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+  // Community chart 2024-02-29, build unknown, rows 2–10,14,16–21,24,31,40,48,49.
+  // https://www.reddit.com/r/Doodle_Magic/comments/1b2plzg/comment/ksp1jvr/
+  const slots = ["Посох", "Капюшон", "Мантия", "Сапоги", "Ожерелье", "Кольцо"];
+  const ranks = ["Легендарный", "Несравненный", "Мифический"];
+  const gems = [
+    ["Пусто", "none", [0, 0, 0]],
+    ["Крит. шанс", "crit", [5, 6, 7]],
+    ["Урон навыков", "damage", [15, 18, 21]],
+    ["Лёд", "ice", [20, 24, 28]],
+    ["Огонь", "fire", [25, 30, 35]],
+    ["Электричество", "bolt", [20, 24, 28]],
+    ["Ветер", "wind", [16, 20, 24]],
+    ["Перезарядка", "cd", [-5, -6, -7], [1, 2, 3]],
+    ["Крит. урон", "critDamage", [75, 90, 105], [4, 5]],
+    ["Урон по боссу", "boss", [80, 100, 120], [0, 4, 5]],
+    ["Длительность ослаблений", "duration", [30, 40, 50]],
+    ["Шанс обойти срез", "ignore", [50, 60, 70], [0]],
+    ["Лечение за убийство", "heal", [5, 6, 7], [0], " HP"],
+    ["Лечение за волну", "repair", [5, 6, 7], [1, 2, 3]],
+    ["Стена · HP и защита", "hp", [1000, 1200, 1400], null, " HP"],
+    ["Урон в волнах 1–5", "early", [100, 120, 140], [1, 2, 3]],
+    ["Урон при HP цели > 70%", "fresh", [75, 90, 105]],
+    ...[9, 10, 3, 15, 13, 5].map((i) => [
+      trees[i - 1].ru,
+      "spell" + i,
+      [45, 54, 63],
+      i === 13 || i === 5 ? [4, 5] : null,
+    ]),
+  ];
+  function hero(obj) {
+    return {
+      attack: integer(obj.attack, 1, 100000, 100),
+      crit: integer(obj.crit, 0, 100, 10),
+      rampart: integer(obj.rampart, 1, 100),
+      guard: integer(obj.guard, 0, 50),
+      gear: slots.map((_, i) => {
+        const item = obj.gear?.[i];
+        let gem = integer(item?.gem, 0, gems.length - 1);
+        if (gems[gem][3] && !gems[gem][3].includes(i)) gem = 0;
+        return {
+          level: integer(item?.level, 0, 100),
+          gem,
+          rank: integer(item?.rank, 0, 2),
+        };
+      }),
+      pupils: [0, 1].map((i) => ({
+        skill: integer(obj.pupils?.[i]?.skill, 0, obj.hm === true ? 23 : 15),
+        level: integer(obj.pupils?.[i]?.level, 1, 19),
+      })),
+    };
+  }
+  function bonuses(c) {
+    const b = {
+      attack: c.attack,
+      crit: c.crit,
+      damage: 0,
+      cd: 0,
+      critDamage: 65,
+      hp: 900 + (c.rampart - 1) * 60,
+      guard: c.guard,
+      heal: 0,
+      repair: 0,
+      boss: 0,
+      early: 0,
+      fresh: 0,
+      duration: 0,
+      ignore: 0,
+    };
+    for (const { level, gem, rank } of c.gear) {
+      const [, key, values] = gems[gem];
+      b.attack += level;
+      b[key] = (b[key] || 0) + values[rank];
+      if (key === "hp") b.guard += values[rank] / 100;
+    }
+    return b;
+  }
   function config(obj = {}) {
     const hm = obj.hm === true;
     const slots = hm ? integer(obj.slots, 1, 5, 4) : 5;
@@ -162,6 +238,7 @@ const Sim = (() => {
       .slice(0, slots);
     if (!skills.length) skills.push(10);
     return {
+      ...hero(obj),
       hm,
       slots,
       skills,
@@ -253,7 +330,8 @@ const Sim = (() => {
       stats = {},
       trail = [],
       history = [];
-    let wall = 900,
+    const b = bonuses(c);
+    let wall = b.hp,
       maxWall = wall,
       tick = 0,
       wave = 0,
@@ -265,8 +343,23 @@ const Sim = (() => {
     let mobs = [],
       offers = [];
     const skills = c.skills.map((i) => ({ ...params(i, c, chosen), ready: 0 }));
+    c.pupils.forEach(({ skill, level }, i) => {
+      if (skill)
+        skills.push({
+          ...params(skill, { ...c, level: 1 }, []),
+          pupil: i + 1,
+          scale: 0.18 + 0.02 * level,
+          ready: 0,
+        });
+    });
     for (const p of skills)
-      stats[p.i] = { damage: 0, casts: 0, kills: 0, control: 0, blocked: 0 };
+      stats[p.pupil ? "p" + p.pupil : p.i] = {
+        damage: 0,
+        casts: 0,
+        kills: 0,
+        control: 0,
+        blocked: 0,
+      };
     function frame() {
       if (!capture) return;
       frames.push({
@@ -318,9 +411,10 @@ const Sim = (() => {
       });
     }
     function cast(p) {
-      const stat = stats[p.i];
+      const stat = stats[p.pupil ? "p" + p.pupil : p.i];
       stat.casts++;
-      p.ready = tick + p.cooldown;
+      p.ready =
+        tick + Math.max(1, Math.round((p.cooldown * (100 + b.cd)) / 100));
       for (let r = 0; r < p.repeat; r++) {
         let count = 0;
         for (const m of mobs) {
@@ -330,10 +424,22 @@ const Sim = (() => {
           const resist = m.e.resistance[elementsBySchool[schools[p.i]]] || 0;
           const raw =
             ((p.hit * (p.power + (first ? p.first : p.splash))) / 100) *
-            (random() < 0.1 ? 1.65 : 1) *
+            (p.scale || 1) *
+            (b.attack / 100) *
+            (1 +
+              (b.damage +
+                (b[schools[p.i]] || 0) +
+                (b["spell" + p.i] || 0) +
+                (m.boss ? b.boss : 0) +
+                (wave <= 5 ? b.early : 0) +
+                (m.hp > m.max * 0.7 ? b.fresh : 0)) /
+                100) *
+            (random() < b.crit / 100 ? 1 + b.critDamage / 100 : 1) *
             (tick < m.vulnerable ? 1.25 : 1);
           const potential = Math.round(
-            raw * (1 - c.reduction / 100) * (1 - resist / 100),
+            raw *
+              (1 - c.reduction / 100) *
+              (b.ignore && random() < b.ignore / 100 ? 1 : 1 - resist / 100),
           );
           const dealt = m.shield ? 0 : Math.min(m.hp, potential);
           if (m.shield) m.shield--;
@@ -347,6 +453,7 @@ const Sim = (() => {
           if (m.hp === 0) {
             kills++;
             stat.kills++;
+            wall = Math.min(maxWall, wall + b.heal);
             continue;
           }
           if (!dealt) continue;
@@ -354,7 +461,14 @@ const Sim = (() => {
           if (random() > p.chance) continue;
           for (const mode of ["FREEZE", "STUN", "SLOW", "PUSH"]) {
             if (!p[mode] || (!p.deep && m.e.immune.includes(mode))) continue;
-            const len = Math.max(1, Math.round(p[mode] * (m.boss ? 0.45 : 1)));
+            const len = Math.max(
+              1,
+              Math.round(
+                p[mode] *
+                  (mode === "PUSH" ? 1 : 1 + b.duration / 100) *
+                  (m.boss ? 0.45 : 1),
+              ),
+            );
             if (mode === "PUSH") m.y = Math.max(0, m.y - len * p.push * 0.008);
             else {
               const k = mode === "SLOW" ? "slow" : "stop";
@@ -384,7 +498,11 @@ const Sim = (() => {
             if (m.y >= 1) {
               wall = Math.max(
                 0,
-                wall - Math.round(m.e.impact * (1 + c.stage * 0.05)),
+                wall -
+                  Math.max(
+                    0,
+                    Math.round(m.e.impact * (1 + c.stage * 0.05)) - b.guard,
+                  ),
               );
               escaped++;
               m.hp = 0;
@@ -395,6 +513,10 @@ const Sim = (() => {
         if (!wall || (!mobs.length && next === count)) break;
       }
       if (mobs.length && wall) wall = 0;
+      if (wall && b.repair) {
+        wall = Math.min(maxWall, wall + Math.round((maxWall * b.repair) / 100));
+        if (capture) frames.at(-1).wall = wall;
+      }
       history.push({ wave, tick, wall, kills, damage });
       if (!wall) break;
       if (wave === c.waves || chosen.length >= c.limit) continue;
@@ -410,7 +532,8 @@ const Sim = (() => {
       decisions.push({ tick, offers, pick });
       chosen.push(pick);
       offers = [];
-      for (const p of skills) Object.assign(p, params(p.i, c, chosen));
+      for (const p of skills)
+        if (!p.pupil) Object.assign(p, params(p.i, c, chosen));
     }
     return {
       wall,
@@ -431,6 +554,10 @@ const Sim = (() => {
     };
   }
   return {
+    slots,
+    ranks,
+    gems,
+    bonuses,
     names,
     trees,
     spells,

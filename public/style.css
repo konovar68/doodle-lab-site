@@ -1425,3 +1425,27 @@ a.benefit:hover {
     font-size: 11px;
   }
 }
+.studio .stat button {
+  overflow-wrap: anywhere;
+  min-width: 40px;
+}
+.studio .sheet details {
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+}
+.studio summary {
+  cursor: pointer;
+  font-weight: 750;
+}
+.studio .sheet + .sheet,
+.studio .sheet + .labgrid {
+  margin-top: 16px;
+}
+.studio .sheet label + button,
+.studio .sheet label + .btn {
+  margin-top: 12px;
+}
+.studio .sheet a {
+  color: var(--purple);
+  font-weight: 750;
+}

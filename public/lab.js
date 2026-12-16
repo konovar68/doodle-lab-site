@@ -39,7 +39,7 @@ const Lab = (() => {
     `<button type="button" class="${cls}" data-act="${action}">${title}</button>`;
   const each = (s, f) => main.querySelectorAll(s).forEach(f);
   const skillList = () => Sim.trees.slice(0, c.hm ? 23 : 15);
-  const tabs = { lab: "Бой" };
+  const tabs = { lab: "Бой", hero: "Герой" };
   function change(v) {
     c = Sim.config({ ...c, ...v });
     save("active", c);
@@ -50,7 +50,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 4.0</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 4.1</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -265,11 +265,179 @@ const Lab = (() => {
  )
    .map(
      ([i, v]) =>
-       `<tr><td>${tree(i).ru}</td><td>${v.damage}</td><td>${((10 * v.damage) / r.tick).toFixed(1)}</td><td>${v.kills}</td><td>${v.control}</td></tr>`,
+       `<tr><td>${i.startsWith("p") ? "Ученик " + i[1] + " · " + tree(c.pupils[+i[1] - 1].skill).ru : tree(i).ru}</td><td>${v.damage}</td><td>${((10 * v.damage) / r.tick).toFixed(1)}</td><td>${v.kills}</td><td>${v.control}</td></tr>`,
    )
    .join("")}</tbody></table></div>
  <small>Контроль — число наложенных эффектов. Остановки суммарно по целям · ${(r.stopped / 10).toFixed(1)} с.</small>
  <details><summary>Волны и карты</summary>${r.history.map((h) => `<p>${h.wave} · ${h.wall} HP · ${h.damage} урона · ${r.decisions.find((d) => d.tick === h.tick)?.pick ? Sim.card(r.decisions.find((d) => d.tick === h.tick).pick).ru : "—"}</p>`).join("")}</details></section>`;
+  }
+  const builds = () => {
+    const v = read("builds", []);
+    return Array.isArray(v)
+      ? v.filter((x) => x?.c && typeof x.name === "string").slice(0, 12)
+      : [];
+  };
+  const scanBox = () =>
+    `<label>Текст со скриншота<textarea id="scan" rows="3" maxlength="6000" placeholder="Атака 120, Крит 15%"></textarea></label>${location.hostname === "doodlelab.invalid" && location.pathname === "/ocr" ? '<a class="btn" href="lab-ocr://pick">Выбрать скриншот</a>' : "<small>Вставьте распознанный текст. Загрузка фото доступна в полной версии Android.</small>"}`;
+  function hero(code) {
+    const b = Sim.bonuses(c),
+      list = builds();
+    let shared = null;
+    try {
+      if (code && code.length < 3000) {
+        const v = JSON.parse(
+          atob(code.replaceAll("-", "+").replaceAll("_", "/")),
+        );
+        if (v?.skills?.length) shared = Sim.config(v);
+      }
+    } catch {}
+    shell(
+      "hero",
+      `${code ? `<section class="sheet">${shared ? `<h2>Билд по ссылке</h2><p>Этап ${shared.stage} · ${shared.skills.map((i) => tree(i).ru).join(" + ")}</p>${btn("use", "Применить", "btn")}` : "Ссылка повреждена."}</section>` : ""}
+    <div class="labgrid"><div>
+    <section class="sheet"><div class="sub"><h2>Маг и стена</h2><a href="#lab">К бою →</a></div>
+    <div class="fields">${num("attack", "Базовая атака", 1, 100000)}${num("crit", "Крит. шанс, %", 0, 100)}${num("rampart", "Ур. стены · 1–100", 1, 100)}${num("guard", "Броня · 0–50", 0, 50)}</div>
+    <div class="stat">Атака <b>${b.attack}</b></div><div class="stat">Крит. шанс <b>${Math.min(100, b.crit)}%</b></div><div class="stat">Стена <b>${b.hp} HP · броня ${b.guard}</b></div>
+    <details><summary>Импорт параметров</summary>${scanBox()}${btn("scan", "Проверить")}<div id="preview"></div></details>
+    </section>
+    <section class="sheet"><div class="sub"><h2>Экипировка</h2><a href="#gems">Самоцветы →</a></div>
+    <p>Одна ячейка на предмет. Уровень добавляет 1 к атаке. Каждый уровень стены после первого даёт 60 HP. Броня вычитается из удара. Это правила лаборатории.</p>
+    ${c.gear
+      .map(
+        ({ level, gem, rank }, i) =>
+          `<details ${openSlots.has(i) ? "open" : ""} data-slot="${i}"><summary>${Sim.slots[i]} · ${level} &nbsp; ${gem ? esc(gemName(gem, rank)) : "＋"}</summary><div class="fields">${num("gear." + i + ".level", "Уровень", 0, 100, level)}${select(
+            "gear." + i + ".rank",
+            "Редкость",
+            Sim.ranks.map((v, k) => [k, v]),
+            rank,
+          )}</div>${select(
+            "gear." + i + ".gem",
+            "Камень",
+            Sim.gems
+              .map((g, k) => [k, gemName(k, rank)])
+              .filter(([k]) => !Sim.gems[k][3] || Sim.gems[k][3].includes(i)),
+            gem,
+          )}</details>`,
+      )
+      .join("")}
+    <small>Значения камней · <a href="https://www.reddit.com/r/Doodle_Magic/comments/1b2plzg/comment/ksp1jvr/">таблица сообщества 29.02.2024</a>. Версия игры неизвестна.</small></section></div>
+    <div><section class="sheet"><h2>Ученики</h2><p>Атакуют отдельно без карт. Множитель урона модели от 20% до 56%.</p>
+    ${c.pupils.map(({ skill, level }, i) => `<div class="fields">${select("pupils." + i + ".skill", "Ученик " + (i + 1), [[0, "Нет"], ...skillList().map((t) => [t.source, t.ru])], skill)}${num("pupils." + i + ".level", "Уровень · 1–19", 1, 19, level)}</div>`).join("")}</section>
+    <section class="sheet"><h2>Мои билды · ${list.length}/12</h2><p>${c.skills.map((i) => tree(i).ru).join(" · ")}</p>
+    <label>Название<input id="buildname" maxlength="40" placeholder="Этап ${c.stage}"></label>
+    ${btn("save", "Сохранить", "btn")} ${btn("share", "Ссылка")}<div id="output" role="status"></div>
+    ${list.map(({ name }, i) => `<div class="stat"><button data-load="${i}">${esc(name)}</button><button data-del="${i}" aria-label="Удалить ${esc(name)}">×</button></div>`).join("")}
+    <small>Сохранение на устройстве. В ссылке только числовые параметры и режим.</small></section></div></div>`,
+    );
+    if (shared)
+      $("[data-act=use]").onclick = () => {
+        change(shared);
+        location.hash = "hero";
+      };
+    each(
+      "[data-option]",
+      (el) =>
+        (el.onchange = () => {
+          if (!el.value || !el.checkValidity()) {
+            el.value = el.defaultValue;
+            return;
+          }
+          const [k, i, key] = el.dataset.option.split(".");
+          if (i === undefined) change({ [k]: +el.value });
+          else
+            change({
+              [k]: c[k].map((item, j) =>
+                j === +i ? { ...item, [key]: +el.value } : item,
+              ),
+            });
+          openSlots = new Set(
+            [...main.querySelectorAll("[data-slot][open]")].map(
+              (e) => +e.dataset.slot,
+            ),
+          );
+          hero();
+        }),
+    );
+    $("[data-act=save]").onclick = () => {
+      if (list.length === 12) {
+        $("#output").textContent = "Удалите один из билдов.";
+        return;
+      }
+      if (
+        save("builds", [
+          { name: $("#buildname").value.trim() || "Этап " + c.stage, c },
+          ...list,
+        ])
+      )
+        hero();
+      else $("#output").textContent = "Хранилище недоступно.";
+    };
+    $("[data-act=share]").onclick = () => {
+      const link =
+        "https://konovar68.github.io/doodle-lab-site/#hero/" +
+        btoa(JSON.stringify(c))
+          .replaceAll("+", "-")
+          .replaceAll("/", "_")
+          .replace(/=+$/, "");
+      $("#output").innerHTML =
+        "<label>Скопируйте ссылку<input readonly></label>";
+      const field = $("#output input");
+      field.value = link;
+      field.select();
+      navigator.clipboard?.writeText(link).catch(() => {});
+    };
+    each(
+      "[data-load]",
+      (el) =>
+        (el.onclick = () => {
+          change(list[+el.dataset.load].c);
+          hero();
+        }),
+    );
+    each(
+      "[data-del]",
+      (el) =>
+        (el.onclick = () => {
+          if (
+            confirm("Удалить билд?") &&
+            save(
+              "builds",
+              list.filter((_, i) => i !== +el.dataset.del),
+            )
+          )
+            hero();
+        }),
+    );
+    $("[data-act=scan]").onclick = () => {
+      const text = $("#scan").value,
+        v = {};
+      const atk = +text.match(/(?:атака|attack|atk)[\s:+=]*(\d{1,6})/i)?.[1],
+        crit = +text.match(
+          /(?:крит|crit)(?:\.|ический)?(?: шанс| rate)?[\s:+=]*(\d{1,3})/i,
+        )?.[1];
+      if (atk > 0 && atk <= 100000) v.attack = atk;
+      if (crit >= 0 && crit <= 100) v.crit = crit;
+      $("#preview").innerHTML = Object.keys(v).length
+        ? `Атака ${v.attack ?? "—"} · Крит ${v.crit ?? "—"} ${btn("accept", "Применить")}`
+        : "Не найдены атака или шанс крита.";
+      if ($("[data-act=accept]"))
+        $("[data-act=accept]").onclick = () => {
+          change(v);
+          hero();
+        };
+    };
+  }
+  let openSlots = new Set();
+  function gemName(k, r) {
+    const [name, key, values, , unit] = Sim.gems[k];
+    return k
+      ? name +
+          " " +
+          (values[r] > 0 ? "+" : "") +
+          values[r] +
+          (unit || "%") +
+          (key === "hp" ? " / −" + values[r] / 100 : "")
+      : name;
   }
   function battle() {
     shell(
@@ -363,5 +531,5 @@ const Lab = (() => {
         }),
     );
   }
-  return { battle, dispose };
+  return { hero, battle, dispose };
 })();

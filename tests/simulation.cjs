@@ -28,3 +28,15 @@ for (let i = 1; i <= 23; i++) {
   );
 }
 console.log("Deterministic battles, choices, stats and Hard Mode passed");
+const equipped = Sim.config({
+  ...c,
+  gear: [{ level: 6, gem: 11, rank: 2 }, { gem: 8 }, { gem: 14, rank: 1 }],
+  pupils: [{ skill: 5, level: 5 }, { skill: 1 }],
+});
+assert.equal(equipped.gear[1].gem, 0);
+assert.equal(Sim.bonuses(equipped).ignore, 70);
+assert.equal(Sim.bonuses(equipped).guard, 12);
+const team = Sim.run(equipped);
+assert.equal(team.maxWall, 2100);
+assert(team.stats.p1.damage > 0 && team.stats.p2.damage > 0);
+assert.deepEqual(Sim.config(equipped), equipped);
