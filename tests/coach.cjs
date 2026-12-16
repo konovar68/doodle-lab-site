@@ -719,3 +719,9 @@ assert.equal(A.matchup(6, 15), "Слабость");
   assert.equal(A.stageSets(Sim.config(), [1, 2, 20], [20], 2).length, 0);
   assert.equal(A.stageSets(c, [1, 2], [3], 1).length, 0);
 }
+{
+  assert.equal(A.reserve({ books: 11 }, 25).books, 8);
+  assert.equal(A.reserve({ coins: 1555 }, 100).coins, 0);
+  assert.equal(A.reserve({ coins: 1555 }, 0).coins, 1555);
+  assert.equal(A.jewelOptions(Sim.config(), {}).length, 0);
+}

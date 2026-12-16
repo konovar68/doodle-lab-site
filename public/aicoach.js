@@ -2217,7 +2217,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 77.0 · " + title,
+      "Doodle AI Coach 78.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2340,7 +2340,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 77.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 78.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2356,7 +2356,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-77.0.txt",
+            "Doodle-Coach-78.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -7015,6 +7015,322 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { stageSets });
+
+  function reserve(wallet, percent) {
+    const w = Planner.budget(wallet);
+    return Object.fromEntries(
+      Object.entries(w).map(([k, v]) => [
+        k,
+        v - Math.ceil((v * percent) / 100),
+      ]),
+    );
+  }
+  function jewelOptions(c, stock) {
+    const used = Planner.equipped(c.gear),
+      items = Planner.stock(stock).filter((x) => x.qty > (used[x.id] || 0));
+    const result = [];
+    c.gear.forEach((g, i) => {
+      const slots = [g.gem ? g.gem * 3 + g.rank : 0, ...(g.more || [])];
+      slots.forEach((previous, n) => {
+        for (const item of items)
+          if (
+            item.id !== previous &&
+            GemBook.available(item.gem, i, item.rank)
+          ) {
+            result.push({
+              i,
+              n,
+              previous,
+              item,
+              build: Expedition.socket(c, { i, n }, item.id),
+            });
+          }
+      });
+    });
+    return result;
+  }
+  async function economize(env, percent, check) {
+    const stock = { ...env.read("inventory", {}), ...env.stock },
+      all = Planner.budget(env.read("wallet", {}));
+    const start = reserve(all, percent);
+    let balance = start,
+      build = env.c,
+      steps = [];
+    const test = (c) =>
+      Planner.evaluate(
+        { ...c, seed: 1 + ((env.c.seed + 7845) % 99990000) },
+        12,
+      );
+    const base = test(build);
+    let current = base;
+    const text = [
+      "Сейчас · " + score(base),
+      "Доступно с учётом резерва · " + walletText(start),
+    ];
+    const fmt = (id) =>
+      id
+        ? env.gemName(Math.floor(id / 3), id % 3) + " · " + Sim.ranks[id % 3]
+        : "пусто";
+    const pupils = Ultimate.roster(env.read("roster", [])).filter(
+      (p) => build.hm || p.skill <= 15,
+    );
+    const teams = Ultimate.pairs(pupils, build.hm);
+    if (pupils.length === 1) teams.push(pupils);
+    const free = [
+      ...teams.map((team) => ({
+        name:
+          "Ученики · " +
+          team.map((p) => p.name + " (" + spell(p.skill) + ")").join(" + "),
+        build: Sim.config({ ...build, pupils: team }),
+      })),
+      ...jewelOptions(build, stock).map((x) => ({
+        name:
+          Sim.slots[x.i] +
+          " · ячейка " +
+          (x.n + 1) +
+          " · " +
+          fmt(x.previous) +
+          " → " +
+          fmt(x.item.id),
+        build: x.build,
+      })),
+    ];
+    const unique = new Set();
+    let checked = 0;
+    for (let step = 0; step < 4; step++) {
+      const candidates =
+        step === 0
+          ? free
+          : Planner.offers(build, balance).filter((x) => x.affordable);
+      if (step === 0 && !candidates.length)
+        text.push(
+          "Нет свободных замен. Добавьте инвентарь или запасных учеников.",
+        );
+      const rank = [];
+      for (const [i, x] of candidates.entries()) {
+        if (
+          !(i % 5) &&
+          !(await check(
+            "Шаг " + (step + 1) + " · " + (i + 1) + " / " + candidates.length,
+          ))
+        )
+          return;
+        const key = Planner.encode(x.build);
+        if (unique.has(key)) continue;
+        unique.add(key);
+        checked++;
+        const expense = Object.entries(x.cost || {}).reduce(
+          (s, [k, v]) => s + v / Math.max(1, start[k]),
+          0,
+        );
+        rank.push({ ...x, expense, pre: Planner.evaluate(x.build, 2) });
+      }
+      const finalists = rank
+        .sort((a, b) => Planner.compare(a.pre, b.pre) || a.expense - b.expense)
+        .slice(0, 6);
+      for (const x of finalists) {
+        if (!(await check("Проверка · " + x.name))) return;
+        x.after = test(x.build);
+      }
+      const best = finalists.sort(
+        (a, b) =>
+          b.after.wins - a.after.wins ||
+          Math.round(100 * b.after.wall) - Math.round(100 * a.after.wall) ||
+          a.expense - b.expense ||
+          Planner.compare(a.after, b.after),
+      )[0];
+      if (!best || !significant(best.after, current)) {
+        if (step === 0) continue;
+        break;
+      }
+      const reason = best.cost ? walletText(best.cost) : "без затрат";
+      steps.push(best.name + " · " + reason + " · " + score(best.after));
+      build = best.build;
+      balance = best.remaining || balance;
+      current = best.after;
+    }
+    const left = Object.fromEntries(
+      Object.keys(all).map((k) => [k, all[k] - start[k] + balance[k]]),
+    );
+    return {
+      steps,
+      left,
+      build,
+      text: [
+        ...text,
+        "Проверено вариантов · " + checked,
+        ...(steps.length
+          ? steps.map((x, i) => i + 1 + ". " + x)
+          : ["Убедительного преимущества нет. Сохраните ресурсы."]),
+        "Останется с резервом · " + walletText(left),
+      ],
+    };
+  }
+  function accountTool(env, key, title, body, button, calculate, present) {
+    const box = document.createElement("details");
+    box.id = "ai" + key;
+    box.innerHTML = `<summary>${title}</summary>${body}<button data-start>${button}</button><button data-stop hidden>Остановить</button><small role="status"></small><div data-answer></div>`;
+    env.$("Dashboard").append(box);
+    let revision = 0;
+    const q = (s) => box.querySelector(s),
+      go = q("[data-start]"),
+      stop = q("[data-stop]"),
+      out = q("[data-answer]"),
+      status = q("[role=status]");
+    const clear = () => {
+      revision++;
+      out.replaceChildren();
+      status.textContent = "";
+      go.disabled = false;
+      stop.hidden = true;
+    };
+    const before = env.syncTools;
+    env.syncTools = () => {
+      before?.();
+      clear();
+    };
+    stop.onclick = clear;
+    box.oninput = clear;
+    go.onclick = async () => {
+      clear();
+      const token = revision;
+      go.disabled = true;
+      stop.hidden = false;
+      const valid = () => token === revision && box.isConnected;
+      try {
+        const result = await calculate(q, async (message) => {
+          if (!valid()) return false;
+          status.textContent = message;
+          await new Promise((ok) => setTimeout(ok, 1));
+          return valid();
+        });
+        if (valid() && result) {
+          status.textContent = "";
+          present(result, out);
+        }
+      } catch (err) {
+        if (valid())
+          status.textContent =
+            "Не удалось завершить расчёт. Проверьте параметры.";
+        console.error(err);
+      } finally {
+        if (valid()) {
+          go.disabled = false;
+          stop.hidden = true;
+        }
+      }
+    };
+    return box;
+  }
+  stages.push({
+    setup(env) {
+      accountTool(
+        env,
+        "Economy",
+        "Экономная прокачка",
+        "<p>Сначала одна бесплатная замена камня или пары учеников. Затем до трёх последовательных покупок. При равном числе побед и близком HP предпочтение у меньшей доли затрат. Расчёт не списывает ресурсы.</p><p><a href='#inventory'>Запас камней</a> · <a href='#school'>Ученики</a> · <a href='#advisor'>Бюджет</a></p><label>Оставить в запасе<select><option value='0'>0%</option><option value='25' selected>25%</option><option value='50'>50%</option><option value='100'>Только бесплатные замены</option></select></label>",
+        "Сравнить расходы",
+        (q, check) => economize(env, +q("select").value, check),
+        (x, out) => {
+          out.innerHTML =
+            lines(x.text.map(env.esc)) +
+            (x.steps.length
+              ? `<a href="#hero/${Planner.encode(x.build)}">Открыть итоговую сборку</a>`
+              : "");
+        },
+      );
+    },
+  });
+  Object.assign(api, { reserve, jewelOptions, economize });
+
+  async function pupilRoute(c, people, books, check) {
+    const first = Sim.config({ ...c, pupils: people }),
+      before = Planner.evaluate(c, 12);
+    let build = first,
+      balance = books;
+    const route = [],
+      start = Planner.evaluate(first, 12);
+    let prev = start;
+    while (route.length < 6) {
+      if (!(await check("Шаг " + (route.length + 1)))) return;
+      const options = Planner.offers(build, Planner.budget({ books: balance }))
+        .filter((x) => x.cost.books && x.affordable)
+        .map((x) => ({ ...x, result: Planner.evaluate(x.build, 12) }));
+      if (!options.length) break;
+      const best = options.sort(
+        (a, b) =>
+          Planner.compare(a.result, b.result) || a.cost.books - b.cost.books,
+      )[0];
+      if (!significant(best.result, prev)) break;
+      balance -= best.cost.books;
+      route.push(
+        best.name + " · книг " + best.cost.books + " · " + score(best.result),
+      );
+      prev = best.result;
+      build = best.build;
+    }
+    return { before, start, build, balance, route };
+  }
+  stages.push({
+    setup(env) {
+      const form = accountTool(
+        env,
+        "Duo",
+        "Конструктор учеников",
+        `<p>Проверьте сочетание двух навыков. Для нового навыка таланты не переносятся. Проверяем следующие шесть шагов по одному. Останавливаемся при нехватке книг или отсутствии заметной выгоды.</p><div data-team></div>
+ <label>Доступно книг<input type="number" min="0" max="9999999" step="1" value="${Planner.budget(env.read("wallet", {})).books}"></label>`,
+        "Сравнить пару и порядок прокачки",
+        async (q, check) => {
+          const people = env.c.pupils.map((p, i) => {
+            const skill = +q('[data-p="' + i + '"]').value,
+              level = +q('[data-l="' + i + '"]').value;
+            return {
+              skill,
+              level,
+              talents: p.skill === skill ? p.talents : [],
+            };
+          });
+          if (
+            ![...form.querySelectorAll("input")].every((x) =>
+              x.reportValidity(),
+            )
+          )
+            return;
+          return pupilRoute(
+            env.c,
+            people,
+            +q("label>input[type=number]:not([data-l])").value,
+            check,
+          );
+        },
+        (r, out) => {
+          out.innerHTML =
+            lines([
+              "Текущая пара · " + score(r.before),
+              "Новая пара · " + score(r.start),
+              ...(r.route.length ? r.route : ["Пока не тратьте книги."]),
+              "Останется книг · " + r.balance,
+            ]) +
+            `<a href="#hero/${Planner.encode(r.build)}">Открыть вариант</a>`;
+        },
+      );
+      const refresh = () => {
+        form.querySelector("[data-team]").innerHTML = env.c.pupils
+          .map(
+            (p, i) =>
+              `<div class="fields"><label>Ученик ${i + 1}<select data-p="${i}">${options(["Нет", ...Sim.trees.filter((t) => env.c.hm || t.source <= 15).map((t) => t.ru)], p.skill)}</select></label><label>Шаг<input required type="number" min="0" max="19" data-l="${i}" value="${p.level}"></label></div>`,
+          )
+          .join("");
+      };
+      const prev = env.syncTools;
+      env.syncTools = () => {
+        prev?.();
+        refresh();
+      };
+      refresh();
+    },
+  });
+  Object.assign(api, { pupilRoute });
 
   return api;
 })();
