@@ -1,4 +1,4 @@
-// Doodle Lab 15.5 • independent experimental model, 2026-12-16.
+// Doodle Lab 16.0 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -399,6 +399,15 @@ const Sim = (() => {
     });
     return effects;
   }
+  const expand = (gear) =>
+    gear.flatMap((g) => [
+      g,
+      ...(g.more || []).map((id) => ({
+        level: 0,
+        gem: Math.floor(id / 3),
+        rank: id % 3,
+      })),
+    ]);
   function hero(obj) {
     return {
       attack: integer(obj.attack, 1, 100000, 100),
@@ -407,10 +416,22 @@ const Sim = (() => {
       guard: integer(obj.guard, 0, 50),
       gear: slots.map((_, i) => {
         const item = obj.gear?.[i];
+        const more = Array.isArray(item?.more)
+          ? item.more
+              .filter(
+                (id) =>
+                  Number.isInteger(id) &&
+                  id >= 3 &&
+                  id < 3 * gems.length &&
+                  GemBook.available(Math.floor(id / 3), i, id % 3),
+              )
+              .slice(0, 5)
+          : [];
         let gem = integer(item?.gem, 0, gems.length - 1);
         const rank = integer(item?.rank, 0, 2);
         if (!GemBook.available(gem, i, rank)) gem = 0;
         return {
+          ...(more.length ? { more } : {}),
           level: integer(item?.level, 0, 200),
           gem,
           rank,
@@ -448,7 +469,7 @@ const Sim = (() => {
       duration: 0,
       ignore: 0,
     };
-    for (const { level, gem, rank } of c.gear) {
+    for (const { level, gem, rank } of expand(c.gear)) {
       const [, key, values] = gems[gem];
       b.attack += level;
       b[key] = (b[key] || 0) + values[rank];
@@ -1469,6 +1490,7 @@ const Sim = (() => {
     slots,
     ranks,
     gems,
+    expand,
     bonuses,
     talents,
     talentEffects,

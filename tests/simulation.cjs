@@ -712,3 +712,12 @@ for (const t of Sim.trees)
     visited++;
   }
 console.log("Inspected", visited, "nodes in", Sim.trees.length, "trees");
+
+const many = Sim.config({ gear: [{ more: [-1, 0, 3, 3, 3, 3, 3, 3, 9999] }] });
+assert.deepEqual(Plan.decode(Plan.encode(many)), many);
+assert.equal(Plan.equipped(many.gear)[3], 5);
+assert.equal(Sim.bonuses(many).crit, many.crit + 25);
+assert.deepEqual(
+  U.parseGems("#2 legendary x3\n№2 Легендарный ×4\n#1 unknown 1"),
+  { 3: 7 },
+);

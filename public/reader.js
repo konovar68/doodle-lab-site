@@ -3,7 +3,7 @@ const Reader = (() => {
   const picker = () =>
     document.documentElement.hasAttribute("data-offline")
       ? "<small>Вставьте текст со скриншота. Автораспознавание доступно на сайте и в полном APK.</small>"
-      : `<label class="file">Выбрать скриншот<input type="file" accept="image/png,image/jpeg,image/webp" id="scanFile"></label><small id="ocrStatus" role="status">Фото обрабатывается на устройстве. При первом запуске загрузятся языковые модели и движок, около 12 МБ.</small>`;
+      : `<label class="file">Выбрать скриншот<input type="file" accept="image/png,image/jpeg,image/webp" multiple id="scanFile"></label><small id="ocrStatus" role="status">Фото обрабатывается на устройстве. При первом запуске загрузятся языковые модели и движок, около 12 МБ.</small>`;
   async function recognize(file, status) {
     if (file.size > 15 * 1024 * 1024)
       throw Error("Размер файла превышает 15 МБ");
@@ -50,7 +50,20 @@ const Reader = (() => {
     input.disabled = true;
     status.textContent = "Подготовка распознавания…";
     try {
-      const value = await recognize(input.files[0], status);
+      if (input.files.length > 8) {
+        status.textContent = "Выберите до восьми файлов.";
+        return;
+      }
+      const batch = [];
+      for (const file of input.files) {
+        if (!box.isConnected) return;
+        batch.push(await recognize(file, status));
+      }
+      const value = batch.join("\n");
+      if (value.length > box.maxLength && box.maxLength > 0) {
+        status.textContent = "Слишком много текста. Выберите меньше снимков.";
+        return;
+      }
       if (!box.isConnected) return;
       if (
         old !== box.value ||

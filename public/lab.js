@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 15.5</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 16.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -388,7 +388,7 @@ const Lab = (() => {
     <details><summary>Импорт параметров</summary><a href="#scan">Распознать вещи и учеников →</a>${scanBox()}${btn("scan", "Проверить")}<div id="preview"></div></details>
     </section>
     <section class="sheet"><div class="sub"><h2>Экипировка</h2><a href="#equipment">Стоимость →</a><a href="#gems">Самоцветы →</a></div>
-    <p>Одна ячейка на предмет. Уровень добавляет 1 к атаке. Каждый уровень стены после первого даёт 60 HP. Броня вычитается из удара. Это правила лаборатории.</p>
+    <p><a href="#sockets">Дополнительные ячейки →</a> Уровень добавляет 1 к атаке. Каждый уровень стены после первого даёт 60 HP. Броня вычитается из удара. Это правила лаборатории.</p>
     ${c.gear
       .map(
         ({ level, gem, rank }, i) =>
@@ -806,7 +806,17 @@ const Lab = (() => {
       91: "Есть",
     };
     const lowerData = (id, r) =>
-      r === 6 ? epic[id] : r === 5 && id === 48 ? "3 HP" : null;
+      id === 1 && r >= 5
+        ? r === 5
+          ? "Атака +30"
+          : "Атака +50"
+        : id === 52 && r === 5
+          ? "Урон −60%, залп +1"
+          : r === 6
+            ? epic[id]
+            : r === 5 && id === 48
+              ? "3 HP"
+              : null;
     const lowerSource = (r) =>
       r === 5 ? "1o3ncnz/comment/nn74yrz" : "1awd2oc";
     const noteKey = (id) => "gemNote." + id + "." + rank();
@@ -850,7 +860,7 @@ const Lab = (() => {
       <small>Для четырёх младших редкостей известны только отдельные наблюдения. При выборе такой редкости можно записать свой эффект. Записи хранятся на устройстве и не участвуют в расчёте.</small><small>Выберите предмет, чтобы примерить камень. Прочерк означает, что в таблице нет значения.</small>
       <details><summary>Источники и правила расчёта</summary>
       <p>Таблицы игроков от 29.02.2024 · <a href="${pages[0]}">№ 1–66 ↗</a> и <a href="${pages[1]}">№ 67–99 ↗</a>. Версия игры неизвестна. Номера относятся к строкам таблиц.</p>
-      <p>В лаборатории на каждом предмете одна ячейка. Одинаковые бонусы суммируются. Для разных усилений урона доступен выбор в разделе <a href="#calibrate">«Сверка»</a>. Например, при +20% и +30% удар в 100 единиц даст 150 или 156. Шансы контроля проверяются на каждом попадании с уроном. Эти правила экспериментальные.</p></details></section>
+      <p><a href="#sockets">Дополнительные ячейки →</a> Одинаковые бонусы суммируются. Для разных усилений урона доступен выбор в разделе <a href="#calibrate">«Сверка»</a>. Например, при +20% и +30% удар в 100 единиц даст 150 или 156. Шансы контроля проверяются на каждом попадании с уроном. Эти правила экспериментальные.</p></details></section>
       <section id="tryGem" class="sheet" hidden></section>
       <div class="jewelLine"><b id="foundGems" role="status"></b><a href="#hero">К экипировке →</a></div>
       <div id="gemlist"></div></section>`;
@@ -865,7 +875,7 @@ const Lab = (() => {
       <div><small>№ ${g.id} · ${g.skill ? `<a href="#skill/${g.skill}">${tree(g.skill).ru}</a>` : g.group}</small><h2><a href="#gems/${g.id}">${g.name}</a></h2></div>
       <button data-star="${g.id}" aria-pressed="${favorites.has(g.id)}" aria-label="В избранное · ${g.name}">${icon("bookmark", 20)}</button></div>
       <p>${g.detail}</p><small class="gemSlots">${g.parts ? g.parts.map((i) => slots[i]).join(" · ") : "Все предметы"}</small>
-      ${rank() >= 3 ? `<div class="kit"><b>${lower[rank() - 3]} · ${lowerData(g.id, rank()) || "Нет данных"}</b> ${lowerData(g.id, rank()) ? `<a href="https://www.reddit.com/r/Doodle_Magic/comments/${lowerSource(rank())}/">Игрок · ${rank() === 5 ? "05.11.2025" : "21.02.2024"}</a>` : ""}<label>Моя подсказка<input maxlength="120" data-personal="${g.id}" value="${esc(read(noteKey(g.id), ""))}"></label></div>` : ""}
+      ${rank() >= 3 ? `<div class="kit"><b>${lower[rank() - 3]} · ${lowerData(g.id, rank()) || "Нет данных"}</b> ${lowerData(g.id, rank()) ? `<a href="https://www.reddit.com/r/Doodle_Magic/comments/${g.id === 1 ? "1b0tdiu/comment/ksa9q5i" : g.id === 52 && rank() === 5 ? "18usy19/comment/kfulb3y" : lowerSource(rank())}/">Игрок · ${g.id === 1 ? "26.02.2024" : g.id === 52 && rank() === 5 ? "01.01.2024" : rank() === 5 ? "05.11.2025" : "21.02.2024"}</a>` : ""}<label>Моя подсказка<input maxlength="120" data-personal="${g.id}" value="${esc(read(noteKey(g.id), ""))}"></label></div>` : ""}
       <div class="rarities">${ranks.map((name, i) => `<div class="r${i} ${rank() === i ? "focusRank" : ""}"><span>${name}</span><b>${value(g, i)}</b></div>`).join("")}</div>
       <div class="jewelBtns"><a href="${g.source}" title="Открыть источник">${usable ? "В модели" : k > 0 ? "Нет значения" : "Справочно"} ↗</a>
       ${slot() >= 0 && usable ? btn("try" + k, "Примерить") + btn("equip" + k, "Надеть", "btn") : ""}</div></article>`;
@@ -1562,6 +1572,8 @@ const Lab = (() => {
     plan,
     context: () => ({
       c,
+      scanBox,
+      gemName,
       change,
       read,
       save,

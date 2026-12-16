@@ -97,7 +97,7 @@ const Planner = (() => {
   }
   function equipped(gear) {
     const counts = {};
-    for (const item of gear)
+    for (const item of Sim.expand(gear))
       if (item.gem) counts[codeOf(item)] = (counts[codeOf(item)] || 0) + 1;
     return counts;
   }
@@ -108,7 +108,7 @@ const Planner = (() => {
       {
         build: {
           ...c,
-          gear: c.gear.map(({ level }) => ({ level, gem: 0, rank: 0 })),
+          gear: c.gear.map((g) => ({ ...g, gem: 0, rank: 0 })),
         },
       },
     ];
@@ -350,7 +350,7 @@ const Planner = (() => {
       c.spatial ? 10 : 6,
       +c.hm,
       c.skills,
-      c.gear.map((g) => [g.level, g.gem, g.rank]),
+      c.gear.map((g) => [g.level, g.gem, g.rank, ...(g.more || [])]),
       c.pupils.map((p) => [p.skill, p.level, p.talents]),
       c.levels,
       fields.map((k) => c[k]),
@@ -386,7 +386,12 @@ const Planner = (() => {
         trial: v[7],
         levels,
         skills,
-        gear: gear.map(([level, gem, rank]) => ({ level, gem, rank })),
+        gear: gear.map(([level, gem, rank, ...more]) => ({
+          level,
+          gem,
+          rank,
+          more,
+        })),
         pupils: pupils.map(([skill, level, talents]) => ({
           skill,
           level,
@@ -646,7 +651,7 @@ const Planner = (() => {
  ${inventory.map((x) => `<div class="stat"><span>${esc(ctx.gemName(x.gem, x.rank))} · ${Sim.ranks[x.rank]} × ${x.qty}</span><button data-sub="${x.id}">Убрать 1</button></div>`).join("") || "Пока пусто"}
  </section><section class="sheet"><h2>Подбор комплекта</h2>
  <p>${c.hm ? "ХМ" : "Обычный"} · этап ${c.stage} · <a href="#lab">Изменить бой →</a></p>
- <p>Только из инвентаря, по одному камню на предмет. На каждом шаге оставляем 12 лучших наборов. Поиск приближённый.</p>
+ <p>Только из инвентаря, меняем первый камень каждого предмета. <a href="#sockets">Дополнительные ячейки</a> закреплены. На каждом шаге оставляем 12 лучших наборов. Поиск приближённый.</p>
  ${btn("solve", "Подобрать", "btn")}<div id="result" aria-live="polite"></div></section></div>`);
       const ranks = () => {
         const g = GemBook.items[+field("gem").value];

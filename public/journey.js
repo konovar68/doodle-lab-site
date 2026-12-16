@@ -293,7 +293,7 @@ const Journey = (() => {
           )
             continue;
           const gear = c.gear.map((g, j) =>
-            j === i ? { level: g.level, gem: x.gem, rank: x.rank } : g,
+            j === i ? { ...g, gem: x.gem, rank: x.rank } : g,
           );
           const test = Planner.evaluate({ ...build, gear }, 10);
           if (Planner.compare(test, base) < 0) keep.add(x.id);
