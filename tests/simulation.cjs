@@ -1069,3 +1069,9 @@ assert.equal(
  assert.equal(journey.decodeProfile("xyz"),null);
  assert.equal(journey.readPost({...issue,body:issue.body+"\nDL60-WIN 1"}).victory,true);
 }
+{
+const split = X.captureWizard("Staff\nLv. 20\n#2 Legendary\nPupil 1\nIcicle\nStep 8\n#2\nLegendary\nx5", frost);
+assert.equal(split.entries.length,4);
+assert.equal(split.stock[3],5);
+assert.equal(X.captureWizard("Staff 20\nStaff 30",frost).entries.length,0);
+}

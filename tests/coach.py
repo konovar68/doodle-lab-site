@@ -137,6 +137,8 @@ with sync_playwright() as pw:
     assert page.input_value("#aiStage")=="57"
 
     page.click("#aiLoadout summary")
+    page.fill("#scan","Staff\nLv. 20\n#2 Legendary\nPupil 1\nIcicle\nStep 8\n#2\nLegendary\nx5")
+    assert page.locator("#aiFields input:checked").count()==5
     page.fill("#scan","Посох ур. 20 №2 Легендарный\nУченик 1 Сосулька шаг 8")
     page.click("#aiParse")
     assert page.locator("#aiFields input").count()==4

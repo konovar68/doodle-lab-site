@@ -441,6 +441,7 @@ const AICoach = (() => {
           run.stopReplay?.();
           run.cancelChat?.();
           run.cancelClip?.();
+          run.stock = env.stock;
           run.c = env.c;
           run.imported = env.imported;
           run.points = measurements(original, run.edits);
@@ -2045,6 +2046,7 @@ const AICoach = (() => {
       const { $, diagnosis: d } = r;
       const key = JSON.stringify([
         d.config,
+        r.stock,
         d.config.skills,
         d.path,
         d.problems,
@@ -2127,7 +2129,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 61.0 · " + title,
+      "Doodle AI Coach 62.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2237,7 +2239,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 61.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 62.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2252,7 +2254,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-61.0.txt",
+            "Doodle-Coach-62.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -2554,7 +2556,10 @@ const AICoach = (() => {
         `<p>Параметры мага, вещи, надетые камни и два ученика. Применяется до ухода со страницы. Пример строки «Посох ур. 20 №2 Легендарный».</p>${scanBox()}<label><input id="aiNet" type="checkbox"> В атаке уже учтена экипировка</label><button id="aiParse">Проверить</button><div id="aiFields"></div><p role="status" id="aiGearStatus">Используется текущий профиль</p><button id="aiRestore" hidden>Вернуть профиль</button>`,
       );
       const input = $("Loadout").querySelector("#scan");
-      input.oninput = () => $("Fields").replaceChildren();
+      input.oninput = () => {
+        $("Fields").replaceChildren();
+        if (input.value.trim()) $("Parse").click();
+      };
       function use(build, labels) {
         env.c = build;
         env.imported = labels.join(", ");
@@ -2564,7 +2569,10 @@ const AICoach = (() => {
         $("Restore").hidden = !labels.length;
         env.refresh?.();
       }
-      $("Restore").onclick = () => use(c, []);
+      $("Restore").onclick = () => {
+        env.stock = null;
+        use(c, []);
+      };
       $("Parse").onclick = () => {
         const { entries, stock, skipped } = Expedition.captureWizard(
           input.value,
@@ -2595,13 +2603,27 @@ const AICoach = (() => {
                   : v;
           return name + " · " + value;
         });
+        const inventory = Object.entries(stock);
+        const include = inventory
+          .map(
+            ([id, n]) =>
+              `<label><input type="checkbox" checked data-stock="${id}"> ${esc(gemName(Math.floor(id / 3), id % 3))} · ${Sim.ranks[id % 3]} × ${n}</label>`,
+          )
+          .join("");
         $("Fields").innerHTML =
-          `<p>Выберите параметры для подстановки. Остальные возьмём из профиля.</p>${names.map((n, i) => `<label><input type="checkbox" checked value="${i}"> ${esc(n)}</label>`).join("") || "Параметры не найдены."}${Object.keys(stock).length || skipped ? '<p>Запасы камней не меняются. Для учёта запасов откройте <a href="#mirror">импорт</a>.</p>' : ""}${names.length ? '<button id="aiApplyGear">Применить для анализа</button>' : ""}`;
+          `<p>Выберите параметры для подстановки. Остальные возьмём из профиля.</p>${names.map((n, i) => `<label><input type="checkbox" checked value="${i}"> ${esc(n)}</label>`).join("") || "Параметры не найдены."}${skipped ? `<p>Повторные строки камней пропущены · ${skipped}</p>` : ""}${include ? "<p>Количество вместе с надетыми. Заменит запас выбранных камней только в этом анализе.</p>" + include : ""}${names.length || inventory.length ? '<button id="aiApplyGear">Применить для анализа</button>' : ""}`;
         if ($("ApplyGear"))
           $("ApplyGear").onclick = () => {
-            const ids = [...$("Fields").querySelectorAll(":checked")].map(
-              (x) => +x.value,
+            const selectedStock = Object.fromEntries(
+              [...$("Fields").querySelectorAll("[data-stock]:checked")].map(
+                (x) => [x.dataset.stock, stock[x.dataset.stock]],
+              ),
             );
+            const ids = [
+              ...$("Fields").querySelectorAll(
+                "input:not([data-stock]):checked",
+              ),
+            ].map((x) => +x.value);
             const chosen = ids.map((i) => entries[i]);
             let patch = Planner.applyFields(c, chosen);
             const attack = chosen.find(([k]) => k === "attack")?.[1];
@@ -2613,10 +2635,17 @@ const AICoach = (() => {
               if (Sim.bonuses(patch).attack !== attack)
                 return env.info("Проверьте итоговую атаку и уровни вещей.");
             }
-            use(
-              patch,
-              ids.map((i) => names[i]),
-            );
+            env.stock = selectedStock;
+            use(patch, [
+              ...ids.map((i) => names[i]),
+              ...Object.keys(env.stock).map(
+                (id) =>
+                  "№" +
+                  GemBook.items[Math.floor(id / 3)].id +
+                  " × " +
+                  env.stock[id],
+              ),
+            ]);
           };
       };
     },
@@ -4175,7 +4204,7 @@ const AICoach = (() => {
         (c, check) =>
           fitKit(
             c,
-            r.read("inventory", {}),
+            { ...r.read("inventory", {}), ...r.stock },
             r.read("roster", []),
             r.gemName,
             check,

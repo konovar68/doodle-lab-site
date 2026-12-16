@@ -1369,8 +1369,13 @@ const Expedition = (() => {
   ];
 
   function captureWizard(raw, c) {
-    const lines = raw
+    // OCR sometimes puts each label, value and rarity on separate lines.
+    const lines = raw.slice(0,6000)
       .normalize("NFKC")
+      .replace(/^(ученик|pupil|apprentice)[ \t]*#?([12])[: \t]*\r?\n([^\r\n]{2,45})\r?\n((?:шаг|step|lv\.?|ур\.?)[ \t]*\d{1,2})[ \t]*$/gim,"$1 $2 $3 $4")
+      .replace(/^(посох|капюшон|мантия|сапоги|ожерелье|кольцо|staff|hood|boots|robe|necklace|ring|wand)[: \t]*\r?\n((?:ур\.?|lv\.?|level)[ \t]*\d{1,3})[ \t]*$/gim,"$1 $2")
+      .replace(/((?:ур\.?|lv\.?|level)[ \t]*\d{1,3})[ \t]*\r?\n(?=(?:No|#)\s*\d{1,2}[ \t]+(?:легендарный|legendary|несравненный|nonpareil|мифический|mythic)[ \t]*$)/gim,"$1 ")
+      .replace(/(?:No|#)[ \t]*([0-9]{1,2})[ \t]*\r?\n(легендарный|legendary|несравненный|nonpareil|мифический|mythic)(?:[ \t]*\r?\n([х×x]\s*\d{1,2}))?/gi,"#$1 $2 $3")
       .replace(/No(?=\s*\d)/g, "#")
       .replace(/[ \t]+/g, " ")
       .split(/\r?\n/)
