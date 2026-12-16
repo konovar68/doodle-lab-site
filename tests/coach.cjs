@@ -82,3 +82,29 @@ assert.deepEqual(
   log.map((e) => e.type),
   ["skill", "wave", "wall"],
 );
+
+const records = (keys) => keys.map((key, at) => ({ key, at, confirmed: true }));
+const ice = A.confirmed(
+  Sim.config({ level: 21 }),
+  records(["10.1", "10.3", "10.4", "10.5", "10.6"]),
+);
+assert.ok(ice.problems.some((t) => t.includes("Измените порядок")));
+assert.equal(
+  A.confirmed(
+    Sim.config({ level: 21 }),
+    records(["10.1", "10.3", "10.4", "10.6", "10.5"]),
+  ).problems.length,
+  0,
+);
+const mock = {
+  c: Sim.config(),
+  offers: records(["s1"]),
+  summary: { clean: [], rows: [] },
+  notes: [],
+};
+assert.deepEqual(A.diagnosis({ ...mock, foe: 3 }).bad, [1]);
+assert.deepEqual(
+  A.diagnosis({ ...mock, offers: [{ key: "s1", confirmed: false }] }).config
+    .skills,
+  [10],
+);

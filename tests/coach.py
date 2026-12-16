@@ -48,3 +48,8 @@ with sync_playwright() as pw:
     page.wait_for_function("Math.abs(document.querySelector('#aiPlayer').currentTime - Number(document.querySelector('#aiFeed button').dataset.seek)) < 0.02 && document.querySelector('#aiPlayer').currentTime>=1.9")
     page.click("#aiLog")
     assert any(e['source']=='Игрок' for e in json.loads(page.input_value("#aiLogData textarea"))["events"])
+
+    page.select_option("#aiFoe","3")
+    page.select_option("#aiOutcome","2")
+    assert "Иммунитет" in page.inner_text("#aiReview")
+    assert "Взрыв плазмы" in page.inner_text("#aiReview")

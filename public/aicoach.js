@@ -1074,6 +1074,184 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { chronology });
+  const spell = (id) => Sim.trees[id - 1].ru;
+  function confirmed(c, offers) {
+    const chosen = offers
+        .filter((o) => o.confirmed && o.key)
+        .sort((a, b) => a.at - b.at),
+      problems = [],
+      path = [];
+    const observed = [
+      ...new Set(chosen.map((o) => parseInt(o.key.replace(/^s/, ""), 10))),
+    ];
+    const hm = c.hm || observed.some((i) => i > 15);
+    const config = Sim.config({
+      ...c,
+      hm,
+      skills: observed.length ? observed : c.skills,
+    });
+    if (config.skills.length < observed.length)
+      problems.push(
+        "Проверьте число слотов в профиле. Часть навыков не помещается.",
+      );
+    for (const o of chosen) {
+      const id = o.key;
+      if (id.startsWith("s")) continue;
+      const tree = parseInt(id, 10),
+        n = Sim.card(id);
+      const blocked = n.blockedAfter?.find((k) =>
+        path.includes(tree + "." + k),
+      );
+      const conflict = n.excludes.find((k) => path.includes(tree + "." + k));
+      if (blocked)
+        problems.push(
+          n.ru +
+            " · после «" +
+            Sim.card(tree + "." + blocked).ru +
+            "» карта недоступна. Измените порядок.",
+        );
+      else if (conflict)
+        problems.push(
+          n.ru + " · конфликт с «" + Sim.card(tree + "." + conflict).ru + "».",
+        );
+      else if (path.length >= config.limit)
+        problems.push(n.ru + " · достигнут лимит улучшений.");
+      else if (!Sim.available(config, path, true).includes(id))
+        problems.push(
+          n.ru + " · проверьте уровень, требуемые карты и начало записи.",
+        );
+      else path.push(id);
+    }
+    return { config, path, problems, observed };
+  }
+  function diagnosis(r) {
+    const { config, path, problems, observed } = confirmed(r.c, r.offers);
+    const { rows, clean } = r.summary,
+      peak = rows[0],
+      findings = [],
+      tips = [];
+    const foe = r.foe || 0,
+      bad = foe
+        ? config.skills.filter((id) => Sim.monsters[foe - 1][4].includes(id))
+        : [];
+    let scenario = r.scenario || 0;
+    if (peak) {
+      const prior = clean.filter((p) => p[0] < peak.at).at(-1)?.[0] ?? peak.at;
+      findings.push(
+        stamp(prior) +
+          "–" +
+          stamp(peak.at) +
+          " · самый резкий спад на " +
+          peak.drop +
+          " п. п." +
+          (peak.wave ? " · волна " + peak.wave : ""),
+      );
+      if (peak.at - prior > Math.max(1.5, r.summary.step * 1.6))
+        findings.push(
+          "В этом интервале есть пропуск. Потеря могла накопиться за несколько ударов.",
+        );
+      const threats = r.notes.filter(
+        (n) =>
+          n.foe &&
+          n.at >= Math.max(r.start, prior - 2) &&
+          n.at <= peak.at &&
+          n.y + n.side / 2 > n.h * 0.65,
+      );
+      if (threats.length)
+        tips.push(
+          "Перед спадом вы отметили цель у стены. Проверьте, когда на ней закончился контроль.",
+        );
+      const burst = rows.filter((e) => e.at <= peak.at && peak.at - e.at <= 6);
+      if (burst.length >= 3 && !scenario)
+        tips.push(
+          "Несколько потерь подряд. Проверьте, выдерживает ли сборка длинную волну между перезарядками.",
+        );
+      if (!tips.length)
+        tips.push(
+          "Посмотрите две секунды до спада. Если врагов у стены нет, проверьте дальние атаки.",
+        );
+    } else
+      findings.push(
+        clean.length >= 2
+          ? "Между соседними замерами нет спада от трёх процентных пунктов."
+          : "Слишком мало замеров HP для оценки потерь.",
+      );
+    if (foe) {
+      const m = Sim.monsters[foe - 1];
+      findings.push(m[0] + " · " + m[3]);
+      if (bad.length)
+        tips.unshift(
+          "Проверьте замену против " +
+            m[0] +
+            " для навыков «" +
+            bad.map(spell).join("», «") +
+            "».",
+        );
+    }
+    if (!r.outcome)
+      tips.push(
+        "Исход боя не указан. Конец ролика может не совпадать с концом боя.",
+      );
+    else if (r.outcome === 2 && !peak)
+      tips.push(
+        "Вы отметили поражение. Добавьте последние секунды со шкалой HP, чтобы локализовать момент потери.",
+      );
+    if (scenario)
+      tips.push(
+        [
+          "",
+          "Попробуйте урон по площади или замедление на подходе к стене.",
+          "Сравните урон по одиночной цели и по боссам.",
+          "Сравните ранний урон и отталкивание до первого выстрела.",
+          "Сравните прямые попадания с атаками по площади.",
+        ][scenario],
+      );
+    return {
+      config,
+      path,
+      problems,
+      observed,
+      peak,
+      foe,
+      bad,
+      findings,
+      tips,
+      scenario,
+    };
+  }
+  const outcome = ["Неизвестно", "Победа", "Поражение"],
+    scenarios = [
+      "Без уточнения",
+      "Группа у стены",
+      "Босс",
+      "Дальняя атака",
+      "Промахи",
+    ];
+  const options = (items, selected) =>
+    items
+      .map(
+        (s, i) =>
+          `<option value="${i}" ${i === (selected || 0) ? "selected" : ""}>${s}</option>`,
+      )
+      .join("");
+  const lines = (items) => items.map((t) => `<p>${t}</p>`).join("");
+  stages.push({
+    render(r) {
+      const { $ } = r,
+        d = (r.diagnosis = diagnosis(r));
+      $("Result").insertAdjacentHTML(
+        "afterbegin",
+        `<section class="sheet" id="aiReview"><h2>Разбор потерь</h2><div class="fields"><label>Исход боя<select id="aiOutcome">${options(outcome, r.outcome)}</select></label><label>Что происходило<select id="aiScenario">${options(scenarios, r.scenario)}</select></label></div><label>Подтверждённый противник<select id="aiFoe">${options(["Не определён", ...Sim.monsters.map((m) => m[0])], r.foe)}</select></label><p>${d.observed.length ? "По подтверждённым картам" : "Из профиля"} · ${d.config.skills.map(spell).join(" · ")}</p><h3>Наблюдения</h3>${lines(d.findings)}${d.peak ? `<button data-seek="${Math.max(r.start, d.peak.at - 2)}">Перед спадом HP</button>` : ""}${d.problems.length ? "<h3>Проверьте порядок</h3>" + lines(d.problems) : ""}<h3>Что проверить</h3>${lines(d.tips)}<small>Причину нельзя установить по одной шкале HP. Выводы зависят от ваших отметок и данных справочника.</small></section>`,
+      );
+      for (const id of ["Outcome", "Scenario", "Foe"])
+        $(id).onchange = (e) => {
+          r[id.toLowerCase()] = +e.target.value;
+          r.render();
+          $(id).focus({ preventScroll: true });
+        };
+    },
+  });
+  Object.assign(api, { confirmed, diagnosis });
   // MORE
   return api;
 })();
