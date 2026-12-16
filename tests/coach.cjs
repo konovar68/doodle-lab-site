@@ -552,3 +552,7 @@ assert.equal(A.matchesDigits("55", new Uint8Array(64), 8), true);
   assert.deepEqual(h.top, [{ id: 10, n: 2, w: 2 }]);
   assert.equal(h.runs.length, 2);
 }
+
+assert.equal(A.matchup(3, 1), "Блок");
+assert.equal(A.matchup(3, 10), "—");
+assert.equal(A.matchup(6, 15), "Слабость");

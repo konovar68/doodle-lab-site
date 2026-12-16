@@ -2057,6 +2057,7 @@ const AICoach = (() => {
         d.path,
         d.problems,
         d.foe,
+        d.threats.map((x) => x.id),
         d.scenario,
         stageOf(r),
         r.offers.map((o) => [o.at, o.key, !!o.confirmed]),
@@ -2071,6 +2072,7 @@ const AICoach = (() => {
         r.rating = null;
         r.branches = null;
         r.priorities = null;
+        r.robust = null;
         r.trialKey = key;
       }
       $("Review").insertAdjacentHTML(
@@ -2137,7 +2139,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 66.0 · " + title,
+      "Doodle AI Coach 67.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2189,6 +2191,7 @@ const AICoach = (() => {
       ...(r.rating?.text || []),
       ...(r.branches?.text || []),
       ...(r.priorities?.text || []),
+      ...(r.robust?.text || []),
       ...(r.kit?.text || []),
       ...(r.purchases?.text || []),
       ...(r.replay?.text || []),
@@ -2257,7 +2260,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 66.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 67.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2272,7 +2275,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-66.0.txt",
+            "Doodle-Coach-67.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -4817,6 +4820,7 @@ const AICoach = (() => {
       ["Panelrating", "Прогноз", r.rating],
       ["Damage", "Урон", r.damage?.length],
       ["Risks", "Враги"],
+      ["Panelrobust", "Подбор по целям", r.robust],
       ["Replay", "Два повтора", r.replay],
       ["Panelbranches", "Маршруты", r.branches],
       ["Panelkit", "Экипировка", r.kit],
@@ -5307,5 +5311,144 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { habits, adviceStyle, priorities });
+
+  function matchup(foe, skill) {
+    const t = Sim.traits(foe);
+    return t.blocked.includes(skill)
+      ? "Блок"
+      : t.weak && t.weak === Sim.schools[skill]
+        ? "Слабость"
+        : "—";
+  }
+  function matrix(c) {
+    const skills = Sim.trees.filter((t) => c.hm || t.source <= 15);
+    return `<details id="aiMatrix"><summary>Матрица сопротивлений</summary>
+    <p>Условия симулятора по данным сообщества. Прочерк означает отсутствие особого правила прямого урона в модели. Иммунитет к контролю указан отдельно.</p>
+    <label>Навык<select id="aiColumn"><option value="0">Текущий набор</option>${skills.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label><div class="scroll" id="aiGrid"></div></details>`;
+  }
+  function grid(skills) {
+    return `<table class="gemMatrix"><thead><tr><th>Цель</th>${skills.map((k) => `<th>${spell(k)}</th>`).join("")}<th>Иммунитет к эффектам</th></tr></thead><tbody>${Sim.monsters.map((m, i) => `<tr><th>${m[0]}<br><small>${m[7]}</small></th>${skills.map((k) => `<td>${matchup(i + 1, k)}</td>`).join("")}<td>${enemyRisk(i + 1, { skills }).effects.join(", ") || "—"}</td></tr>`).join("")}</tbody></table>`;
+  }
+  async function robustBuild(c, targets, allowed, check) {
+    const pool = Sim.trees
+      .map((t) => t.source)
+      .filter(
+        (id) =>
+          (c.hm || id <= 15) &&
+          (!Array.isArray(allowed) || allowed.includes(id)),
+      );
+    if (!pool.length) return { text: ["В профиле нет доступных навыков."] };
+    const size = Math.min(c.slots, c.skills.length, pool.length);
+    const sets = combinations(c, pool, size, 56);
+    const scenarios = targets.length ? targets : [0];
+    const assess = (skills, count, seed) => {
+      const build = Sim.config({ ...c, skills, seed });
+      const runs = scenarios.map((id) => ({
+        id,
+        ...Planner.evaluate(
+          id ? Expedition.filmBuild(build, id, 0) : build,
+          count,
+        ),
+      }));
+      const worst = runs.slice().sort(Planner.compare).at(-1);
+      return {
+        build,
+        runs,
+        worst,
+        mean: runs.reduce((a, x) => a + x.wins, 0) / runs.length,
+      };
+    };
+    const compare = (a, b) =>
+      b.worst.wins - a.worst.wins ||
+      b.mean - a.mean ||
+      b.worst.wall - a.worst.wall ||
+      b.worst.kills - a.worst.kills;
+    const pass = [];
+    for (const [i, set] of sets.entries()) {
+      if (!(await check(`Набор ${i + 1} / ${sets.length}`))) return;
+      pass.push(assess(set, 3, c.seed));
+    }
+    const seed = 1 + ((c.seed + 6821) % 99990000);
+    const base = assess(c.skills, 12, seed),
+      finals = [];
+    for (const x of pass.sort(compare).slice(0, 4)) {
+      if (!(await check("Сверяю финалистов"))) return;
+      finals.push(assess(x.build.skills, 12, seed));
+    }
+    const best = finals.sort(compare)[0];
+    const improve = best && compare(best, base) < 0;
+    const describe = (x) =>
+      x.runs.map(
+        (y) =>
+          (y.id ? Sim.monsters[y.id - 1][0] : "Волны этапа") + " · " + score(y),
+      );
+    return {
+      text: [
+        "Проверено наборов · " + sets.length,
+        "Исходный набор · " + base.build.skills.map(spell).join(" + "),
+        ...describe(base),
+        ...(best
+          ? [
+              (improve
+                ? "Лучший кандидат"
+                : "Преимущество замены не подтверждено") +
+                " · " +
+                best.build.skills.map(spell).join(" + "),
+              ...describe(best),
+            ]
+          : ["Других сочетаний нет."]),
+      ],
+      build: improve ? best.build : null,
+      targets,
+    };
+  }
+  stages.push({
+    render(r) {
+      const { $, diagnosis: d } = r,
+        c = d.config;
+      $("Risks").insertAdjacentHTML("beforeend", matrix(c));
+      const refresh = () => {
+        $("Grid").innerHTML = grid(
+          +$("Column").value ? [+$("Column").value] : c.skills,
+        );
+      };
+      $("Column").onchange = refresh;
+      refresh();
+      if (!stageOf(r) || stageOf(r) > 100) return;
+      const ids = d.threats.map((x) => x.id);
+      const fromStage = Expedition.chapter(c.stage, c.hm).ids.filter(
+        (id) => !ids.includes(id) && Sim.traits(id),
+      );
+      const options = [...ids, ...fromStage];
+      analysisPanel(
+        r,
+        "robust",
+        "Устойчивость сборки",
+        "Проверим до 56 сочетаний той же длины с учётом профиля и ХМ. Для каждой цели создаётся отдельный бой, без смешивания волн. Выбираем по слабейшему результату, затем по среднему. До четырёх финалистов проходят по 12 боёв на цель.",
+        "Подобрать под противников",
+        (build, check, panel) => {
+          const chosen = [...panel.querySelectorAll("input:checked")].map(
+            (e) => +e.value,
+          );
+          if (chosen.length > 4)
+            return { text: ["Оставьте до четырёх целей."] };
+          return robustBuild(build, chosen, r.read("allowed", null), check);
+        },
+        (x) =>
+          lines(x.text.map(r.esc)) +
+          (x.build
+            ? `<a href="#hero/${Planner.encode(x.build)}">Открыть вариант</a>`
+            : ""),
+        options
+          .map(
+            (id, i) =>
+              `<label><input type="checkbox" value="${id}" ${(r.robust?.targets || options.slice(0, 4)).includes(id) ? "checked" : ""}> ${Sim.monsters[id - 1][0]} · ${i < ids.length ? "из разбора" : "по данным сообщества"}</label>`,
+          )
+          .join("") +
+          "<p>Без отметок используется текущий сценарий. Добавьте цели в разделе «Враги».</p>",
+      );
+    },
+  });
+  Object.assign(api, { matchup, robustBuild });
   return api;
 })();

@@ -153,6 +153,13 @@ with sync_playwright() as pw:
     page.select_option("#aiAnother","4")
     page.click("#aiInclude")
     assert "Ледяной голем" in page.inner_text("#aiRisks p:nth-of-type(2)")
+    page.click("#aiMatrix summary")
+    page.select_option("#aiColumn","1")
+    assert page.locator("#aiGrid tbody tr").count()==19
+    assert "Блок" in page.inner_text("#aiGrid")
+    page.click("#aiPanelrobust summary")
+    page.click("#aiPanelrobust [data-run]")
+    expect(page.locator("#aiPanelrobust [data-out]")).to_contain_text("Проверено наборов",timeout=60000)
     page.fill("#aiLimits [name=limit]","3")
     page.click("#aiLimits button")
     assert page.input_value("#aiLimits [name=limit]")=="3"
