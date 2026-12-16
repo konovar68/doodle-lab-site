@@ -2053,3 +2053,8 @@ footer > div + div {
 .toolnav{height:auto;align-content:start}
 .toolnav a{white-space:normal;text-align:center;line-height:1.2}
 @media(min-width:601px){.toolnav a{padding:9px 13px}}
+#curve{background:#242c53;cursor:crosshair;width:100%;border-radius:8px;display:block}
+#trend{margin-top:16px}
+#trend small{font-size:12px;background:transparent;color:#ced5eb}
+#trend button{background:#303958;color:#fff;border-color:#485478;font-size:12px}
+#trend #perSec{color:#c9b8ff}#trend #held{color:#67efca}

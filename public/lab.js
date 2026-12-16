@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 11.0</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 12.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -230,6 +230,35 @@ const Lab = (() => {
           dot(6 * d - 1, 2, 1.5, "white");
         }
       }
+      if (m.effects.includes("freeze")) {
+        ctx.fillStyle = "#77ecff63";
+        ctx.beginPath();
+        ctx.moveTo(-26, 12);
+        ctx.lineTo(-17, -18);
+        ctx.lineTo(7, -24);
+        ctx.lineTo(27, 4);
+        ctx.lineTo(10, 21);
+        ctx.closePath();
+        ctx.fill();
+      }
+      if (m.effects.includes("stun"))
+        for (let k = 0; k < 3; k++)
+          dot(
+            15 * Math.sin(f.tick * 0.5 + 2 * k),
+            -17 + 3 * Math.cos(f.tick * 0.5 + 2 * k),
+            3,
+            "#ffe384",
+          );
+      if (m.effects.includes("paralysis"))
+        line("#fff597", 3, -23, 14, -10, -3, -5, 6, 9, -18, 10, -7, 22, -16);
+      if (m.effects.includes("pushed"))
+        line("#b2fcd3", 4, -11, 28, 0, 20, 11, 28);
+      if (m.effects.includes("rageUntil")) {
+        ctx.strokeStyle = "#ff5c60";
+        ctx.beginPath();
+        ctx.arc(0, 0, 24, 0, 7);
+        ctx.stroke();
+      }
       if (m.cc || m.shield) {
         ctx.strokeStyle = m.cc ? "#67e2ff" : "#f8e988";
         ctx.lineWidth = 3;
@@ -294,7 +323,12 @@ const Lab = (() => {
         ctx.stroke();
         ctx.font = "800 18px sans-serif";
         ctx.fillStyle = color;
-        ctx.fillText(a.dealt || "Щит", x + 8, y - 6 - 40 * k);
+        const text = a.dealt || (a.shielded ? "Щит" : "0");
+        const tx = Math.min(w - ctx.measureText(text).width - 4, x + 8),
+          ty = Math.max(18, y - 6 - 40 * k);
+        ctx.strokeStyle = "#101632";
+        ctx.strokeText(text, tx, ty);
+        ctx.fillText(text, tx, ty);
         ctx.globalAlpha = 1;
       }
     dot(310, 345, 24, "#272152");
@@ -608,7 +642,7 @@ const Lab = (() => {
       100,
     )}${select("pair", "Соперник", [[0, "Все варианты"], ...items.slice(1).map((x) => [x.id, x.name])], 0)}</div>
     <div class="switcher">${btn("compare", "Сравнить", "btn")}${btn("cancel", "Остановить")}</div>
-    <progress id="progress" max="1" value="0"></progress> <small id="status" role="status">Режим · ${c.spatial ? "Бой 2.0" : "классический"}. Интервал Уилсона отражает разброс в симуляции. Точность относительно игры неизвестна. Каждая пара получает одинаковые волны. Автовыбор первой карты. Несовместимые билды исключены.</small>
+    <progress id="progress" max="1" value="0"></progress> <small id="status" role="status">Режим · ${c.spatial ? "Бой 3.0" : "классический"}. Интервал Уилсона отражает разброс в симуляции. Точность относительно игры неизвестна. Каждая пара получает одинаковые волны. Автовыбор первой карты. Несовместимые билды исключены.</small>
     <div id="ranking"></div></section>
     <section class="sheet"><h2>Совет по трём картам</h2><p>Сравните стартовые улучшения для текущих навыков. Оценка с первой волны, без учёта уже взятых карт. В бою подсказка учитывает историю выбора.</p>
     ${scanBox()}${btn("detect", "Найти карты")}<p id="found" role="status"></p><div id="choices"></div>${btn("suggest", "Оценить", "btn")}<div id="advice"></div></section>`,
@@ -1257,7 +1291,7 @@ const Lab = (() => {
       try {
         const f = Sim.fit(rows);
         const sameModel = c.spatial === f.spatial;
-        box.innerHTML = `<h3>Урон · ${f.scale}%</h3><p>Подбор · ${loss(f.base)} → ${loss(f.error)}</p><p>Проверка · ${esc(f.source)} · ${loss(f.before)} → ${loss(f.after)}</p>${!sameModel ? `Для применения переключите режим боя на «${f.spatial ? "Бой 2.0" : "Классический"}».` : f.after < f.before ? btn("applyScale", "Применить к текущему бою") : "На контрольном бое улучшения нет."}`;
+        box.innerHTML = `<h3>Урон · ${f.scale}%</h3><p>Подбор · ${loss(f.base)} → ${loss(f.error)}</p><p>Проверка · ${esc(f.source)} · ${loss(f.before)} → ${loss(f.after)}</p>${!sameModel ? `Для применения переключите режим боя на «${f.spatial ? "Бой 3.0" : "Классический"}».` : f.after < f.before ? btn("applyScale", "Применить к текущему бою") : "На контрольном бое улучшения нет."}`;
         box.insertAdjacentHTML(
           "beforeend",
           `<div class="scroll"><table><thead><tr><th>Показатель</th><th>Запись</th><th>До</th><th>После</th></tr></thead><tbody>${[
@@ -1316,19 +1350,79 @@ const Lab = (() => {
         }),
     );
   }
+  function timeline(r, seek) {
+    const series = [];
+    for (let i = 0; i < r.frames.length; i += 10) {
+      const f = r.frames[Math.min(i + 9, r.frames.length - 1)],
+        prev = r.frames[i - 1];
+      series.push({
+        dps: ((f.damage - (prev?.damage || 0)) * 10) / (f.tick - i),
+        ratio:
+          (f.controlledTicks - (prev?.controlledTicks || 0)) /
+          Math.max(1, f.activeTicks - (prev?.activeTicks || 0)),
+      });
+    }
+    const peak = Math.max(1, ...series.map((v) => v.dps));
+    const steps = (key) =>
+      series
+        .map(
+          (v, j) =>
+            `${(j * 600) / series.length},${108 - (100 * v[key]) / (key === "dps" ? peak : 1)} ${((j + 1) * 600) / series.length},${108 - (100 * v[key]) / (key === "dps" ? peak : 1)}`,
+        )
+        .join(" ");
+    $("#trend").innerHTML =
+      `<div class="hud"><b id="perSec"></b><span id="held"></span></div>
+    <svg viewBox="0 0 600 116" aria-label="Урон в секунду и доля контроля по секундам" id="curve"><path stroke="#b1b8dc45" d="M0 8H600M0 58H600M0 108H600"/><polyline fill="none" stroke="#ad95ff" stroke-width="4" points="${steps("dps")}"/><polyline fill="none" stroke="#67efca" stroke-width="3" points="${steps("ratio")}"/><path id="cursor" stroke="white" stroke-width="2" d="M0 0V116"/></svg>
+    <small>Пик DPS · ${Math.round(peak)}. Контроль · доля времени живых целей под остановкой или замедлением. Нажмите на график для перехода.</small>
+    <div class="tokens">${r.history.map((h, j) => `<button data-seek="${r.history[j - 1]?.tick || 0}">Волна ${h.wave}</button>`).join("")}</div>`;
+    $("#curve").onclick = (e) => {
+      const box = e.currentTarget.getBoundingClientRect();
+      seek(
+        Math.floor(((e.clientX - box.left) / box.width) * 10 * series.length),
+      );
+    };
+    each("[data-seek]", (b) => (b.onclick = () => seek(+b.dataset.seek)));
+    return (pos) => {
+      const d = series[Math.floor(pos / 10)];
+      $("#perSec").textContent = "DPS " + Math.round(d.dps);
+      $("#held").textContent = "Контроль " + Math.round(100 * d.ratio) + "%";
+      $("#cursor").setAttribute(
+        "transform",
+        "translate(" + (600 * pos) / (series.length * 10) + " 0)",
+      );
+    };
+  }
+  function breakdown(r) {
+    if (r.offers.length) return "";
+    const waves = r.history.map((v, j) => {
+      const a = r.history[j - 1] || { escaped: 0, wallLoss: 0, tick: 0 };
+      return {
+        ...v,
+        loss: v.wallLoss - a.wallLoss,
+        leaks: v.escaped - a.escaped,
+        start: a.tick,
+      };
+    });
+    const peak = waves.sort((a, b) => b.loss - a.loss || b.leaks - a.leaks)[0];
+    return `<section class="sheet"><h3>${r.won ? "Самая опасная волна" : r.timeout ? "Истекло время волны" : "Почему пала стена"}</h3>
+   <p>${r.timeout ? "За 150 секунд на поле остались живые цели." : ""} Волна ${peak.wave} · прорывов ${peak.leaks} · потеряно ${peak.loss} HP до восстановления.</p>
+   <p>Замедление и остановка · ${Math.round((100 * r.controlledTicks) / Math.max(1, r.activeTicks))}% времени целей. Промахи · ${r.events.misses}. Уклонения · ${r.events.dodges}. Отказы контроля · ${r.events.denied}.</p>
+   ${r.events.immune ? `<p>Иммунитет заблокировал ${r.events.immune} попаданий. <a href="#bestiary">Проверить уязвимости</a></p>` : ""}
+   <button id="reviewWave" data-start="${peak.start}">К началу волны ${peak.wave}</button></section>`;
+  }
   function battle() {
     shell(
       "lab",
       `<div class="labgrid"><div><section class="arena">
- <label class="inline"><input id="spatial" type="checkbox" ${c.spatial ? "checked" : ""}> Бой 2.0 · траектории и столкновения</label>
+ <label class="inline"><input id="spatial" type="checkbox" ${c.spatial ? "checked" : ""}> Бой 3.0 · траектории и столкновения</label>
  <div class="hud"><b id="wave"></b><b id="hp"></b><span id="clock"></span></div>
  <canvas width="1240" height="820" aria-label="Бой на стене"></canvas>
  <div class="hud"><span id="score"></span><span>Учебная модель</span></div>
  <input id="timeline" aria-label="Шаг боя" type="range" min="0" value="0">
  <div class="transport">${btn("play", "Старт", "btn")}${btn("redo", "Сначала")}${[1, 2, 5, 10].map((v) => btn("x" + v, "×" + v)).join("")}</div>
  <label class="inline"><input type="checkbox" id="manual" ${manual ? "checked" : ""}> Выбирать улучшения между волнами</label>
- </section><details class="sheet"><summary>Как устроен бой 2.0</summary>
- <p>Полетевший снаряд пересекает поле за несколько шагов и может промахнуться. Пробивание учитывает разные цели на линии полёта. Цепь переходит к ближайшей цели в пределах дальности. Взрыв поражает противников внутри круга. Пересечение двух взрывов даёт два попадания.</p>
+ <div id="trend"></div></section><details class="sheet"><summary>Как устроен бой 3.0</summary>
+ <p>Голубая льдинка означает заморозку, искры — оглушение, жёлтый разряд — паралич. Зелёная стрелка показывает отбрасывание, огонёк — горение. Оглушение и паралич используют общую механику остановки.</p><p>Полетевший снаряд пересекает поле за несколько шагов и может промахнуться. Пробивание учитывает разные цели на линии полёта. Цепь переходит к ближайшей цели в пределах дальности. Взрыв поражает противников внутри круга. Пересечение двух взрывов даёт два попадания.</p>
  <p>Для Огненной сферы с уровня 21 и Обжигающего импульса включено горение на 2 секунды. В модели каждые полсекунды наносится 10% прошедшего урона. Повторный удар обновляет время действия. Коэффициенты, размеры и скорости экспериментальные. <a href="#skill/15/13">Книга огня</a> · <a href="#skill/16/7">Импульс</a></p>
  <p>Снятие флажка возвращает прежнюю модель. Для сверки записей используйте один режим.</p></details><div id="picks"></div><div id="result"></div></div>${settings()}</div>`,
     );
@@ -1349,6 +1443,12 @@ const Lab = (() => {
       play.textContent = pos === r.frames.length - 1 ? "Повтор" : "Старт";
     }
     stop = pause;
+    const seek = (i) => {
+      pause();
+      pos = Math.min(r.frames.length - 1, Math.max(0, i));
+      show();
+    };
+    let plot = timeline(r, seek);
     function show() {
       const f = r.frames[pos];
       slider.max = r.frames.length - 1;
@@ -1358,11 +1458,18 @@ const Lab = (() => {
       $("#clock").textContent = (f.tick / 10).toFixed(1) + " с";
       $("#score").textContent = f.kills + " убито · " + f.damage + " урона";
       paint(canvas, r, pos);
+      plot(pos);
       const end = pos === r.frames.length - 1;
       $("#result").hidden = $("#picks").hidden = !end;
       if (!end) return;
       pause();
-      $("#result").innerHTML = report(r);
+      $("#result").innerHTML = breakdown(r) + report(r);
+      const review = $("#reviewWave");
+      if (review)
+        review.onclick = () => {
+          seek(+review.dataset.start);
+          canvas.scrollIntoView({ block: "center" });
+        };
       $("#picks").innerHTML = r.offers.length
         ? `<section class="sheet"><h2>Выберите карту</h2><div class="offers">${r.offers.map((id) => `<button data-pick="${id}">${drawing(+id.split(".")[0])}<b>${Sim.card(id).ru}</b><span>${Sim.card(id).effect}</span></button>`).join("")}</div><details><summary>Что выбрать?</summary>${advice(r.offers, (id) => Sim.run(c, { choices: [...r.chosen, id] }))}</details></section>`
         : "";
@@ -1375,6 +1482,7 @@ const Lab = (() => {
               manual,
               choices: [...r.chosen, el.dataset.pick],
             });
+            plot = timeline(r, seek);
             resume();
           }),
       );

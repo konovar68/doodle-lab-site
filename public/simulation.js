@@ -1,4 +1,4 @@
-// Doodle Lab 11.0 • independent experimental model, 2026-12-16.
+// Doodle Lab 12.0 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -781,6 +781,10 @@ const Sim = (() => {
       tick = 0,
       wave = 0,
       stopped = 0,
+      activeTicks = 0,
+      controlledTicks = 0,
+      wallLoss = 0,
+      timeout = false,
       escaped = 0,
       damage = 0,
       kills = 0,
@@ -815,6 +819,10 @@ const Sim = (() => {
         wave,
         wall,
         maxWall,
+        activeTicks,
+        controlledTicks,
+        escaped,
+        wallLoss,
         kills,
         damage,
         mobs: mobs.map((m) => ({
@@ -826,6 +834,14 @@ const Sim = (() => {
           shield: m.shield,
           fire: !!m.fire,
           cc: m.stop > tick || m.slow > tick,
+          effects: [
+            "freeze",
+            "stun",
+            "paralysis",
+            "pushed",
+            "slow",
+            "rageUntil",
+          ].filter((key) => m[key] > tick),
         })),
         shots: flying.map((s) => ({
           i: s.p.i,
@@ -1055,7 +1071,14 @@ const Sim = (() => {
     }
     function rage(m) {
       m.rageUntil = tick + 60;
-      m.slow = m.stop = m.vulnerable = 0;
+      m.slow =
+        m.stop =
+        m.vulnerable =
+        m.freeze =
+        m.stun =
+        m.paralysis =
+        m.pushed =
+          0;
       m.fire = null;
       events.rages++;
     }
@@ -1175,6 +1198,7 @@ const Sim = (() => {
             x: m.x,
             y: m.y,
             dealt,
+            shielded: !dealt && potential > 0,
             kill: m.hp === 0,
             radius: first ? radius : 0,
             from:
@@ -1227,6 +1251,9 @@ const Sim = (() => {
               ),
             );
             m.stop = Math.max(m.stop, tick + length);
+            const tag =
+              mode === "FREEZE" ? "freeze" : p.i === 9 ? "paralysis" : "stun";
+            if (capture) m[tag] = Math.max(m[tag] || 0, tick + length);
             stat.control++;
           } else events.denied++;
         }
@@ -1256,6 +1283,17 @@ const Sim = (() => {
                 (m.boss ? c.bossControl / 100 : 1),
             ),
           );
+          if (capture && mode !== "SLOW") {
+            const tag =
+              mode === "PUSH"
+                ? "pushed"
+                : mode === "FREEZE"
+                  ? "freeze"
+                  : schools[p.i] === "bolt"
+                    ? "paralysis"
+                    : "stun";
+            m[tag] = Math.max(m[tag] || 0, tick + (mode === "PUSH" ? 4 : len));
+          }
           if (mode === "PUSH") m.y = Math.max(0, m.y - len * p.push * 0.008);
           else {
             const k = mode === "SLOW" ? "slow" : "stop";
@@ -1283,11 +1321,14 @@ const Sim = (() => {
         if (c.spatial) fly();
         for (const m of mobs)
           if (m.hp > 0) {
+            activeTicks++;
+            if (tick < m.stop || tick < m.slow) controlledTicks++;
             if (tick < m.stop) stopped++;
             else
               m.y +=
                 m.speed * (tick < m.rageUntil ? 2 : tick < m.slow ? 0.35 : 1);
             if (m.y >= 1) {
+              const oldWall = wall;
               wall = Math.max(
                 0,
                 wall -
@@ -1297,6 +1338,7 @@ const Sim = (() => {
                   ),
               );
               escaped++;
+              wallLoss += oldWall - wall;
               m.hp = 0;
             }
           }
@@ -1304,12 +1346,26 @@ const Sim = (() => {
         frame();
         if (!wall || (!mobs.length && next === count)) break;
       }
-      if (mobs.length && wall) wall = 0;
+      if (mobs.length && wall) {
+        timeout = true;
+        wall = 0;
+        if (capture) frames.at(-1).wall = 0;
+      }
       if (wall && b.repair) {
         wall = Math.min(maxWall, wall + Math.round((maxWall * b.repair) / 100));
         if (capture) frames.at(-1).wall = wall;
       }
-      history.push({ wave, tick, wall, kills, damage });
+      history.push({
+        wave,
+        tick,
+        wall,
+        kills,
+        damage,
+        escaped,
+        wallLoss,
+        activeTicks,
+        controlledTicks,
+      });
       if (!wall) break;
       if (wave === c.waves || chosen.length >= c.limit) continue;
       const pool = available(c, chosen);
@@ -1336,6 +1392,10 @@ const Sim = (() => {
       kills,
       stats,
       stopped,
+      activeTicks,
+      controlledTicks,
+      wallLoss,
+      timeout,
       escaped,
       events,
       spatial: c.spatial,

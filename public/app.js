@@ -512,7 +512,7 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="files/DoodleLab-${suffix.endsWith(".apk") ? "10.0" : "11.0"}-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="files/DoodleLab-${suffix.endsWith(".apk") ? "10.0" : "12.0"}-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
@@ -589,7 +589,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
-    <section class="sheet"><h2>10.0 · Бой с траекториями</h2><p>Включите «Бой 2.0» на <a href="#lab">экране боя</a>. Доступны снаряды, пробивание, переходы цепи, взрывы и периодический урон. Геометрия и скорости экспериментальные. В <a href="#analysis">анализе</a> доступны серии до 10 000 боёв на вариант. Для сравнения с записями используйте <a href="#calibrate">сверку</a>.</p><p><a href="#en">English skill atlas</a> · Все 23 ветки с кратким описанием эффектов и указанием источников.</p></section>
+    <section class="sheet"><h2>12.0 · Повтор и графики</h2><p>Разбор прорывов стены и переход к опасной волне. <a href="#lab">Бой 3.0</a></p></section><section class="sheet"><h2>10.0 · Бой с траекториями</h2><p>Включите «Бой 2.0» на <a href="#lab">экране боя</a>. Доступны снаряды, пробивание, переходы цепи, взрывы и периодический урон. Геометрия и скорости экспериментальные. В <a href="#analysis">анализе</a> доступны серии до 10 000 боёв на вариант. Для сравнения с записями используйте <a href="#calibrate">сверку</a>.</p><p><a href="#en">English skill atlas</a> · Все 23 ветки с кратким описанием эффектов и указанием источников.</p></section>
 <section class="sheet"><h2>Изменения в игре</h2><p>Только опубликованные исправления из источников атласа. Номер версии игры не установлен.</p>
 ${Object.entries(catalog.sources)
   .map(([id]) => {

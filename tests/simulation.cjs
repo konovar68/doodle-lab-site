@@ -607,3 +607,12 @@ for (const trial of [1, 6, 9, 10, 17])
   assert.equal(Sim.run({ ...physical, skills: [15], trial }).events.burn, 0);
 assert.equal(trialRun(18, 5).damage, 0);
 assert.equal(Sim.traitResistance(Sim.traits(16), 15), 0);
+for (const spatial of [false, true]) {
+  const cfg = { spatial, waves: 4, skills: [13, 1, 3], stage: 13 };
+  const r = Sim.run(cfg, { capture: true });
+  assert.deepEqual({ ...r, frames: [] }, Sim.run(cfg));
+  assert(r.activeTicks >= r.controlledTicks && r.controlledTicks > 0);
+  assert.equal(r.frames.at(-1).wall, r.wall);
+  assert.equal(r.history.at(-1).wallLoss, r.wallLoss);
+  assert(r.frames.some((f) => f.mobs.some((m) => m.effects.length > 0)));
+}
