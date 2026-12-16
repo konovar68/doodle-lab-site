@@ -1,4 +1,4 @@
-// Doodle Lab 9.0 • independent experimental model, 2026-12-16.
+// Doodle Lab 10.0 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -115,6 +115,7 @@ const Sim = (() => {
       3: { power: 240, push: 3, targets: 1 },
       4: { power: 120 },
       6: { repeat: 1 },
+      7: { power: 30, burn: 1 },
       8: { targets: 8, power: 30 },
       9: { volley: 3 },
     },
@@ -418,6 +419,7 @@ const Sim = (() => {
     if (!skills.length) skills.push(10);
     return {
       ...hero(obj),
+      spatial: obj.spatial === true,
       scale: integer(obj.scale, 50, 200, 100),
       stack: integer(obj.stack, 0, 1),
       pierce: integer(obj.pierce, 0, 100),
@@ -458,6 +460,7 @@ const Sim = (() => {
         const id = i + "." + key,
           n = t.nodes[key - 1];
         if (
+          (id !== "16.7" || c.spatial) &&
           !chosen.includes(id) &&
           n.levelStatus !== "unclear" &&
           !(n.level > (c.levels?.[i] ?? c.level)) &&
@@ -589,6 +592,8 @@ const Sim = (() => {
     const rows = records(values);
     if (rows.length < 3 || rows.some((v) => v.version !== rows[0].version))
       throw Error("Нужно не менее трёх записей одной версии");
+    if (rows.some((v) => v.c.spatial !== rows[0].c.spatial))
+      throw Error("Для сверки нужны бои в одном режиме траекторий");
     const check = rows.pop();
     const loss = (s) =>
       rows.reduce((sum, v) => sum + observation(v, s).loss, 0) / rows.length;
@@ -625,6 +630,7 @@ const Sim = (() => {
       base,
       error,
       source: check.source,
+      spatial: check.c.spatial,
       before: observation(check, 100).loss,
       after: observation(check, scale).loss,
     };
@@ -655,6 +661,41 @@ const Sim = (() => {
     if (i === 11 && b.pulseStun) return ["STUN", 10, b.pulseStun, false];
     if (i === 13 && b.deepFreeze) return ["FREEZE", 20, b.deepFreeze, true];
   }
+  // Distances in logical canvas pixels. Sweeping the whole segment avoids
+  // tunnelling through small enemies when the step is longer than their diameter.
+  function segmentContact(x, y, dx, dy, m, radius) {
+    const mx = m.x * 620 - x,
+      my = m.y * 294 - y;
+    const d = dx * dx + dy * dy;
+    const t = d ? Math.min(1, Math.max(0, (mx * dx + my * dy) / d)) : 0;
+    return (mx - t * dx) ** 2 + (my - t * dy) ** 2 <= radius ** 2 ? t : null;
+  }
+  function near(center, all, radius, except) {
+    const dist = (m) =>
+      ((m.x - center.x) * 620) ** 2 + ((m.y - center.y) * 294) ** 2;
+    return all
+      .filter((m) => m.hp > 0 && !except?.has(m.id) && dist(m) <= radius ** 2)
+      .sort((a, b) => dist(a) - dist(b) || a.id - b.id);
+  }
+  function chainPath(first, all, limit, range) {
+    const route = [first],
+      seen = new Set([first.id]);
+    while (route.length < limit) {
+      const m = near(route.at(-1), all, range, seen)[0];
+      if (!m) break;
+      seen.add(m.id);
+      route.push(m);
+    }
+    return route;
+  }
+  function interval(wins, n) {
+    const p = wins / n,
+      z = 1.96,
+      a = (z * z) / n;
+    const center = (p + a / 2) / (1 + a),
+      delta = (z * Math.sqrt((p * (1 - p) + a / 4) / n)) / (1 + a);
+    return [Math.max(0, center - delta), Math.min(1, center + delta)];
+  }
   function run(input, options = {}) {
     const c = config(input),
       profile = traits(c.trial),
@@ -676,6 +717,11 @@ const Sim = (() => {
       history = [];
     const b = bonuses(c);
     const events = {
+      launches: 0,
+      misses: 0,
+      pierces: 0,
+      bounces: 0,
+      burn: 0,
       dodges: 0,
       immune: 0,
       protected: 0,
@@ -731,7 +777,15 @@ const Sim = (() => {
           type: m.type,
           hp: m.hp / m.max,
           shield: m.shield,
+          fire: !!m.fire,
           cc: m.stop > tick || m.slow > tick,
+        })),
+        shots: flying.map((s) => ({
+          i: s.p.i,
+          x: s.x,
+          y: s.y - (s.lob ? Math.sin((s.age * Math.PI) / s.steps) * 55 : 0),
+          vx: s.vx,
+          vy: s.vy,
         })),
         fx: trail.splice(0),
       });
@@ -769,6 +823,195 @@ const Sim = (() => {
         boss,
       });
     }
+    // Projectiles snapshot their spell at launch. Only the presentation records trails.
+    const flying = [];
+    function launch(p, stat, limit, r) {
+      const alive = mobs.filter((m) => m.hp > 0);
+      if (!alive.length) return;
+      const target = alive[r % alive.length];
+      const x = 310,
+        y = 294,
+        dx = 620 * target.x - x,
+        dy = 294 * target.y - y;
+      const distance = Math.max(1, Math.hypot(dx, dy));
+      const speed = p.i === 15 ? 44 : 62;
+      const angle =
+        Math.atan2(dy, dx) +
+        ((r % p.projectiles) - (p.projectiles - 1) / 2) * 0.048;
+      const shot = { ...p };
+      if ([1, 8, 20].includes(p.i)) {
+        const path = chainPath(target, alive, limit, p.i === 1 ? 184 : 120);
+        events.bounces += path.length - 1;
+        strike(shot, stat, limit, path);
+      } else if ([2, 4, 5, 9, 10, 12, 15, 16, 17, 18, 19].includes(p.i)) {
+        // Lobbed attacks land at the predicted position instead of hitting in transit.
+        const lob = [4, 5, 19].includes(p.i);
+        const steps = Math.max(1, Math.ceil(distance / speed));
+        flying.push({
+          p: shot,
+          stat,
+          limit,
+          x,
+          y,
+          vx: lob ? dx / steps : speed * Math.cos(angle),
+          vy: lob ? dy / steps : speed * Math.sin(angle),
+          lob,
+          steps,
+          age: 0,
+          hits: new Set(),
+        });
+        events.launches++;
+      } else if ([11, 14, 21].includes(p.i)) {
+        const width = (p.i === 11 ? 32 : 17) * Math.sqrt(p.area);
+        const line = alive
+          .map((m) => [m, segmentContact(x, y, dx * 2, dy * 2, m, width)])
+          .filter((a) => a[1] !== null)
+          .sort((a, b) => a[1] - b[1]);
+        strike(
+          shot,
+          stat,
+          limit,
+          line.map((a) => a[0]),
+        );
+      } else {
+        const radius = 90 * Math.sqrt(p.area);
+        strike(shot, stat, limit, near(target, alive, radius), radius);
+        if (p.burst && secondary() < p.burst) {
+          const nova = subspell(13);
+          extra(nova, stat, 1, nova.targets, near(target, alive, radius));
+        }
+      }
+    }
+    function fly() {
+      for (let j = flying.length - 1; j >= 0; j--) {
+        const s = flying[j],
+          { p, stat, x, y, vx, vy } = s;
+        s.x += vx;
+        s.y += vy;
+        s.age++;
+        if (s.lob) {
+          if (s.age === s.steps) {
+            const center = { x: s.x / 620, y: s.y / 294 },
+              radius = 85 * Math.sqrt(p.area);
+            const hits = near(center, mobs, radius);
+            if (hits.length) {
+              strike(p, stat, s.limit, hits, radius);
+              if (p.fireballs)
+                extra(
+                  subspell(15),
+                  stat,
+                  p.fireballs,
+                  1,
+                  near(center, mobs, radius),
+                );
+            } else events.misses++;
+            s.limit = 0;
+          }
+        } else {
+          const candidates = [];
+          for (const m of mobs) {
+            if (m.hp <= 0 || s.hits.has(m.id)) continue;
+            const t = segmentContact(
+              x,
+              y,
+              vx,
+              vy,
+              m,
+              (m.boss ? 30 : 21) + (p.i === 12 ? 50 : 0),
+            );
+            if (t !== null) candidates.push([m, t]);
+          }
+          candidates.sort((a, b) => a[1] - b[1] || a[0].id - b[0].id);
+          for (const [m] of candidates) {
+            if (s.limit <= 0) break;
+            if (m.hp <= 0) continue;
+            if (s.hits.size) events.pierces++;
+            s.hits.add(m.id);
+            if (p.i === 15) {
+              const radius = 76 * Math.sqrt(p.area);
+              strike(
+                p,
+                stat,
+                s.limit,
+                [m, ...near(m, mobs, radius, s.hits)],
+                radius,
+              );
+              s.limit = 0;
+            } else {
+              const hit = strike(p, stat, 1, [m]);
+              s.limit--;
+              if (hit && p.shards) {
+                const shard = {
+                  ...p,
+                  power: p.power + (p.shardPower || 0),
+                  PUSH: 0,
+                  shards: 0,
+                };
+                for (let a = 0; a < p.shards; a++)
+                  extra(
+                    shard,
+                    stat,
+                    1,
+                    1 + (p.shardPierce || 0),
+                    near(m, mobs, 88),
+                  );
+              }
+              if (hit && p.extraHits) extra(p, stat, p.extraHits, 1, [m]);
+            }
+          }
+        }
+        const outside =
+          s.x < 0 || s.x > 620 || s.y < 0 || s.y > 294 || s.age >= 14;
+        if (outside || !s.limit) {
+          if (!s.lob && !s.hits.size) events.misses++;
+          flying.splice(j, 1);
+        }
+      }
+    }
+    function burn() {
+      for (const m of mobs) {
+        const fire = m.fire;
+        if (!fire || !m.hp || tick < fire.next) continue;
+        fire.next += 5;
+        const loss = Math.min(m.hp, fire.amount);
+        if (tick < m.rageUntil) {
+          m.fire = null;
+          continue;
+        }
+        m.hp -= loss;
+        fire.stat.damage += loss;
+        damage += loss;
+        events.burn += loss;
+        if (capture)
+          trail.push({
+            i: fire.i,
+            x: m.x,
+            y: m.y,
+            dealt: loss,
+            kill: !m.hp,
+            burning: true,
+          });
+        if (!m.hp) finishEnemy(m, fire.stat);
+        else if (rageStarts(profile, m.hp, m.max, m.rageUntil)) rage(m);
+        if (fire.next > fire.end) m.fire = null;
+      }
+    }
+    function finishEnemy(m, stat) {
+      kills++;
+      stat.kills++;
+      wall = Math.min(
+        maxWall,
+        wall +
+          b.heal +
+          (m.boss ? Math.round((maxWall * (b.bossHeal || 0)) / 100) : 0),
+      );
+    }
+    function rage(m) {
+      m.rageUntil = tick + 60;
+      m.slow = m.stop = m.vulnerable = 0;
+      m.fire = null;
+      events.rages++;
+    }
     function cast(p) {
       const stat = stats[p.pupil ? "p" + p.pupil : p.i];
       stat.casts++;
@@ -781,6 +1024,10 @@ const Sim = (() => {
       const repeats = p.repeat * (b.again && gemRoll() < b.again / 100 ? 2 : 1);
       const limit = p.targets + gemTargets(p.i, b);
       for (let r = 0; r < repeats * p.projectiles; r++) {
+        if (c.spatial) {
+          launch(p, stat, limit, r);
+          continue;
+        }
         const firstHit = strike(p, stat, limit);
         if (firstHit && p.shards) {
           const shard = { ...p, power: p.power + (p.shardPower || 0), PUSH: 0 };
@@ -800,20 +1047,20 @@ const Sim = (() => {
       const base = params(id, { level: 1 }, []);
       return { ...base, effects: talentEffects(c, base) };
     }
-    function extra(spell, stat, n, limit) {
-      for (let j = 0; j < n && mobs.some((m) => m.hp > 0); j++) {
+    function extra(spell, stat, n, limit, targets = mobs) {
+      for (let j = 0; j < n && targets.some((m) => m.hp > 0); j++) {
         const before = stat.damage;
-        strike(spell, stat, limit);
+        strike(spell, stat, limit, targets);
         stat.extras++;
         stat.extraDamage += stat.damage - before;
       }
     }
-    function strike(p, stat, limit) {
+    function strike(p, stat, limit, targets = mobs, radius = 0) {
       const t = p.effects,
         control = gemControl(p.i, b);
       let count = 0,
         firstHit = false;
-      for (const m of mobs) {
+      for (const m of targets) {
         if (m.hp <= 0) continue;
         if (count >= limit) break;
         const first = count++ === 0;
@@ -876,24 +1123,41 @@ const Sim = (() => {
         damage += dealt;
         stat.damage += dealt;
         if (capture)
-          trail.push({ i: p.i, x: m.x, y: m.y, dealt, kill: m.hp === 0 });
+          trail.push({
+            i: p.i,
+            x: m.x,
+            y: m.y,
+            dealt,
+            kill: m.hp === 0,
+            radius: first ? radius : 0,
+            from:
+              c.spatial && [1, 8, 20].includes(p.i) && !first
+                ? [targets[count - 2].x, targets[count - 2].y]
+                : null,
+          });
         if (m.hp === 0) {
-          kills++;
-          stat.kills++;
-          wall = Math.min(
-            maxWall,
-            wall +
-              b.heal +
-              (m.boss ? Math.round((maxWall * (b.bossHeal || 0)) / 100) : 0),
-          );
+          finishEnemy(m, stat);
           continue;
         }
         if (!dealt) continue;
         if (rageStarts(profile, m.hp, m.max, m.rageUntil)) {
-          m.rageUntil = tick + 60;
-          m.slow = m.stop = m.vulnerable = 0;
-          events.rages++;
+          rage(m);
           continue;
+        }
+        if (
+          c.spatial &&
+          c.trial !== 9 &&
+          ((p.i === 15 && !p.pupil && (c.levels[15] ?? c.level) >= 21) ||
+            p.burn)
+        ) {
+          // Two seconds from the skill card. Tick rate, refresh and strength are model assumptions.
+          m.fire = {
+            stat,
+            i: p.i,
+            amount: Math.max(1, Math.round(dealt * 0.1)),
+            next: m.fire?.next ?? tick + 5,
+            end: tick + 20,
+          };
         }
         if (p.vulnerable) m.vulnerable = tick + p.vulnerable;
         if (
@@ -958,15 +1222,18 @@ const Sim = (() => {
     for (wave = 1; wave <= c.waves; wave++) {
       const count = 6 + wave + Math.floor(c.stage / 2),
         gap = Math.max(5, 13 - Math.floor(c.stage / 3));
+      flying.length = 0;
       let next = 0;
       for (let t = 0; t < 1500; t++) {
         tick++;
         if (next < count && t % gap === 0) {
           spawn(++next === count && wave % 2 === 0);
         }
+        if (c.spatial) burn();
         mobs.sort((a, b) => b.y - a.y || a.id - b.id);
         for (const p of skills)
           if (p.ready <= tick && mobs.some((m) => m.hp > 0)) cast(p);
+        if (c.spatial) fly();
         for (const m of mobs)
           if (m.hp > 0) {
             if (tick < m.stop) stopped++;
@@ -1024,6 +1291,8 @@ const Sim = (() => {
       stopped,
       escaped,
       events,
+      spatial: c.spatial,
+      trial: c.trial,
       won: wave > c.waves,
       offers,
       chosen,
@@ -1083,6 +1352,9 @@ const Sim = (() => {
   return {
     samples,
     benchmark,
+    segmentContact,
+    chainPath,
+    interval,
     monsters,
     traits,
     traitResistance,

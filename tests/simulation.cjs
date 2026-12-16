@@ -74,6 +74,15 @@ const records = [1, 2, 3].map((seed) => {
   };
 });
 const f = Sim.fit(records);
+assert.equal(f.spatial, false);
+assert.throws(
+  () =>
+    Sim.fit([
+      ...records.slice(0, 2),
+      { ...records[2], c: { ...records[2].c, spatial: true } },
+    ]),
+  /режиме траекторий/,
+);
 assert.equal(f.scale, 130);
 assert.equal(f.after, 0);
 assert(f.before > f.after);
@@ -487,3 +496,64 @@ for (const stage of [21, 35, 66, 100]) {
   assert.equal(Plan.decode(Plan.encode(model)).stage, stage);
   assert.equal(Plan.evaluate(model, 1).kills, Sim.run(model).kills);
 }
+// Spatial fixtures use the same normalized positions as the canvas.
+const center = { id: 1, x: 0.5, y: 0.5, hp: 1 };
+assert.equal(Sim.segmentContact(0, 147, 620, 0, center, 1), 0.5);
+assert.equal(Sim.segmentContact(0, 120, 620, 0, center, 1), null);
+const line = [
+  center,
+  { ...center, id: 2, x: 0.6 },
+  { ...center, id: 3, x: 0.75 },
+  { ...center, id: 4, x: 0.15 },
+];
+assert.deepEqual(
+  Sim.chainPath(center, line, 5, 100).map((m) => m.id),
+  [1, 2, 3],
+);
+const physical = Sim.config({
+  hm: true,
+  spatial: true,
+  stage: 14,
+  skills: [2, 16, 15, 1],
+  level: 21,
+  waves: 4,
+  attack: 65,
+});
+assert.deepEqual(Plan.decode(Plan.encode(physical)), physical);
+const action = Sim.run(physical, { capture: true, initial: "16.7" });
+assert.deepEqual(
+  action,
+  Sim.run(physical, {
+    capture: true,
+    initial: "16.7",
+    manual: true,
+    choices: action.chosen,
+  }),
+);
+assert(
+  action.events.launches > 0 &&
+    action.events.pierces > 0 &&
+    action.events.bounces > 0 &&
+    action.events.burn > 0,
+);
+assert(action.frames.some((f) => f.shots.length > 0));
+for (let i = 1; i <= 23; i++) {
+  const build = { ...physical, skills: [i] };
+  const r = Sim.run(build);
+  assert.equal(
+    r.damage,
+    Object.values(r.stats).reduce((a, b) => a + b.damage, 0),
+  );
+  assert.deepEqual(r, Sim.run(build));
+  assert(r.wall >= 0 && r.tick > 0);
+}
+assert.equal(Sim.run({ ...physical, skills: [15], trial: 9 }).events.burn, 0);
+assert.equal(Sim.run({ ...physical, skills: [15], level: 20 }).events.burn, 0);
+assert(Sim.run({ ...physical, skills: [15] }).events.burn > 0);
+assert.deepEqual(
+  Sim.interval(5000, 10000).map((p) => p.toFixed(2)),
+  ["0.49", "0.51"],
+);
+console.log(
+  "Spatial impacts, chain range, repeated seeds, burn and 23 spell profiles passed",
+);

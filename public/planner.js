@@ -306,7 +306,7 @@ const Planner = (() => {
   ];
   function encode(c) {
     const data = [
-      6,
+      c.spatial ? 10 : 6,
       +c.hm,
       c.skills,
       c.gear.map((g) => [g.level, g.gem, g.rank]),
@@ -329,7 +329,7 @@ const Planner = (() => {
       if (Array.isArray(v?.skills) && v.skills.length) return Sim.config(v);
       const [version, hm, skills, gear, pupils, levels, values] = v;
       if (
-        version !== 6 ||
+        ![6, 10].includes(version) ||
         ![0, 1].includes(hm) ||
         !Array.isArray(skills) ||
         !skills.length ||
@@ -341,6 +341,7 @@ const Planner = (() => {
       const result = Sim.config({
         ...Object.fromEntries(fields.map((k, i) => [k, values[i]])),
         hm: !!hm,
+        spatial: version === 10,
         trial: v[7],
         levels,
         skills,

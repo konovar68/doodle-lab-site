@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 9.0</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 10.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -183,37 +183,52 @@ const Lab = (() => {
       ctx.translate(x, y + 2 * Math.sin(f.tick * 0.4 + m.id));
       if (m.type === 5) ctx.scale(1.35, 1.35);
       dot(0, 4, 20, "#0f142c85");
-      const col = [
-        "#8be2ac",
-        "#d1a3ff",
-        "#dcb78f",
-        "#9fdcff",
-        "#ff936c",
-        "#ffd665",
-      ][m.type];
-      if (m.type === 1)
-        for (const d of [-1, 1])
-          line(
-            col,
-            6,
-            d * 10,
-            0,
-            d * 31,
-            -12 + 6 * Math.cos(f.tick),
-            d * 25,
-            6,
-          );
-      if (m.type === 5)
-        line(col, 6, -13, -10, -15, -24, 0, -13, 15, -24, 13, -10);
-      if (m.type === 2 || m.type === 3) {
-        ctx.rotate(0.2);
-        fill(col, -15, -15, 30, 30);
-        ctx.rotate(-0.2);
-      } else dot(0, 0, 17, col);
-      dot(-7, -8, 4, "#ffffff80");
-      for (const d of [-1, 1]) {
-        dot(6 * d, 1, 4.7, "#232446");
-        dot(6 * d - 1, 2, 1.5, "white");
+      if (result.spatial || result.trial) {
+        Creatures.paint(
+          ctx,
+          result.trial || [15, 2, 3, 4, 11, 6][m.type],
+          0,
+          0,
+          49,
+          m.cc ? 0 : f.tick * 0.45 + m.id,
+        );
+        if (m.fire) {
+          dot(12, -10, 7, "#ff6a21");
+          dot(12, -12, 4, "#ffe97b");
+        }
+      } else {
+        const col = [
+          "#8be2ac",
+          "#d1a3ff",
+          "#dcb78f",
+          "#9fdcff",
+          "#ff936c",
+          "#ffd665",
+        ][m.type];
+        if (m.type === 1)
+          for (const d of [-1, 1])
+            line(
+              col,
+              6,
+              d * 10,
+              0,
+              d * 31,
+              -12 + 6 * Math.cos(f.tick),
+              d * 25,
+              6,
+            );
+        if (m.type === 5)
+          line(col, 6, -13, -10, -15, -24, 0, -13, 15, -24, 13, -10);
+        if (m.type === 2 || m.type === 3) {
+          ctx.rotate(0.2);
+          fill(col, -15, -15, 30, 30);
+          ctx.rotate(-0.2);
+        } else dot(0, 0, 17, col);
+        dot(-7, -8, 4, "#ffffff80");
+        for (const d of [-1, 1]) {
+          dot(6 * d, 1, 4.7, "#232446");
+          dot(6 * d - 1, 2, 1.5, "white");
+        }
       }
       if (m.cc || m.shield) {
         ctx.strokeStyle = m.cc ? "#67e2ff" : "#f8e988";
@@ -227,6 +242,19 @@ const Lab = (() => {
       ctx.restore();
     }
     for (const m of f.mobs) enemy(m);
+    for (const s of f.shots) {
+      const x = s.x,
+        y = s.y + 35,
+        col = colors[Sim.schools[s.i]];
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.atan2(s.vy, s.vx));
+      line(col + "65", 9, -31, 0, 0, 0);
+      line(col, 4, -21, 0, 0, 0);
+      dot(0, 0, 8, col);
+      dot(2, -1, 4, "white");
+      ctx.restore();
+    }
     for (let j = Math.max(index - 4, 0); j <= index; j++)
       for (const a of result.frames[j].fx) {
         const x = a.x * w,
@@ -234,14 +262,26 @@ const Lab = (() => {
           k = (index - j) / 5,
           color = colors[Sim.schools[a.i]];
         ctx.globalAlpha = 1 - k;
-        if (k < 0.4) {
+        if (a.radius) {
+          ctx.beginPath();
+          ctx.arc(x, y, a.radius, 0, Math.PI * 2);
+          ctx.fillStyle = color + "25";
+          ctx.fill();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        if (
+          k < 0.4 &&
+          (!result.spatial || [1, 8, 11, 14, 20, 21].includes(a.i))
+        ) {
           line(
             color,
             3,
-            310,
-            332,
-            (x + 310) / 2 + Math.sin(a.i * 5) * 22,
-            (y + 332) / 2,
+            a.from ? a.from[0] * w : 310,
+            a.from ? 35 + a.from[1] * 294 : 332,
+            (x + (a.from ? a.from[0] * w : 310)) / 2 + Math.sin(a.i * 5) * 14,
+            (y + (a.from ? 35 + a.from[1] * 294 : 332)) / 2,
             x,
             y,
           );
@@ -271,6 +311,7 @@ const Lab = (() => {
   }
   function report(r) {
     return `<section class="sheet"><h2>${r.offers.length ? "Промежуточный итог" : r.won ? "Победа" : "Стена пала"} · ${(r.tick / 10).toFixed(1)} с</h2><p>${r.kills} уничтожено · ${r.escaped} прорвалось · ${r.damage} урона</p>
+ ${r.spatial ? `<div class="trial"><h3>Траектории</h3><p>Запуски · ${r.events.launches} · Промахи · ${r.events.misses}</p><p>Сквозные попадания · ${r.events.pierces} · Переходы цепи · ${r.events.bounces}</p><p>Урон от горения · ${r.events.burn} (входит в итог)</p></div>` : ""}
  ${c.trial ? `<div class="trial"><h3>${Sim.traits(c.trial).name}</h3><div class="stat">Уклонения <b>${r.events.dodges}</b></div><div class="stat">Удары без урона из-за иммунитета <b>${r.events.immune}</b></div><div class="stat">Контроль отклонён <b>${r.events.denied}</b></div><div class="stat">Дополнительный урон от уязвимости <b>${r.events.bonus}</b></div>${r.events.rages ? `<p>Ярость · ${r.events.rages} раз, отражено ударов · ${r.events.protected}</p>` : ""}</div>` : ""}
  <div class="scroll"><table><thead><tr><th>Навык</th><th>Урон</th><th>DPS</th><th>Убито</th><th>Контроль</th><th>Отражено</th><th>Атак</th></tr></thead><tbody>${Object.entries(
    r.stats,
@@ -471,6 +512,7 @@ const Lab = (() => {
           name,
           {
             ...other,
+            spatial: c.spatial,
             hm: c.hm,
             slots: c.slots,
             stage: c.stage,
@@ -562,11 +604,11 @@ const Lab = (() => {
     <div class="fields">${select(
       "n",
       "Боёв на вариант",
-      [10, 100, 1000].map((n) => [n, n]),
+      [10, 100, 1000, 10000].map((n) => [n, n]),
       100,
     )}${select("pair", "Соперник", [[0, "Все варианты"], ...items.slice(1).map((x) => [x.id, x.name])], 0)}</div>
     <div class="switcher">${btn("compare", "Сравнить", "btn")}${btn("cancel", "Остановить")}</div>
-    <progress id="progress" max="1" value="0"></progress> <small id="status" role="status">Каждая пара получает одинаковые волны. Автовыбор первой карты. Несовместимые билды исключены.</small>
+    <progress id="progress" max="1" value="0"></progress> <small id="status" role="status">Режим · ${c.spatial ? "Бой 2.0" : "классический"}. Интервал Уилсона отражает разброс в симуляции. Точность относительно игры неизвестна. Каждая пара получает одинаковые волны. Автовыбор первой карты. Несовместимые билды исключены.</small>
     <div id="ranking"></div></section>
     <section class="sheet"><h2>Совет по трём картам</h2><p>Сравните стартовые улучшения для текущих навыков. Оценка с первой волны, без учёта уже взятых карт. В бою подсказка учитывает историю выбора.</p>
     ${scanBox()}${btn("detect", "Найти карты")}<p id="found" role="status"></p><div id="choices"></div>${btn("suggest", "Оценить", "btn")}<div id="advice"></div></section>`,
@@ -635,7 +677,19 @@ const Lab = (() => {
             a.time - b.time,
         );
         rank.innerHTML = `<h3>Лидер · ${esc(rows[0].name)}</h3><p>По победам, остатку стены, убийствам и времени. Показаны средние по серии. При равенстве остаётся первый вариант.</p>
-        <div class="scroll"><table><tr><th>Билд</th><th>Победы</th><th>Стена</th><th>Убито</th><th>Время</th></tr>${rows.map((x) => `<tr><td>${x.id ? `<button data-apply="${x.id}">${esc(x.name)} →</button>` : "Текущий"}</td><td>${avg(x.wins * 100)}%</td><td>${avg(x.wall)}%</td><td>${avg(x.kills)}</td><td>${avg(x.time)} с</td></tr>`).join("")}</table></div>
+        <div class="scroll"><table><tr><th>Билд</th><th>Победы и интервал 95%</th><th>Стена</th><th>Убито</th><th>Время</th></tr>${rows
+          .map(
+            (x) =>
+              `<tr><td>${x.id ? `<button data-apply="${x.id}">${esc(x.name)} →</button>` : "Текущий"}</td><td>${avg(x.wins * 100)}%<small>${Sim.interval(
+                x.wins,
+                count,
+              )
+                .map((n) => (100 * n).toFixed(1))
+                .join(
+                  "–",
+                )}%</small></td><td>${avg(x.wall)}%</td><td>${avg(x.kills)}</td><td>${avg(x.time)} с</td></tr>`,
+          )
+          .join("")}</table></div>
         <p>Текущий билд · ${peak ? "чаще всего стена падает на волне " + (f.indexOf(peak) + 1) + " (" + peak + " раз)." : "без поражений."} В среднем ${avg(base.escaped)} прорыва за бой. Щиты и защита поглотили в среднем ${avg(base.blocked)} урона. ${peak ? (base.blocked > 0 ? "Проверьте сопротивления и смену школы в разделе «Противники»." : "Проверьте заморозку и запас HP стены.") : ""}</p>
         <small>Нажмите на вариант, чтобы перенести его в бой. Оценка ограничена проверенными вариантами и выбранными волнами.</small>`;
         each(
@@ -1202,7 +1256,8 @@ const Lab = (() => {
       const box = $("#validation");
       try {
         const f = Sim.fit(rows);
-        box.innerHTML = `<h3>Урон · ${f.scale}%</h3><p>Подбор · ${loss(f.base)} → ${loss(f.error)}</p><p>Проверка · ${esc(f.source)} · ${loss(f.before)} → ${loss(f.after)}</p>${f.after < f.before ? btn("applyScale", "Применить к текущему бою") : "На контрольном бое улучшения нет."}`;
+        const sameModel = c.spatial === f.spatial;
+        box.innerHTML = `<h3>Урон · ${f.scale}%</h3><p>Подбор · ${loss(f.base)} → ${loss(f.error)}</p><p>Проверка · ${esc(f.source)} · ${loss(f.before)} → ${loss(f.after)}</p>${!sameModel ? `Для применения переключите режим боя на «${f.spatial ? "Бой 2.0" : "Классический"}».` : f.after < f.before ? btn("applyScale", "Применить к текущему бою") : "На контрольном бое улучшения нет."}`;
         box.insertAdjacentHTML(
           "beforeend",
           `<div class="scroll"><table><thead><tr><th>Показатель</th><th>Запись</th><th>До</th><th>После</th></tr></thead><tbody>${[
@@ -1216,7 +1271,7 @@ const Lab = (() => {
             )
             .join("")}</tbody></table></div>`,
         );
-        if (f.after < f.before)
+        if (sameModel && f.after < f.before)
           $("[data-act=applyScale]").onclick = () => {
             change({ scale: f.scale });
             calibrate();
@@ -1265,15 +1320,23 @@ const Lab = (() => {
     shell(
       "lab",
       `<div class="labgrid"><div><section class="arena">
+ <label class="inline"><input id="spatial" type="checkbox" ${c.spatial ? "checked" : ""}> Бой 2.0 · траектории и столкновения</label>
  <div class="hud"><b id="wave"></b><b id="hp"></b><span id="clock"></span></div>
  <canvas width="1240" height="820" aria-label="Бой на стене"></canvas>
  <div class="hud"><span id="score"></span><span>Учебная модель</span></div>
  <input id="timeline" aria-label="Шаг боя" type="range" min="0" value="0">
  <div class="transport">${btn("play", "Старт", "btn")}${btn("redo", "Сначала")}${[1, 2, 5, 10].map((v) => btn("x" + v, "×" + v)).join("")}</div>
  <label class="inline"><input type="checkbox" id="manual" ${manual ? "checked" : ""}> Выбирать улучшения между волнами</label>
- </section><div id="picks"></div><div id="result"></div></div>${settings()}</div>`,
+ </section><details class="sheet"><summary>Как устроен бой 2.0</summary>
+ <p>Полетевший снаряд пересекает поле за несколько шагов и может промахнуться. Пробивание учитывает разные цели на линии полёта. Цепь переходит к ближайшей цели в пределах дальности. Взрыв поражает противников внутри круга. Пересечение двух взрывов даёт два попадания.</p>
+ <p>Для Огненной сферы с уровня 21 и Обжигающего импульса включено горение на 2 секунды. В модели каждые полсекунды наносится 10% прошедшего урона. Повторный удар обновляет время действия. Коэффициенты, размеры и скорости экспериментальные. <a href="#skill/15/13">Книга огня</a> · <a href="#skill/16/7">Импульс</a></p>
+ <p>Снятие флажка возвращает прежнюю модель. Для сверки записей используйте один режим.</p></details><div id="picks"></div><div id="result"></div></div>${settings()}</div>`,
     );
     bindSettings(battle);
+    $("#spatial").onchange = (e) => {
+      change({ spatial: e.target.checked });
+      battle();
+    };
     let timer = 0,
       r = Sim.run(c, { capture: true, manual }),
       pos = 0;

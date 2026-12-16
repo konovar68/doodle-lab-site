@@ -2030,3 +2030,14 @@ footer > div + div {
 .matrix{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px;padding:12px 0;border-block:1px solid var(--border)}
 .matrix b{text-align:right}
 #beasts .sheet p{margin:8px 0}
+
+.toolnav{gap:7px;justify-content:flex-start;overflow:visible}
+.toolnav a{font-size:13px;border-radius:12px}
+#workbench a.pick{color:var(--text);border:1px solid var(--border);text-decoration:none}
+#workbench a.pick.needed{border-color:#168e82}
+#workbench a.pick:hover{border-color:var(--purple)}
+#workbench .pick[aria-pressed=true] small{color:white}
+@media(max-width:600px){
+ .toolnav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;margin:12px auto}
+ .toolnav a{justify-content:center;min-height:37px;line-height:1.2;font-size:clamp(11px,3vw,13px);padding:4px 2px}
+}

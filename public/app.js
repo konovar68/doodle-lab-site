@@ -223,7 +223,7 @@ function detail(t, id) {
  ${n.excludes.length ? `<p class="warn">${t.hard ? "По данным игроков, несовместимо с" : "Несовместимо с"} ${n.excludes.map(link).join(", ")}</p>` : ""}
  <div class="actions">${other ? button(`#skill/${other}` + (n.linkedNode ? "/" + n.linkedNode[1] : ""), allTrees[other - 1].ru + " ↗") : n.perk ? button(`#calc/${t.source}/${n.id}`, "Проверить сочетание") : ""}
  ${n.level && n.role === "upgrade" ? `<a class="cost-link" href="#upgrade/mage/0/${n.level}">Стоимость до ур. ${n.level} →</a>` : ""}
- ${t.hard ? button("#hmplan/" + t.source + "/" + n.id, "Проверить путь") : ""}${!other && n.role !== "note" ? button("#buildpath/" + t.source + "/" + n.id, "В конструктор") : ""}<a href="https://github.com/konovar68/doodle-lab-site/issues/new?title=${encodeURIComponent(t.ru + " · " + n.ru)}&body=${encodeURIComponent(location.href.split("#")[0].startsWith("https://konovar68.github.io/") ? location.href + "\nВерсия игры, порядок карт и скриншот" : t.source + "." + n.id + " · Версия игры, порядок карт и скриншот")}">Сообщить об ошибке ↗</a><button id="locate">Показать на схеме ↑</button></div>`;
+ ${t.hard ? button("#hmplan/" + t.source + "/" + n.id, "Проверить путь") : ""}${!other && n.role !== "note" ? button("#buildpath/" + t.source + "/" + n.id, "В конструктор") : ""}<a href="https://github.com/konovar68/doodle-lab-site/issues/new?title=${encodeURIComponent(t.ru + " · " + n.ru)}&body=${encodeURIComponent(location.href.split("#")[0].startsWith("https://konovar68.github.io/") ? location.href + "\nВерсия игры, порядок карт и скриншот" : t.source + "." + n.id + " · Версия игры, порядок карт и скриншот")}">Сообщить об ошибке ↗</a><a class="en-link" href="#en/${t.source}/${n.id}">English</a><button id="locate">Показать на схеме ↑</button></div>`;
   for (const el of document.querySelectorAll("[data-card],[data-node]"))
     el.classList.toggle(
       "selected",
@@ -512,11 +512,11 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="files/DoodleLab-${suffix.endsWith(".apk") ? "6.4" : "9.0"}-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="files/DoodleLab-10.0-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 6.4.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 10.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
@@ -589,7 +589,8 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
-    <section class="sheet"><h2>Изменения в игре</h2><p>Только опубликованные исправления из источников атласа. Номер версии игры не установлен.</p>
+    <section class="sheet"><h2>10.0 · Бой с траекториями</h2><p>Включите «Бой 2.0» на <a href="#lab">экране боя</a>. Доступны снаряды, пробивание, переходы цепи, взрывы и периодический урон. Геометрия и скорости экспериментальные. В <a href="#analysis">анализе</a> доступны серии до 10 000 боёв на вариант. Для сравнения с записями используйте <a href="#calibrate">сверку</a>.</p><p><a href="#en">English skill atlas</a> · Все 23 ветки с кратким описанием эффектов и указанием источников.</p></section>
+<section class="sheet"><h2>Изменения в игре</h2><p>Только опубликованные исправления из источников атласа. Номер версии игры не установлен.</p>
 ${Object.entries(catalog.sources)
   .map(([id]) => {
     const notes = allTrees.flatMap((t) =>

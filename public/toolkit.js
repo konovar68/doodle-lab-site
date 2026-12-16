@@ -6,8 +6,11 @@ const Toolkit = (() => {
     mission: ["Прохождение", guide],
     library: ["Билды", library],
     workshop: ["Мастерская", workshop],
+    en: ["EN · Skills", English.render],
   };
   function menu(active) {
+    if (active === "en")
+      return '<div class="tokens"><a href="#atlas">RU · Атлас</a><a href="#en">EN · Skill atlas</a></div>';
     return `<nav class="toolnav" aria-label="Инструменты">${Object.entries(
       pages,
     )
@@ -458,6 +461,14 @@ const Toolkit = (() => {
           pupils[j] = scored[0].build.pupils[j];
         }
       build = Sim.config({ ...build, pupils });
+      const stock = Planner.stock(read("inventory", {}));
+      let kit;
+      if (stock.length) {
+        const best = await Planner.optimize(build, stock, step);
+        if (!best || run !== generation) return;
+        kit = best.results[0].build.gear;
+        build = Sim.config({ ...build, gear: kit });
+      }
       const priority = build.limit
         ? Sim.available(build, [])
             .map((id) => ({
@@ -467,14 +478,7 @@ const Toolkit = (() => {
             .sort(Planner.compare)
             .slice(0, 4)
         : [];
-      const stock = Planner.stock(read("inventory", {}));
-      let kit;
-      if (stock.length) {
-        const best = await Planner.optimize(build, stock, step);
-        if (!best || run !== generation) return;
-        kit = best.results[0].build.gear;
-        build = Sim.config({ ...build, gear: kit });
-      }
+      const sequence = Sim.run(build, { initial: priority[0]?.id }).chosen;
       const bench = Planner.evaluate(build, 10);
       button.disabled = false;
       out.innerHTML = `<h3>${hard() ? "ХМ" : "Обычный"} · ${build.stage}</h3>
@@ -485,6 +489,7 @@ const Toolkit = (() => {
  <h3>Самоцветы</h3>${kit ? kit.map((v, i) => (v.gem ? `<p>${Sim.slots[i]} · ${Sim.gems[v.gem][0]} · ${Sim.ranks[v.rank]}</p>` : "")).join("") || "Без камней" : Creatures.gemHints(trial, build.skills) + '<small>Ориентиры по школе. Укажите запасы в <a href="#inventory">инвентаре</a> для подбора комплекта.</small>'}
  <h3>Приоритет первой карты</h3>${priority.map(({ id }, j) => `<a class="file" href="#buildpath/${id.replace(".", "/")}">${j + 1}. ${Sim.card(id).ru} →</a>`).join("") || "Для этого набора или лимита нет доступных стартовых карт."}
  <small>Для сравнения каждой стартовой карты проведено по 5 проб. В бою выбирайте по фактическим предложениям.</small>
+ ${sequence.length ? `<h3>Пример порядка в модели</h3><ol>${sequence.map((id) => `<li>${Sim.card(id).ru}</li>`).join("")}</ol><small>С первой картой на старте и автоматическим выбором последующих карт для seed ${build.seed}.</small>` : ""}
  <p><button id="toBattle" class="btn">Применить план в бою</button></p><a href="#hero/${Planner.encode(build)}">Сравнить с текущим билдом →</a>`;
       $("#toBattle").onclick = () => {
         change(build);
