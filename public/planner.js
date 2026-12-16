@@ -35,16 +35,19 @@ const Planner = (() => {
     };
   }
 
-  function evaluate(build, count = 3) {
+  function evaluate(build, count = 3, options) {
     let wins = 0,
       wall = 0,
       kills = 0,
       ticks = 0;
     for (let i = 0; i < count; i++) {
-      const r = Sim.run({
-        ...build,
-        seed: 1 + ((build.seed - 1 + i) % 99999999),
-      });
+      const r = Sim.run(
+        {
+          ...build,
+          seed: 1 + ((build.seed - 1 + i) % 99999999),
+        },
+        options,
+      );
       wins += +r.won;
       wall += r.wall / r.maxWall;
       kills += r.kills;
@@ -731,7 +734,7 @@ const Planner = (() => {
 
     if (tab === "stages") {
       show(`<div class="labgrid"><section class="sheet"><div class="sub"><h2>Подбор под этап</h2><a href="#lab">Настройки боя →</a></div>
- <p>Учебные этапы 1–20. Волны, противники и баланс заданы моделью. Выберите ограничения своего этапа вручную.</p>
+ <p>Учебные этапы 1–100. Волны, противники и баланс заданы моделью. Выберите ограничения своего этапа вручную.</p>
  <div class="fields">${select(
    "hm",
    "Режим",
@@ -740,7 +743,7 @@ const Planner = (() => {
      [1, "ХМ"],
    ],
    +c.hm,
- )}${num("stage", "Этап", 1, 20)}
+ )}${num("stage", "Этап", 1, 100)}
  ${num("waves", "Волн", 2, 20)}${num("size", "Навыков в билде", 1, 5, c.skills.length)}
  ${select("target", "Профиль", [[-1, "Смешанные"], ...Sim.names.slice(0, 5).map((s, i) => [i, s])])}
  ${select("foe", "Противник", [[-1, "По профилю"], ...monsters.map((m, i) => [i, m[0]])], c.trial - 1)}

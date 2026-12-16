@@ -3,6 +3,8 @@
 const Toolkit = (() => {
   const pages = {
     buildpath: ["Конструктор", buildpath],
+    mission: ["Прохождение", guide],
+    library: ["Билды", library],
     workshop: ["Мастерская", workshop],
   };
   function menu(active) {
@@ -248,6 +250,247 @@ const Toolkit = (() => {
         location.hash = "hero";
       };
     }
+  }
+  // Community examples contain known skills only, never inferred equipment.
+  const examples = [
+    [
+      35,
+      false,
+      [4, 7, 14],
+      "1ajxndc",
+      "06.02.2024",
+      "Граната с отскоком и оглушением, Торнадо для удержания босса и лазер для урона.",
+    ],
+    [
+      66,
+      false,
+      [13, 7, 2],
+      "1dx10xt",
+      "06.07.2024",
+      "Ранний контроль Морозной вспышкой. В ветке Урагана игрок выбрал Надвигающуюся бурю и дополнительные пуски.",
+    ],
+    [
+      67,
+      false,
+      [13, 10, 4],
+      "1ermgrn",
+      "13.08.2024",
+      "Игрок сообщает о Мастерстве льда и серии вспышек. Для ледяных големов использовал Гранату.",
+    ],
+    [
+      10,
+      true,
+      [15, 4],
+      "1g1wf7j",
+      "12.10.2024",
+      "Игрок упоминает Pyroball и Гранату в сочетании с зачарованием на точность. Связь Pyroball с Огненной сферой предполагается.",
+    ],
+    ...Sim.samples.map((s) => [
+      s.stage,
+      true,
+      s.skills,
+      s.post,
+      s.date,
+      "Навыки из итоговой таблицы боя. В разделе «Сверка» доступны доли урона и время.",
+    ]),
+  ];
+  function library(root, { c, read, esc }) {
+    const stored = read("builds", []);
+    const sets = (Array.isArray(stored) ? stored : [])
+      .filter((v) => v?.c && typeof v.name === "string")
+      .slice(0, 12);
+    const link = (b) =>
+      "https://konovar68.github.io/doodle-lab-site/#hero/" + Planner.encode(b);
+    root.innerHTML =
+      heading(
+        "Библиотека билдов",
+        "Примеры игроков переносят набор навыков. Уровни, ученики и вещи берутся из вашего профиля. Откройте ссылку для сравнения до применения.",
+      ) +
+      `<section class="sheet"><h2>Поделиться билдом</h2><div class="fields"><label>Набор<select id="published"><option value="-1">Текущий</option>${sets.map((x, j) => `<option value="${j}">${esc(x.name)}</option>`).join("")}</select></label><label>Ссылка<input id="publicLink" readonly></label></div><div class="tokens"><button id="copyLink">Копировать</button><a class="btn" id="previewLink">Сравнить</a><a href="#hero">QR-код и сохранение →</a></div><small>Параметры находятся в ссылке. В библиотеку они автоматически не отправляются.</small></section>
+ <div class="picks">${examples
+   .map(([stage, hm, skills, post, date, note]) => {
+     const b = Sim.config({
+       ...c,
+       stage,
+       hm,
+       slots: Math.max(c.slots, skills.length),
+       skills,
+       trial: 0,
+       limit: hm && !c.hm ? 4 : c.limit,
+       reduction: hm && !c.hm ? 20 : c.reduction,
+     });
+     return `<article class="sheet"><small>${hm ? "ХМ" : "Обычный"} · ${stage}</small><h2>${skills.map((k) => tree(k).ru).join(" · ")}</h2><p>${note}</p><a href="https://www.reddit.com/r/Doodle_Magic/comments/${post}/">Источник · ${date}</a><p><a class="btn" href="#hero/${Planner.encode(b)}">Сравнить</a></p></article>`;
+   })
+   .join("")}</div>`;
+    const select = $("#published"),
+      field = $("#publicLink");
+    select.onchange = () => {
+      const b = +select.value < 0 ? c : Sim.config(sets[+select.value].c);
+      field.value = link(b);
+      $("#previewLink").href = "#hero/" + Planner.encode(b);
+      $("#copyLink").textContent = "Копировать";
+    };
+    select.onchange();
+    $("#copyLink").onclick = async () => {
+      field.select();
+      try {
+        await navigator.clipboard.writeText(field.value);
+        $("#copyLink").textContent = "Скопировано";
+      } catch {
+        $("#copyLink").textContent = "Скопируйте выделенную ссылку";
+      }
+    };
+  }
+  function guide(root, { c, change, read, save, onStop }, stage, mode) {
+    const initial = stage > 0 && stage <= 100 ? stage : c.stage;
+    const hm = mode === 1 || (!Number.isInteger(mode) && c.hm);
+    const last = read("allowed", null);
+    root.innerHTML =
+      heading(
+        "Помощник прохождения",
+        "Отметьте доступные навыки и выберите профиль врага. Записи игроков отделены от расчётов Doodle Lab.",
+      ) +
+      `<div class="labgrid"><form class="sheet" id="mission">
+ <div class="fields"><label>Режим<select id="mode"><option value="0">Обычный</option><option value="1" ${hm ? "selected" : ""}>ХМ</option></select></label><label>Этап<input type="number" id="stageNo" min="1" max="100" required value="${initial}"></label></div>
+ <div id="encounters"></div><label>Проверить против<select id="opponent"><option value="0">Смешанные цели модели</option>${Sim.monsters.map((m, i) => `<option value="${i + 1}">${m[0]}</option>`).join("")}</select></label>
+ <div class="fields"><label>Мест для навыков<input type="number" id="nSkills" required min="1" max="5" value="${Math.min(c.slots, 3)}"></label><label>Волны<input id="nWaves" type="number" min="2" max="20" required value="${c.waves}"></label></div>
+ <div class="fields" id="limits"><label>Срез ХМ, %<input type="number" min="0" max="85" required id="cut" value="${c.hm ? c.reduction : 20}"></label><label>Лимит карт<input id="cardcap" type="number" required min="0" max="19" value="${c.hm ? c.limit : 4}"></label></div>
+ <details><summary>Доступные навыки</summary>${Sim.trees.map((t) => `<label class="inline"><input type="checkbox" data-pool value="${t.source}" ${!Array.isArray(last) || last.includes(t.source) ? "checked" : ""}>${t.ru}</label>`).join("")}</details>
+ <p>Параметры ХМ задаются вручную. Номер этапа масштабирует сложность учебных волн. Выбранный профиль защиты применяется ко всем целям.</p>
+ <button class="btn" id="recommend">Составить план</button></form>
+ <aside class="sheet"><h2>План на этап</h2><div id="advisory" aria-live="polite"></div></aside></div>`;
+    const form = $("#mission"),
+      out = $("#advisory"),
+      pool = [...form.querySelectorAll("[data-pool]")],
+      op = $("#opponent");
+    let generation = 0;
+    onStop(() => generation++);
+    const hard = () => +$("#mode").value === 1;
+    function invalidate() {
+      generation++;
+      $("#recommend").disabled = false;
+      out.textContent = "Запустите расчёт для выбранных условий.";
+    }
+    function refresh() {
+      const n = +$("#stageNo").value,
+        h = hard();
+      const refs = Creatures.sightings.filter(
+        ([s, , , , isHard]) => s === n && !!isHard === h,
+      );
+      const ids = [...new Set(refs.flatMap((s) => s[1]))];
+      op.value = ids[0] || 0;
+      $("#encounters").innerHTML =
+        `<p>${refs.length ? "По сообщениям игроков · " + refs.map(([, ids, url, date]) => `<a href="https://www.reddit.com/r/Doodle_Magic/comments/${url}/">${ids.map((i) => Sim.monsters[i - 1][0]).join(", ")} · ${date}</a>`).join(" · ") : "Состав врагов не подтверждён. Укажите противника вручную."}</p>
+ ${examples
+   .filter(([s, hm]) => s === n && hm === h)
+   .map(
+     ([, , , post, , note]) =>
+       `<p>${note} <a href="https://www.reddit.com/r/Doodle_Magic/comments/${post}/">Источник</a></p>`,
+   )
+   .join("")}
+ ${n === 35 && h ? '<p>Игрок прошёл этап после получения ледяной стены. Это единичный опыт, состав волн не указан. <a href="https://www.reddit.com/r/Doodle_Magic/comments/1h8xrry/comment/m0x7scn/">07.12.2024</a></p>' : ""}`;
+      $("#limits").style.display = h ? "" : "none";
+      for (const field of $("#limits").querySelectorAll("input"))
+        field.disabled = !h;
+      for (const el of pool) {
+        el.disabled = !h && +el.value > 15;
+        el.parentNode.style.display = el.disabled ? "none" : "";
+      }
+    }
+    form.oninput = (e) => {
+      invalidate();
+      if (["mode", "stageNo"].includes(e.target.id)) refresh();
+    };
+    refresh();
+    invalidate();
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const run = ++generation,
+        trial = +op.value,
+        banned = Sim.traits(trial)?.blocked || [],
+        size = +$("#nSkills").value;
+      const ids = pool
+        .filter((x) => x.checked && !x.disabled && !banned.includes(+x.value))
+        .map((x) => +x.value);
+      if (ids.length < size) {
+        out.textContent =
+          "Недостаточно навыков с учётом иммунитетов. Уменьшите число мест или измените список.";
+        return;
+      }
+      save(
+        "allowed",
+        pool.filter((x) => x.checked).map((x) => +x.value),
+      );
+      const model = Sim.config({
+        ...c,
+        skills: ids.slice(0, size),
+        trial,
+        hm: hard(),
+        slots: size,
+        stage: +$("#stageNo").value,
+        waves: +$("#nWaves").value,
+        limit: +$("#cardcap").value,
+        reduction: +$("#cut").value,
+        target: -1,
+      });
+      const button = $("#recommend");
+      button.disabled = true;
+      const step = async (n) => {
+        out.textContent = "Проверено наборов · " + n;
+        await new Promise((r) => setTimeout(r, 0));
+        return run === generation;
+      };
+      const top = await Planner.search(model, ids, size, step);
+      if (!top || run !== generation) return;
+      let build = top.results[0].build;
+      const pupils = build.pupils.map((p) => ({ ...p }));
+      // Only use opened pupil slots, keep their actual level and talents.
+      for (let j = 0; j < 2; j++)
+        if (pupils[j].skill) {
+          const scored = ids
+            .map((skill) =>
+              Planner.evaluate({
+                ...build,
+                pupils: pupils.map((p, k) => (j === k ? { ...p, skill } : p)),
+              }),
+            )
+            .sort(Planner.compare);
+          pupils[j] = scored[0].build.pupils[j];
+        }
+      build = Sim.config({ ...build, pupils });
+      const priority = build.limit
+        ? Sim.available(build, [])
+            .map((id) => ({
+              id,
+              ...Planner.evaluate(build, 5, { initial: id }),
+            }))
+            .sort(Planner.compare)
+            .slice(0, 4)
+        : [];
+      const stock = Planner.stock(read("inventory", {}));
+      let kit;
+      if (stock.length) {
+        const best = await Planner.optimize(build, stock, step);
+        if (!best || run !== generation) return;
+        kit = best.results[0].build.gear;
+        build = Sim.config({ ...build, gear: kit });
+      }
+      const bench = Planner.evaluate(build, 10);
+      button.disabled = false;
+      out.innerHTML = `<h3>${hard() ? "ХМ" : "Обычный"} · ${build.stage}</h3>
+ <p>${Planner.score(bench)}</p><small>Модель, 10 проб. Поиск приближённый по ${top.trials} наборам. Срез ${build.reduction}%, до ${Math.min(build.waves - 1, build.limit)} карт между волнами.</small>
+ ${banned.length ? `<p class="warn">Исключены по профилю · ${banned.map((k) => tree(k).ru).join(", ")}</p>` : ""}
+ <h3>Навыки</h3>${build.skills.map((k) => `<a class="file" href="#skill/${k}">${tree(k).ru} · ур. ${build.levels[k] ?? build.level}</a>`).join("")}
+ <h3>Ученики</h3>${pupils.map((p, i) => `<p>${i + 1} · ${p.skill ? tree(p.skill).ru + " · шаг " + p.level : "Место не настроено"}</p>`).join("")}<small>Модель подбирает навык из отмеченных. Проверьте доступность у конкретного ученика.</small>
+ <h3>Самоцветы</h3>${kit ? kit.map((v, i) => (v.gem ? `<p>${Sim.slots[i]} · ${Sim.gems[v.gem][0]} · ${Sim.ranks[v.rank]}</p>` : "")).join("") || "Без камней" : Creatures.gemHints(trial, build.skills) + '<small>Ориентиры по школе. Укажите запасы в <a href="#inventory">инвентаре</a> для подбора комплекта.</small>'}
+ <h3>Приоритет первой карты</h3>${priority.map(({ id }, j) => `<a class="file" href="#buildpath/${id.replace(".", "/")}">${j + 1}. ${Sim.card(id).ru} →</a>`).join("") || "Для этого набора или лимита нет доступных стартовых карт."}
+ <small>Для сравнения каждой стартовой карты проведено по 5 проб. В бою выбирайте по фактическим предложениям.</small>
+ <p><button id="toBattle" class="btn">Применить план в бою</button></p><a href="#hero/${Planner.encode(build)}">Сравнить с текущим билдом →</a>`;
+      $("#toBattle").onclick = () => {
+        change(build);
+        location.hash = "lab";
+      };
+    };
   }
   return { diagnose, pages, show, menu, assemble };
 })();

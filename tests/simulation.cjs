@@ -445,7 +445,7 @@ function openingHits(initial) {
     skills: [11, 15],
     seed: 15,
     attack: 30,
-    stage: 30,
+    stage: 3,
     target: 0,
   };
   const { frames } = Sim.run(scenario, {
@@ -482,3 +482,8 @@ assert.deepEqual(
   [],
 );
 assert.deepEqual(Plan.scan("Staff #99 Mythic", equipped), []);
+for (const stage of [21, 35, 66, 100]) {
+  const model = Sim.config({ hm: true, stage, skills: [16, 7], seed: 11 });
+  assert.equal(Plan.decode(Plan.encode(model)).stage, stage);
+  assert.equal(Plan.evaluate(model, 1).kills, Sim.run(model).kills);
+}

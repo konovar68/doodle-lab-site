@@ -512,7 +512,7 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="files/DoodleLab-${suffix.endsWith(".apk") ? "6.4" : "8.0"}-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="files/DoodleLab-${suffix.endsWith(".apk") ? "6.4" : "9.0"}-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
@@ -589,7 +589,25 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
-    <section class="sheet"><h2>6.4 · Порядок выбора</h2>
+    <section class="sheet"><h2>Изменения в игре</h2><p>Только опубликованные исправления из источников атласа. Номер версии игры не установлен.</p>
+${Object.entries(catalog.sources)
+  .map(([id]) => {
+    const notes = allTrees.flatMap((t) =>
+      t.nodes
+        .filter((n) => n.status === "patch" && n.refs[0] === id)
+        .map(
+          (n) =>
+            `<p><a href="#skill/${t.source}/${n.id}">${n.ru}</a> · ${n.detail}</p>`,
+        ),
+    );
+    return notes.length
+      ? `<details><summary>${catalog.sources[id].title}</summary>${notes.join("")}${references(id)}</details>`
+      : "";
+  })
+  .join("")}</section>
+<section class="sheet"><h2>9.0 · Помощник прохождения</h2><p><a href="#mission/35/1">Подберите план на этап</a> или откройте <a href="#library">библиотеку билдов</a>. Номера учебных этапов от 1 до 100 задают сложность модели. Состав и уровни из игры требуют отдельного подтверждения.</p>
+<p>В 8.0 появились мастерская и распознавание скриншотов в браузере, в 7.0 — иллюстрации и встречи в бестиарии, в 6.5 — общий маршрут для нескольких навыков.</p></section>
+<section class="sheet"><h2>6.4 · Порядок выбора</h2>
     <p>У <a href="#calc/15/9">Огненной сферы</a> снят запрет на Серию до уровня 25. На снимках игрока с уровнем 13 виден двойной взрыв. Порядок карт неизвестен. Выберите уровень и отметьте карты по очереди, чтобы увидеть предупреждения.</p>
     <p>Уточнены <a href="#skill/1/8">Проводимость тока</a>, <a href="#skill/3/12">Магнитная буря</a>, <a href="#skill/7/7">финальный вихрь Торнадо</a>, <a href="#skill/11/10">Лазерный обстрел</a> и <a href="#hmplan/17/13">путь к Залпу рывка в ХМ</a>. Для <a href="#skill/12/13">Поджога бревна</a> и Лазерного обстрела сохранены запреты со схем. Исключения по порядку не подтверждены.</p>
     <p>В лаборатории Залп импульсов добавляет три снаряда к каждому пуску. Разлагающий луч усиливает только Лазерный импульс.</p></section>
