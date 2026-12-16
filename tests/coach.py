@@ -169,3 +169,13 @@ with sync_playwright() as pw:
     expect(page.locator("#aiBest")).to_contain_text("Исходная сборка",timeout=60000)
     assert page.locator("#aiBest a").count()==5
     assert not errors,errors
+
+    page.select_option("#aiOutcome","1")
+    page.click("#aiKeep")
+    page.select_option("#aiOutcome","2")
+    page.click("#aiKeep")
+    if not page.locator("#aiArchive").evaluate("(el)=>el.open"):
+        page.click("#aiArchive summary")
+    assert "Победы · 1 из 2" in page.inner_text("#aiWins")
+    assert "Поражение" in page.inner_text("#aiDiff")
+    assert not errors,errors

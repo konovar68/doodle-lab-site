@@ -272,3 +272,25 @@ assert.ok(A.enemyRisk(6, Sim.config()).effects.includes("оглушение"));
   assert.deepEqual(A.combinations(b, [1, 2, 3], 3), []);
   assert.deepEqual(A.combinations(b, [1, 2, 23], 2), [[1, 2]]);
 }
+
+{
+  const row = {
+    stage: 19,
+    hm: false,
+    result: 1,
+    hp: 50,
+    drop: 20,
+    len: 6,
+    skills: [1],
+    path: ["1.1"],
+    risks: [0],
+  };
+  assert.ok(A.validRecord(row));
+  assert.ok(!A.validRecord({ ...row, path: ["-1"] }));
+  assert.equal(A.recurring([row, row])[0].count, 2);
+  assert.ok(
+    A.differences(row, { ...row, stage: 20, path: [] })
+      .join(" ")
+      .includes("условное"),
+  );
+}

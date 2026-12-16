@@ -2008,7 +2008,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 48.0 · " + title,
+      "Doodle AI Coach 49.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2051,7 +2051,7 @@ const AICoach = (() => {
           .filter(
             (v) => typeof v?.title === "string" && typeof v.body === "string",
           )
-          .slice(0, 10)
+          .slice(0, 30)
       : [];
     const wrap = $("History");
     wrap.replaceChildren();
@@ -2080,6 +2080,7 @@ const AICoach = (() => {
       wrap.append(row);
     }
     if (!items.length) wrap.textContent = "Сохранённых отчётов нет.";
+    ledger(env, items);
     return items;
   }
   stages.push({
@@ -2088,7 +2089,7 @@ const AICoach = (() => {
         .$("Editor")
         .insertAdjacentHTML(
           "beforeend",
-          `<details id="aiArchive"><summary>Мои отчёты</summary><p>До десяти последних сохранённых разборов на этом устройстве. Видео и кадры не сохраняются.</p><div id="aiHistory"></div></details>`,
+          `<details id="aiArchive"><summary>Мои отчёты</summary><p>До 30 разборов на устройстве. Отчёт не содержит видео и кадров.</p><div id="aiLedger"></div><div id="aiHistory"></div></details>`,
         );
       history(env);
     },
@@ -2097,7 +2098,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 48.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 49.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2117,7 +2118,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-48.0.txt",
+            "Doodle-Coach-49.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -2126,10 +2127,11 @@ const AICoach = (() => {
             [
               {
                 ...result,
+                data: snapshot(r),
                 title: new Date().toLocaleDateString() + " · " + result.title,
               },
               ...entries,
-            ].slice(0, 10),
+            ].slice(0, 30),
           );
           $("Saved").textContent = ok
             ? "Сохранено в «Мои отчёты»."
@@ -2922,6 +2924,151 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { combinations, tournament });
+
+  const riskNames = [
+    "Сопротивление выбранным навыкам",
+    "Проблема с порядком или лимитом",
+    "Три спада HP за 6 секунд",
+    "Непроверенные карты",
+  ];
+  function snapshot(r) {
+    const d = r.diagnosis,
+      { clean, rows } = r.summary;
+    const risks = [
+      d.threats.some((x) => x.bad.length),
+      d.problems.length > 0,
+      rows.some(
+        (x) => rows.filter((y) => y.at <= x.at && y.at >= x.at - 6).length >= 3,
+      ),
+      r.offers.some((o) => !o.confirmed),
+    ];
+    return {
+      stage: stageOf(r) || 0,
+      hm: d.config.hm,
+      result: r.outcome || 0,
+      hp: clean.length > 1 ? clean.at(-1)[1] : null,
+      drop: rows[0]?.drop ?? null,
+      len: Math.round(r.len),
+      skills: d.config.skills,
+      path: d.path,
+      risks: risks.flatMap((v, i) => (v ? [i] : [])),
+      demo: !!r.demo,
+    };
+  }
+  function validRecord(x) {
+    return (
+      x &&
+      typeof x.hm === "boolean" &&
+      Number.isInteger(x.stage) &&
+      x.stage >= 0 &&
+      x.stage <= 999 &&
+      [0, 1, 2].includes(x.result) &&
+      [x.hp, x.drop].every(
+        (v) => v === null || (Number.isFinite(v) && v >= 0 && v <= 100),
+      ) &&
+      Number.isInteger(x.len) &&
+      Array.isArray(x.skills) &&
+      x.skills.every((i) => Number.isInteger(i) && i > 0 && i <= 23) &&
+      Array.isArray(x.path) &&
+      x.path.every(
+        (k) =>
+          typeof k === "string" &&
+          /^\d{1,2}\.\d{1,2}$/.test(k) &&
+          Sim.trees[parseInt(k) - 1]?.nodes[+k.split(".")[1] - 1],
+      ) &&
+      Array.isArray(x.risks) &&
+      x.risks.every((i) => Number.isInteger(i) && riskNames[i])
+    );
+  }
+  function recurring(rows) {
+    return riskNames
+      .map((name, i) => ({
+        name,
+        count: rows.filter((x) => x.risks.includes(i)).length,
+      }))
+      .filter((x) => x.count > 1)
+      .sort((a, b) => b.count - a.count);
+  }
+  function differences(a, b) {
+    const line = (name, v) =>
+      name +
+      " · " +
+      outcome[v.result] +
+      " · " +
+      v.len +
+      " с · " +
+      v.skills.map(spell).join(", ");
+    const value = (n) => (n === null ? "?" : n + "%");
+    const output = [
+      line("A", a),
+      line("B", b),
+      "HP в конце отрывка · " + value(a.hp) + " → " + value(b.hp),
+      "Наибольший спад, п. п. · " + (a.drop ?? "?") + " → " + (b.drop ?? "?"),
+    ];
+    const index = Array.from(
+      { length: Math.max(a.path.length, b.path.length) },
+      (_, i) => i,
+    ).find((i) => a.path[i] !== b.path[i]);
+    if (index != null)
+      output.push(
+        "Первое отличие в подтверждённых улучшениях · №" +
+          (index + 1) +
+          " · " +
+          (a.path[index] ? label(a.path[index]) : "—") +
+          " → " +
+          (b.path[index] ? label(b.path[index]) : "—"),
+      );
+    if (!a.stage || a.stage !== b.stage || a.hm !== b.hm || a.len !== b.len)
+      output.push(
+        "Этап, режим или длина отрывка не совпадают либо неизвестны. Сравнение условное.",
+      );
+    return output;
+  }
+  function ledger(env, items) {
+    const { $, esc } = env;
+    const rows = items.filter((t) => validRecord(t.data) && !t.data.demo);
+    const wrap = $("Ledger");
+    wrap.replaceChildren();
+    if (!rows.length) return;
+    const data = rows.map((t) => t.data);
+    const code = (x) => (x.hm ? "ХМ" : "Обычный") + " · " + (x.stage || "?");
+    const groups = [...new Set(data.map(code))];
+    const choices = rows
+      .map((t, i) => `<option value="${i}">${i + 1}. ${esc(t.title)}</option>`)
+      .join("");
+    wrap.innerHTML = `<h3>Прогресс</h3><label>Режим и этап<select id="aiFilter"><option value="">Все</option>${groups.map((g) => `<option value="${g}">${g}</option>`).join("")}</select></label><div id="aiWins"></div>
+    ${rows.length > 1 ? `<h3>Сравнить две записи</h3><div class="fields"><label>A<select id="aiA">${choices}</select></label><label>B<select id="aiB">${choices}</select></label></div><div id="aiDiff"></div>` : "<p>Сохраните второй разбор, чтобы сравнить записи.</p>"}<h3>Все отчёты</h3>`;
+    const list = () => {
+      const subset = data.filter(
+        (x) => !$("Filter").value || code(x) === $("Filter").value,
+      );
+      const known = subset.filter((x) => x.result),
+        wins = known.filter((x) => x.result === 1);
+      $("Wins").innerHTML =
+        `<p>Победы · ${wins.length} из ${known.length} с указанным исходом. Всего разборов · ${subset.length}.</p>` +
+        lines(
+          recurring(subset).map(
+            (x) => "Повторяется · " + x.name + " · " + x.count,
+          ),
+        ) +
+        `<details><summary>Победные сборки · ${wins.length}</summary>${lines(wins.map((x) => code(x) + " · " + x.skills.map(spell).join(", ") + (x.path.length ? " · " + x.path.map(label).join(" → ") : "")))}</details>`;
+    };
+    $("Filter").onchange = list;
+    list();
+    if (rows.length < 2) return;
+    $("A").value = "1";
+    const compare = () => {
+      const a = +$("A").value,
+        b = +$("B").value;
+      $("Diff").innerHTML =
+        a === b
+          ? "Выберите два разных отчёта."
+          : lines(differences(data[a], data[b]));
+    };
+    $("A").onchange = $("B").onchange = compare;
+    compare();
+  }
+  Object.assign(api, { snapshot, validRecord, recurring, differences });
   // MORE
   return api;
 })();
