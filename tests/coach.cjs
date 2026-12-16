@@ -420,3 +420,23 @@ assert.equal(A.matchesDigits("55", new Uint8Array(64), 8), true);
     "15/100",
   );
 }
+
+{
+  const pixels = Array.from({ length: 144 }, (_, i) => i);
+  const rows = [0, 1, 2].map((n) => ({
+    pixels: pixels.map((v) => (v === n ? 34 : v)),
+    foe: 2,
+    side: 24,
+    rank: 3,
+  }));
+  assert.equal(A.inferRank(A.features(pixels), A.train(rows), 2), 3);
+  assert.equal(A.inferRank(A.features(pixels), A.train(rows.slice(1)), 2), 0);
+  assert.equal(
+    A.inferRank(
+      A.features(pixels),
+      A.train([...rows, { ...rows[0], rank: 2 }]),
+      2,
+    ),
+    0,
+  );
+}

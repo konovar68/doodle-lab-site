@@ -1246,7 +1246,7 @@ const AICoach = (() => {
       const { $, v } = env;
       env.notes = [];
       $("Editor").innerHTML =
-        `<details><summary>Разметить моба на кадре</summary><p>Снимите кадр, выберите размер рамки и коснитесь центра цели. Метки хранятся до замены записи или закрытия страницы.</p><button id="aiSnap">Снять кадр</button><div class="fields"><label>Класс<select id="aiClass"><option value="0">Фон</option>${Sim.monsters.map((m, i) => `<option value="${i + 1}">${m[0]}</option>`).join("")}</select></label><label>Размер рамки, % ширины<input id="aiSize" type="range" min="4" max="35" value="13"></label></div><canvas id="aiBox" style="max-height:none;display:none;cursor:crosshair"></canvas><label><input id="aiLearn" type="checkbox"> Учиться на этой отметке. Сохранить миниатюру 12 × 12 в оттенках серого и средний цвет на устройстве</label><p id="aiLearned"></p><button id="aiForget">Забыть примеры</button><button id="aiSave" disabled>Сохранить отметку</button><div id="aiNotes"></div><button id="aiExport">Разметка JSON</button><div id="aiData"></div></details>`;
+        `<details><summary>Разметить моба на кадре</summary><p>Снимите кадр, выберите размер рамки и коснитесь центра цели. Метки хранятся до замены записи или закрытия страницы.</p><button id="aiSnap">Снять кадр</button><div class="fields"><label>Класс<select id="aiClass"><option value="0">Фон</option>${Sim.monsters.map((m, i) => `<option value="${i + 1}">${m[0]}</option>`).join("")}</select></label><label>Ранг<select id="aiRank">${rankNames.map((name, i) => `<option value="${i}">${name}</option>`).join("")}</select></label><label>Размер рамки, % ширины<input id="aiSize" type="range" min="4" max="35" value="13"></label></div><canvas id="aiBox" style="max-height:none;display:none;cursor:crosshair"></canvas><label><input id="aiLearn" type="checkbox"> Учиться на этой отметке. Сохранить миниатюру 12 × 12 в оттенках серого и средний цвет на устройстве</label><p id="aiLearned"></p><details><summary>База примеров</summary><p>Для предположения о ранге нужны хотя бы три похожих образца одного вида с согласованным рангом. Отмечайте разные кадры.</p><div id="aiBank"></div></details><button id="aiForget">Забыть примеры</button><button id="aiSave" disabled>Сохранить отметку</button><div id="aiNotes"></div><button id="aiExport">Разметка JSON</button><div id="aiData"></div></details>`;
       const box = $("Box"),
         ctx = box.getContext("2d"),
         still = document.createElement("canvas");
@@ -1260,6 +1260,18 @@ const AICoach = (() => {
           " / 60. Для поиска похожих силуэтов добавьте от трёх разных кадров одной цели и примеры фона. Повторите анализ." +
           (ok ? "" : " Нет места, изменения только на этой странице.");
         $("Forget").disabled = !examples.length;
+        $("Bank").innerHTML = examples
+          .map(
+            (e, i) =>
+              `<button data-remove="${i}">Удалить · ${Sim.monsters[e.foe - 1]?.[0] || "Фон"} · ${rankNames[e.rank] || rankNames[0]}</button>`,
+          )
+          .join("");
+        $("Bank").onclick = (e) => {
+          if (e.target.dataset.remove != null) {
+            examples.splice(+e.target.dataset.remove, 1);
+            saveExamples();
+          }
+        };
       }
       saveExamples(false);
       $("Forget").onclick = () => {
@@ -1325,6 +1337,7 @@ const AICoach = (() => {
           const data = cx.getImageData(0, 0, 12, 12).data;
           const ex = {
             foe: n.foe,
+            rank: n.foe ? +$("Rank").value : 0,
             side: Math.round(n.side / 2),
             tone: tone(data, 12, 6, 6, 12),
             pixels: Array.from({ length: 144 }, (_, i) =>
@@ -1338,6 +1351,10 @@ const AICoach = (() => {
           if (!features(ex.pixels))
             return env.info("Нужен более контрастный фрагмент.");
           if (examples.length >= 60) return env.info("Уже есть 60 примеров.");
+          if (
+            examples.some((e) => e.pixels.every((x, j) => x === ex.pixels[j]))
+          )
+            return env.info("Этот образец уже есть в базе.");
           examples.push(ex);
           noteTraining.set(n, ex);
           saveExamples();
@@ -1513,7 +1530,20 @@ const AICoach = (() => {
       ]);
       $("Result").insertAdjacentHTML(
         "beforeend",
-        `<section class="sheet"><h2>Кандидаты · бета</h2><p>Базовая модель ищет три силуэта. Для остальных нужны ваши примеры. Личных примеров с учётом отражений · ${r.net.length}. Это число кадров с совпадениями. Проверьте рамки перед выводами.</p>${candidates.map(([foe, frames]) => `<button data-seek="${frames[0]?.at || 0}" ${frames.length ? "" : "disabled"}>${Sim.monsters[foe - 1][0]} · ${frames.length}</button>`).join("")}<button id="aiInspect">Показать рамки на ближайшем кадре</button><canvas id="aiOverlay" style="display:none;max-height:none"></canvas></section>`,
+        `<section class="sheet"><h2>Кандидаты · бета</h2><p>Базовая модель ищет три силуэта. Для остальных нужны ваши примеры. Личных примеров с учётом отражений · ${r.net.length}. Это число кадров с совпадениями. Проверьте рамки перед выводами.</p>${candidates.map(([foe, frames]) => `<button data-seek="${frames[0]?.at || 0}" ${frames.length ? "" : "disabled"}>${Sim.monsters[foe - 1][0]} · ${frames.length}</button>`).join("")}${[
+          2, 3,
+        ]
+          .map((rank) => {
+            const at = samples.find((s) =>
+              s.objects?.some((o) => o.rank === rank),
+            )?.at;
+            return at == null
+              ? ""
+              : `<p><button data-seek="${at}">${rankNames[rank]}? · ${stamp(at)}</button> Сходство с вашими примерами. Проверьте кадр.</p>`;
+          })
+          .join(
+            "",
+          )}<button id="aiInspect">Показать рамки на ближайшем кадре</button><canvas id="aiOverlay" style="display:none;max-height:none"></canvas></section>`,
       );
       $("Inspect").onclick = async () => {
         const s = samples.reduce((a, b) =>
@@ -2097,7 +2127,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 60.0 · " + title,
+      "Doodle AI Coach 61.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2207,7 +2237,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 60.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 61.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2222,7 +2252,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-60.0.txt",
+            "Doodle-Coach-61.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -2406,25 +2436,29 @@ const AICoach = (() => {
     return h;
   }
   function train(rows) {
-    return validExamples(rows).flatMap(({ pixels, foe, side, tone }) => {
-      const vec = features(pixels);
-      return vec
-        ? [vec, vec.map((_, i) => vec[i + 11 - 2 * (i % 12)])].map(
-            (center) => ({
-              foe,
-              side,
-              center,
-              tone:
-                Array.isArray(tone) &&
-                tone.length === 2 &&
-                tone.every(Number.isFinite)
-                  ? tone
-                  : null,
-              hidden: embedding(center),
-            }),
-          )
-        : [];
-    });
+    return validExamples(rows).flatMap(
+      ({ pixels, foe, side, tone, rank }, sample) => {
+        const vec = features(pixels);
+        return vec
+          ? [vec, vec.map((_, i) => vec[i + 11 - 2 * (i % 12)])].map(
+              (center) => ({
+                foe,
+                side,
+                center,
+                sample,
+                rank: [1, 2, 3].includes(rank) ? rank : 0,
+                tone:
+                  Array.isArray(tone) &&
+                  tone.length === 2 &&
+                  tone.every(Number.isFinite)
+                    ? tone
+                    : null,
+                hidden: embedding(center),
+              }),
+            )
+          : [];
+      },
+    );
   }
   function matchPatch(vec, net) {
     if (!vec) return null;
@@ -2495,7 +2529,14 @@ const AICoach = (() => {
           const cx = x + side / 2,
             cy = y + side / 2;
           if (hit.foe)
-            hits.push({ ...hit, x: cx, y: cy, side, local: !hit.transfer });
+            hits.push({
+              ...hit,
+              rank: inferRank(patch, bank, hit.foe),
+              x: cx,
+              y: cy,
+              side,
+              local: !hit.transfer,
+            });
           else
             for (let i = hits.length - 1; i >= 0; i--)
               if (Math.hypot(hits[i].x - cx, hits[i].y - cy) < side * 0.45)
@@ -4716,5 +4757,23 @@ const AICoach = (() => {
   });
   Object.assign(api, { auditEffect });
 
+  // A rank is only inferred from several distinct annotated frames of this species.
+  const rankNames = ["Без отметки", "Обычный", "Элита", "Босс"];
+  function inferRank(vec, net, foe) {
+    if (!foe || !vec) return 0;
+    const seen = new Set(),
+      near = [];
+    for (const n of net) {
+      if (n.foe !== foe || !n.rank || seen.has(n.sample)) continue;
+      let d = 0;
+      for (let j = 0; j < 144; j++) d += (n.center[j] - vec[j]) ** 2;
+      if (d < 62) {
+        seen.add(n.sample);
+        near.push(n.rank);
+      }
+    }
+    return near.length >= 3 && new Set(near).size === 1 ? near[0] : 0;
+  }
+  Object.assign(api, { inferRank });
   return api;
 })();
