@@ -1,5 +1,5 @@
 const catalog = {
-  "source": "Advanced Skill Info · 15 схем 2023–2024 годов",
+  "source": "Advanced Skill Info · 15 схем и дополнения ХМ · 2023–2025",
   "reviewed": "2026-12-16",
   "gameVersion": "UNKNOWN",
   "status": "TRANSCRIBED",
@@ -15,7 +15,8 @@ const catalog = {
     "linkedTree": "Ссылка на другую схему по названию",
     "linkedNode": "Другой блок с таким же названием [схема, блок].",
     "status": "screen — снимок игры, patch — заметки обновлений, community — сведения сообщества, name — по названию, scheme — связи на схеме, unknown — нет данных; video — кадр боя; stage — одно название у разных ступеней; alias — расхождение названий",
-    "costs": "Прокачка одного навыка. Элемент с индексом 0 оплачивает уровень 1. Маг — осколки и монеты, ученик — книги."
+    "hard": "Частичные схемы ХМ. Линии показывают принадлежность к навыку. Порядок карт и полные требования не установлены.",
+    "costs": "Прокачка одного обычного навыка. Элемент с индексом 0 оплачивает уровень 1. Маг — осколки и монеты, ученик — книги."
   },
   "trees": [
     {
@@ -93,10 +94,11 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "SYMPATHETIC_ELECTRIC_SHOCK",
-          "effect": "Условный эффект",
-          "detail": "В июне 2024 года карте добавили срабатывающий эффект. Условие срабатывания и его длительность в заметке не раскрыты.",
-          "status": "patch",
+          "effect": "Разряд при уроне",
+          "detail": "Когда враг, парализованный Цепной молнией, получает урон, он бьёт током случайного врага в радиусе 500 от себя. Единица расстояния в подсказке не указана.",
+          "status": "video",
           "refs": [
+            "1hjz02z_99",
             "shock"
           ]
         },
@@ -128,10 +130,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "FORKED_LIGHTNING",
-          "effect": "Целей +1 · урон −20%",
-          "detail": "Число начальных целей +1, урон −20%.",
+          "effect": "Ещё одна начальная цель",
+          "detail": "Цепная молния сразу поражает ещё одну цель. В декабре 2023 года подсказка также указывала −20% урона. В записях декабря 2024 и мая 2025 года этот штраф не указан.",
           "status": "video",
           "refs": [
+            "1hjz02z_295",
+            "1kvg8km_77",
             "ref37",
             "ref35"
           ]
@@ -146,10 +150,13 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "LIGHTNING_EXTENSION",
-          "effect": "Путь к Проводимости",
-          "detail": "Улучшение ведёт к Проводимости тока. По названию нельзя установить, меняется ли дальность разряда или число переходов.",
-          "status": "scheme",
-          "refs": []
+          "effect": "Урон +30% · отскоки +2",
+          "detail": "Цепная молния наносит на 30% больше урона и совершает ещё два отскока.",
+          "status": "video",
+          "refs": [
+            "1hjz02z_107",
+            "1kvg8km_97"
+          ]
         },
         {
           "id": 8,
@@ -375,10 +382,13 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "VACUUM_COLLAPSE",
-          "effect": "Эффект не подтверждён",
-          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
-          "status": "unknown",
-          "refs": []
+          "effect": "Урон +50% · оглушение 2 с",
+          "detail": "Урон Вакуума увеличивается на 50%. Попадание оглушает цель на 2 секунды.",
+          "status": "video",
+          "refs": [
+            "1hjz02z_245",
+            "1kvg8km_77"
+          ]
         },
         {
           "id": 10,
@@ -390,10 +400,13 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "TURBULENT_FLOW",
-          "effect": "Условие открытия",
-          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
-          "status": "scheme",
-          "refs": []
+          "effect": "Малый ураган за цель",
+          "detail": "За каждого задетого врага Ураган выпускает один малый ураган. У него ниже урон и пробивание.",
+          "status": "video",
+          "refs": [
+            "1hjz02z_99",
+            "1kvg8km_161"
+          ]
         },
         {
           "id": 11,
@@ -407,10 +420,13 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "EVOLVING_TURBULENT_FLOW",
-          "effect": "Эффект не подтверждён",
-          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
-          "status": "unknown",
-          "refs": []
+          "effect": "Ещё 1 вихрь за цель",
+          "detail": "За каждого задетого врага Ураган выпускает ещё один малый ураган с пониженным уроном и пробиванием. Величина снижения не указана.",
+          "status": "video",
+          "refs": [
+            "1hjz02z_127",
+            "1j5s7w1_21"
+          ]
         },
         {
           "id": 12,
@@ -505,10 +521,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "HIGH_PRESSURE_LIGHTNING_STRIKE",
-          "effect": "Условие открытия",
-          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
-          "status": "scheme",
-          "refs": []
+          "effect": "Урон +30% · ещё 1,5 с",
+          "detail": "Урон Удара молнии повышается на 30%, длительность паралича увеличивается на 1,5 секунды.",
+          "status": "video",
+          "refs": [
+            "1ifzll8_98"
+          ]
         },
         {
           "id": 4,
@@ -1302,10 +1320,12 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "POWER_GRID_OVERLOAD",
-          "effect": "Эффект не подтверждён",
-          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
-          "status": "unknown",
-          "refs": []
+          "effect": "Повтор · откат +25%",
+          "detail": "Урон Электросети +30%. Сеть срабатывает ещё один раз, время перезарядки увеличивается на 25%.",
+          "status": "screen",
+          "refs": [
+            "img1bjw9ud"
+          ]
         },
         {
           "id": 6,
@@ -1673,9 +1693,10 @@ const catalog = {
           "excludes": [],
           "perk": "SINGULAR_POINT",
           "effect": "Эффект не подтверждён",
-          "detail": "По сообщению игрока, чёрная дыра притягивает врагов к центру и наносит урон. Автор не уверен в названии карты. Для подтверждения нужна игровая подсказка.",
+          "detail": "Книга навыков подтверждает уровень 21. По сообщению игрока, чёрная дыра притягивает врагов к центру и наносит урон. Автор не уверен в названии карты. Для подтверждения нужна игровая подсказка.",
           "status": "unknown",
           "refs": [
+            "img1amtgi8",
             "ref103"
           ]
         },
@@ -1758,10 +1779,12 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "TRIGGER_LIGHTNING",
-          "effect": "Эффект не подтверждён",
-          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "effect": "Подтверждён ур. 13",
+          "detail": "Книга навыков подтверждает открытие Trigger Lightning на уровне 13. Сам эффект карты в кадре не раскрыт.",
           "status": "unknown",
-          "refs": []
+          "refs": [
+            "img1amtgi8"
+          ]
         },
         {
           "id": 10,
@@ -2652,10 +2675,12 @@ const catalog = {
             10
           ],
           "perk": "PULSING_LIGHT_WAVE",
-          "effect": "Эффект не подтверждён",
-          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "effect": "Эффект уточняется",
+          "detail": "В сентябре 2024 года исправили срабатывание этой карты у части учеников. Описание самого эффекта в заметке отсутствует.",
           "status": "unknown",
-          "refs": []
+          "refs": [
+            "post1fd6vis"
+          ]
         },
         {
           "id": 8,
@@ -3217,10 +3242,12 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "BITING_FROST",
-          "effect": "Эффект не подтверждён",
-          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
-          "status": "unknown",
-          "refs": []
+          "effect": "−1% макс. HP в секунду",
+          "detail": "После заморозки Морозной вспышкой враг теряет 1% максимального запаса здоровья в секунду. Подсказка не уточняет длительность эффекта и ограничения против боссов.",
+          "status": "screen",
+          "refs": [
+            "img18imjs4"
+          ]
         },
         {
           "id": 11,
@@ -3234,10 +3261,12 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "ICE_MAGIC_MASTERY",
-          "effect": "Эффект не подтверждён",
-          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "effect": "Проверяется откат",
+          "detail": "Автор прохождения этапа 67 связывает Мастерство магии льда с сокращением перезарядки Морозной вспышки. Точная величина и влияние на другие навыки требуют подтверждения.",
           "status": "unknown",
-          "refs": []
+          "refs": [
+            "post1ermgrn"
+          ]
         }
       ],
       "kind": "FROSTNOVA",
@@ -3395,10 +3424,12 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "ADJUST_FOCUS",
-          "effect": "Эффект не подтверждён",
-          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
-          "status": "unknown",
-          "refs": []
+          "effect": "Постепенно до 200%",
+          "detail": "Урон Точки фокусировки по основным целям постепенно растёт до 200%. Подсказка не уточняет базу расчёта. Складывать этот предел с бонусом Точки фокусировки оснований нет.",
+          "status": "screen",
+          "refs": [
+            "img1abtz0o"
+          ]
         },
         {
           "id": 9,
@@ -3464,10 +3495,12 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "ARCANE_BOOST_BETA",
-          "effect": "Эффект не подтверждён",
-          "detail": "В источниках есть название и место карты в ветке. Точного описания её действия пока нет.",
+          "effect": "Вариант не уточнён",
+          "detail": "В руководстве для новичков сказано, что Arcane Boost усиливает одновременно Магическую стрелу и Сфокусированный лазер. Буква варианта и величина бонуса там не указаны. Для β нужна отдельная подсказка.",
           "status": "unknown",
-          "refs": []
+          "refs": [
+            "post199l47w"
+          ]
         }
       ],
       "kind": "FOCUSED",
@@ -4226,6 +4259,170 @@ const catalog = {
     "ref103": {
       "title": "Обсуждение · Singular Point",
       "url": "https://www.reddit.com/r/Doodle_Magic/comments/1cy9qtp/comment/l5882qv/"
+    },
+    "1hjz02z_99": {
+      "title": "Кадр 01:39 · 22.12.2024",
+      "url": "https://v.redd.it/bex3fpxmne8e1/DASH_720.mp4#t=99"
+    },
+    "1hjz02z_295": {
+      "title": "Кадр 04:55 · 22.12.2024",
+      "url": "https://v.redd.it/bex3fpxmne8e1/DASH_720.mp4#t=295"
+    },
+    "1kvg8km_77": {
+      "title": "Кадр 01:17 · 25.05.2025",
+      "url": "https://v.redd.it/olnn8yk4k03f1/DASH_720.mp4#t=77"
+    },
+    "1hjz02z_107": {
+      "title": "Кадр 01:47 · 22.12.2024",
+      "url": "https://v.redd.it/bex3fpxmne8e1/DASH_720.mp4#t=107"
+    },
+    "1kvg8km_97": {
+      "title": "Кадр 01:37 · 25.05.2025",
+      "url": "https://v.redd.it/olnn8yk4k03f1/DASH_720.mp4#t=97"
+    },
+    "1hjz02z_245": {
+      "title": "Кадр 04:05 · 22.12.2024",
+      "url": "https://v.redd.it/bex3fpxmne8e1/DASH_720.mp4#t=245"
+    },
+    "1kvg8km_161": {
+      "title": "Кадр 02:41 · 25.05.2025",
+      "url": "https://v.redd.it/olnn8yk4k03f1/DASH_720.mp4#t=161"
+    },
+    "1hjz02z_127": {
+      "title": "Кадр 02:07 · 22.12.2024",
+      "url": "https://v.redd.it/bex3fpxmne8e1/DASH_720.mp4#t=127"
+    },
+    "1j5s7w1_21": {
+      "title": "Кадр 00:21 · 07.03.2025",
+      "url": "https://v.redd.it/xsnd8e9elane1/DASH_720.mp4#t=21"
+    },
+    "1ifzll8_98": {
+      "title": "Кадр 01:38 · 02.02.2025",
+      "url": "https://v.redd.it/l37ekj64uqge1/DASH_720.mp4#t=98"
+    },
+    "img1bjw9ud": {
+      "title": "Перегрузка сети · 21.03.2024",
+      "url": "https://i.redd.it/authqzmyplpc1.jpeg"
+    },
+    "img1abtz0o": {
+      "title": "Настройка фокуса · 26.01.2024",
+      "url": "https://i.redd.it/pgxecmv7vuec1.jpeg"
+    },
+    "post1ermgrn": {
+      "title": "Прохождение этапа 67 · 13.08.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1ermgrn/"
+    },
+    "post199l47w": {
+      "title": "Советы новичкам · 18.01.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/199l47w/beginners_tips/"
+    },
+    "post1fd6vis": {
+      "title": "Обновление · 11.09.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1fd6vis/doodle_magic_weekly_maintenance_update_on/"
+    },
+    "img1ewjdyu": {
+      "title": "Книга навыков · 20.08.2024",
+      "url": "https://i.redd.it/nqfocea34qjd1.jpeg"
+    },
+    "crescent3": {
+      "title": "Книга навыков · 16.07.2024",
+      "url": "https://preview.redd.it/nhmvbe9goycd1.png?width=1080&format=pjpg&auto=webp&s=4924aa8b8556229caf1d59f778dbf7fe1ad7808e"
+    },
+    "img1p6juql": {
+      "title": "Раздел Hard · 25.11.2025",
+      "url": "https://i.redd.it/uw7gs4li2g3g1.jpeg"
+    },
+    "post1bhhrsu": {
+      "title": "Открытие ХМ · 19.03.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1bhhrsu/doodle_magic_serverclose_update_on_mar_19th_2024/"
+    },
+    "post1c4anki": {
+      "title": "Расширение ХМ · 16.04.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1c4anki/doodle_magic_weekly_maintenance_update_on_apr/"
+    },
+    "post1dn2cak": {
+      "title": "Обновление · 25.06.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1dn2cak/doodle_magic_weekly_maintenance_update_on_june/"
+    },
+    "post1dxx8zx": {
+      "title": "Обновление · 09.07.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1dxx8zx/doodle_magic_weekly_maintenance_update_on_july/"
+    },
+    "postlr96wgq": {
+      "title": "Этапы по данным игрока · 10.10.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1g0anqt/best_hard_mode_skills/lr96wgq/"
+    },
+    "img1gmpx4q": {
+      "title": "Blazing Fireball · 08.11.2024",
+      "url": "https://i.redd.it/vqq1mrui4qzd1.jpeg"
+    },
+    "postnan0x1o": {
+      "title": "Наблюдения игрока · 25.08.2025",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1mixwbi/hard_mode_skills_upgrade_conditions/nan0x1o/"
+    },
+    "1kvg8km_51": {
+      "title": "Кадр 00:51 · 25.05.2025",
+      "url": "https://v.redd.it/olnn8yk4k03f1/DASH_720.mp4#t=51"
+    },
+    "1kvg8km_247": {
+      "title": "Кадр 04:07 · 25.05.2025",
+      "url": "https://v.redd.it/olnn8yk4k03f1/DASH_720.mp4#t=247"
+    },
+    "1kvg8km_275": {
+      "title": "Кадр 04:35 · 25.05.2025",
+      "url": "https://v.redd.it/olnn8yk4k03f1/DASH_720.mp4#t=275"
+    },
+    "1kvg8km_225": {
+      "title": "Кадр 03:45 · 25.05.2025",
+      "url": "https://v.redd.it/olnn8yk4k03f1/DASH_720.mp4#t=225"
+    },
+    "1kvg8km_287": {
+      "title": "Кадр 04:47 · 25.05.2025",
+      "url": "https://v.redd.it/olnn8yk4k03f1/DASH_720.mp4#t=287"
+    },
+    "1kvg8km_57": {
+      "title": "Кадр 00:57 · 25.05.2025",
+      "url": "https://v.redd.it/olnn8yk4k03f1/DASH_720.mp4#t=57"
+    },
+    "1gmvl0u_1": {
+      "title": "Кадр 00:01 · 08.11.2024",
+      "url": "https://v.redd.it/54s2lky9crzd1/DASH_720.mp4#t=1"
+    },
+    "1kvg8km_125": {
+      "title": "Кадр 02:05 · 25.05.2025",
+      "url": "https://v.redd.it/olnn8yk4k03f1/DASH_720.mp4#t=125"
+    },
+    "1gmvl0u_68": {
+      "title": "Кадр 01:08 · 08.11.2024",
+      "url": "https://v.redd.it/54s2lky9crzd1/DASH_720.mp4#t=68"
+    },
+    "1gmvl0u_45": {
+      "title": "Кадр 00:45 · 08.11.2024",
+      "url": "https://v.redd.it/54s2lky9crzd1/DASH_720.mp4#t=45"
+    },
+    "1gmvl0u_33": {
+      "title": "Кадр 00:33 · 08.11.2024",
+      "url": "https://v.redd.it/54s2lky9crzd1/DASH_720.mp4#t=33"
+    },
+    "1ifzll8_21": {
+      "title": "Кадр 00:21 · 02.02.2025",
+      "url": "https://v.redd.it/l37ekj64uqge1/DASH_720.mp4#t=21"
+    },
+    "1kvg8km_49": {
+      "title": "Кадр 00:49 · 25.05.2025",
+      "url": "https://v.redd.it/olnn8yk4k03f1/DASH_720.mp4#t=49"
+    },
+    "post1p6juql": {
+      "title": "Обсуждение ХМ · 25.11.2025",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1p6juql/"
+    },
+    "img18imjs4": {
+      "title": "Книга навыков · 14.12.2023",
+      "url": "https://i.redd.it/9c3918fzmc6c1.jpeg"
+    },
+    "img1amtgi8": {
+      "title": "Шаровая молния · 09.02.2024",
+      "url": "https://i.redd.it/arf1wzcmglhc1.jpeg"
     }
   },
   "costs": {
@@ -4334,5 +4531,512 @@ const catalog = {
       647,
       727
     ]
-  }
+  },
+  "hardRefs": [
+    "post1bhhrsu",
+    "post1c4anki",
+    "img1p6juql"
+  ],
+  "hard": [
+    {
+      "source": 16,
+      "hard": true,
+      "kind": "CRESCENT",
+      "ru": "Серповидный импульс",
+      "en": "Crescent Pulse",
+      "description": "Магический снаряд наносит урон первому задетому врагу и отбрасывает его. По снимку игрока навык открылся после ХМ 5. Уровни в блоках относятся к книге навыков. Числа из боевых подсказок могут учитывать уже полученные усиления.",
+      "guide": "img1ewjdyu",
+      "refs": [
+        "crescent3",
+        "1kvg8km_51"
+      ],
+      "nodes": [
+        {
+          "id": 1,
+          "ru": "Несколько импульсов",
+          "en": "Multi Crescent Pulse",
+          "role": "card",
+          "level": 1,
+          "levelStatus": "shown",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Ещё 2 пуска",
+          "detail": "На уровне 1 карта добавляется в выбор. В записи мая 2025 года она даёт два дополнительных пуска. Размер начального штрафа в книге не указан.",
+          "status": "video",
+          "refs": [
+            "1kvg8km_247",
+            "img1ewjdyu"
+          ]
+        },
+        {
+          "id": 2,
+          "ru": "Отмена штрафа",
+          "en": "Multi Crescent Pulse",
+          "role": "book",
+          "level": 5,
+          "levelStatus": "shown",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Без снижения урона",
+          "detail": "С 5-го уровня выбор нескольких импульсов больше не уменьшает урон. Это постоянное изменение карты в книге.",
+          "status": "screen",
+          "refs": [
+            "img1ewjdyu"
+          ]
+        },
+        {
+          "id": 3,
+          "ru": "Расширение импульса",
+          "en": "Crescent Pulse Expansion",
+          "role": "card",
+          "level": 9,
+          "levelStatus": "shown",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Урон +240% · зона шире",
+          "detail": "С уровня 9 доступна карта расширения. В записи боя она увеличивает урон на 240%, отбрасывание на 200% и область поражения. Числа для области нет.",
+          "status": "video",
+          "refs": [
+            "1kvg8km_275",
+            "img1ewjdyu"
+          ]
+        },
+        {
+          "id": 4,
+          "ru": "Усиление импульса",
+          "en": "Crescent Pulse DMG Boost",
+          "role": "card",
+          "level": 13,
+          "levelStatus": "shown",
+          "incoming": [],
+          "excludes": [],
+          "effect": "На записи урон +120%",
+          "detail": "На уровне 13 книга усиливает эту карту. На записи боя карта даёт +120% урона. Отдельный вклад уровня 13 и исходный бонус не указаны.",
+          "status": "video",
+          "refs": [
+            "1kvg8km_225",
+            "img1ewjdyu"
+          ]
+        },
+        {
+          "id": 5,
+          "ru": "Заряженный импульс",
+          "en": "Charging Crescent Pulse",
+          "role": "book",
+          "level": 17,
+          "levelStatus": "shown",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Ещё 1 карта в выборе",
+          "detail": "В набор возможных вариантов добавляется одна карта Charging Crescent Pulse. Боевой эффект самой карты на снимке не описан.",
+          "status": "screen",
+          "refs": [
+            "crescent3"
+          ]
+        },
+        {
+          "id": 6,
+          "ru": "Серия импульсов",
+          "en": "Serial Crescent Pulse",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Ещё 1 пуск",
+          "detail": "Импульс выпускается ещё один раз.",
+          "status": "video",
+          "refs": [
+            "1kvg8km_225"
+          ]
+        },
+        {
+          "id": 7,
+          "ru": "Обжигающий импульс",
+          "en": "Scorching Crescent Pulse",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Урон +30% · огонь 2 с",
+          "detail": "Урон импульса увеличивается на 30%. Поджигает задетых врагов на 2 секунды.",
+          "status": "video",
+          "refs": [
+            "1kvg8km_225"
+          ]
+        },
+        {
+          "id": 8,
+          "ru": "Пробивной импульс",
+          "en": "Penetrating Crescent Pulse",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Пробивание +8 · урон +30%",
+          "detail": "Пробивание импульса увеличивается на 8, урон повышается на 30%.",
+          "status": "video",
+          "refs": [
+            "1kvg8km_287"
+          ]
+        },
+        {
+          "id": 9,
+          "ru": "Залп импульсов",
+          "en": "Crescent Pulse Volley",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Снаряды +3",
+          "detail": "Добавляет три снаряда к залпу. Карты серии и нескольких импульсов меняют число пусков.",
+          "status": "video",
+          "refs": [
+            "1kvg8km_287"
+          ]
+        }
+      ]
+    },
+    {
+      "source": 17,
+      "hard": true,
+      "kind": "CHARGE",
+      "ru": "Огненный рывок",
+      "en": "Flame Charge",
+      "description": "На скриншоте и в ролике видны усиление урона и связка с огненным шаром. Игроки обсуждают и другие условия открытия. Пока есть только отдельные наблюдения.",
+      "guide": "img1gmpx4q",
+      "refs": [
+        "1kvg8km_57",
+        "postnan0x1o"
+      ],
+      "nodes": [
+        {
+          "id": 1,
+          "ru": "Усиление рывка",
+          "en": "Flame Charge DMG Boost",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Урон +60%",
+          "detail": "Урон Огненного рывка увеличивается на 60%.",
+          "status": "video",
+          "refs": [
+            "1gmvl0u_1"
+          ]
+        },
+        {
+          "id": 2,
+          "ru": "Пылающий шар",
+          "en": "Blazing Fireball",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Один отскок при ударе",
+          "detail": "При попадании во врага Огненный рывок отскакивает один раз и наследует усиление огненного шара от Pyroblast. Игрок сообщает, что для открытия нужны Fireball и Burning, а Return мешает выбору. Условия требуют проверки.",
+          "status": "screen",
+          "refs": [
+            "img1gmpx4q",
+            "postnan0x1o"
+          ]
+        },
+        {
+          "id": 3,
+          "ru": "Благословение огня",
+          "en": "Fire Bless",
+          "role": "interaction",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Бонус от ученика",
+          "detail": "По заметкам от июня 2024 года благословение огня ученика распространяется на Огненный рывок. Это взаимодействие с учеником.",
+          "status": "patch",
+          "refs": [
+            "post1dn2cak"
+          ]
+        }
+      ]
+    },
+    {
+      "source": 18,
+      "hard": true,
+      "kind": "SAW",
+      "ru": "Дисковая пила",
+      "en": "Flywheel Saw",
+      "description": "В записи видны пять карт. По сообщению игрока пила открывается после ХМ 15. Порядок выпадения карт и требования к выбору пока неизвестны.",
+      "guide": "1kvg8km_125",
+      "refs": [
+        "postlr96wgq"
+      ],
+      "nodes": [
+        {
+          "id": 1,
+          "ru": "Усиление пилы",
+          "en": "Flywheel Saw DMG Boost",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Урон +60%",
+          "detail": "Урон пилы увеличивается на 60%.",
+          "status": "video",
+          "refs": [
+            "1gmvl0u_68"
+          ]
+        },
+        {
+          "id": 2,
+          "ru": "Гигантская пила",
+          "en": "Giant Saw",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Зона +50% · урон +120%",
+          "detail": "Область поражения пилы увеличивается на 50%, урон на 120%.",
+          "status": "video",
+          "refs": [
+            "1gmvl0u_1"
+          ]
+        },
+        {
+          "id": 3,
+          "ru": "Устойчивая пила",
+          "en": "Steady Saw",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Ещё 10 попаданий",
+          "detail": "Пила наносит ещё десять ударов.",
+          "status": "video",
+          "refs": [
+            "1gmvl0u_68"
+          ]
+        },
+        {
+          "id": 4,
+          "ru": "Электрическая пила",
+          "en": "Electrical Saw",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Урон +30% · паралич 2 с",
+          "detail": "Добавляет паралич на 2 секунды и повышает урон пилы на 30%.",
+          "status": "video",
+          "refs": [
+            "1gmvl0u_45"
+          ]
+        },
+        {
+          "id": 5,
+          "ru": "Грозовая пила",
+          "en": "Lightning Saw",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Вызывает удар молнии",
+          "detail": "После нескольких попаданий пила вызывает Удар молнии. Точный порог срабатывания в подсказке не указан.",
+          "status": "video",
+          "refs": [
+            "1gmvl0u_33"
+          ]
+        }
+      ]
+    },
+    {
+      "source": 19,
+      "hard": true,
+      "kind": "FIRESTORM",
+      "ru": "Огненная буря",
+      "en": "Firestorm",
+      "description": "По сообщению игрока навык открывается после ХМ 20. На записях видны три карты. Условия появления каждой из них пока неизвестны.",
+      "guide": "1gmvl0u_45",
+      "refs": [
+        "postlr96wgq"
+      ],
+      "nodes": [
+        {
+          "id": 1,
+          "ru": "Усиление бури",
+          "en": "Firestorm DMG Boost",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Урон +60%",
+          "detail": "Урон Огненной бури увеличивается на 60%.",
+          "status": "video",
+          "refs": [
+            "1gmvl0u_45"
+          ]
+        },
+        {
+          "id": 2,
+          "ru": "Расширение бури",
+          "en": "Firestorm Expansion",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Область +100%",
+          "detail": "Область действия Огненной бури увеличивается на 100%.",
+          "status": "video",
+          "refs": [
+            "1gmvl0u_33"
+          ]
+        },
+        {
+          "id": 3,
+          "ru": "Расходящаяся буря",
+          "en": "Radiating Storm",
+          "role": "card",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Два малых огненных шара",
+          "detail": "По окончании действия Огненная буря разделяется на два малых огненных шара.",
+          "status": "video",
+          "refs": [
+            "1ifzll8_21"
+          ]
+        }
+      ]
+    },
+    {
+      "source": 20,
+      "hard": true,
+      "kind": "CIRCLE",
+      "ru": "Электрический круг",
+      "en": "Electric Circle",
+      "description": "На видео видна карта изучения Electric Circle. Для этого навыка удалось найти только упоминание в книге. Боевые эффекты и ветви пока не подтверждены.",
+      "guide": "1kvg8km_49",
+      "refs": [],
+      "nodes": [
+        {
+          "id": 1,
+          "ru": "Медленный круг",
+          "en": "Slow Electric Circle",
+          "role": "interaction",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Запись в книге",
+          "detail": "В июне 2024 года исправили возможность выбрать Slow Electric Circle до его изучения. Эффект и уровень в описании исправления не указаны. Принадлежность к ветке предполагается по названию.",
+          "status": "patch",
+          "refs": [
+            "june"
+          ]
+        }
+      ]
+    },
+    {
+      "source": 21,
+      "hard": true,
+      "kind": "PHANTOM",
+      "ru": "Призрачный шаг",
+      "en": "Phantom Step",
+      "description": "На записи видна карта изучения навыка. Схема показывает известные взаимодействия с самоцветами. Боевые карты ещё не найдены.",
+      "guide": "1kvg8km_247",
+      "refs": [],
+      "nodes": [
+        {
+          "id": 1,
+          "ru": "Пробивание",
+          "en": "Penetrating Gem",
+          "role": "interaction",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Действует на шаг",
+          "detail": "В июне 2024 года исправили работу самоцвета пробивания с Призрачным шагом. Величина прибавки в заметке не указана.",
+          "status": "patch",
+          "refs": [
+            "post1dn2cak"
+          ]
+        },
+        {
+          "id": 2,
+          "ru": "Физический урон",
+          "en": "Physical Boost Gems",
+          "role": "interaction",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Действует на шаг",
+          "detail": "В сентябре 2024 года исправили применение самоцветов усиления физического урона к Призрачному шагу.",
+          "status": "patch",
+          "refs": [
+            "post1fd6vis"
+          ]
+        }
+      ]
+    },
+    {
+      "source": 22,
+      "hard": true,
+      "kind": "SOUL",
+      "ru": "Извлечение души",
+      "en": "Soul Extraction",
+      "description": "В обновлениях упомянуты два взаимодействия с навыком. Сведения о принадлежности к ХМ взяты из обсуждения игроков. Условия открытия и боевые карты требуют проверки.",
+      "guide": "post1dxx8zx",
+      "refs": [
+        "post1p6juql"
+      ],
+      "nodes": [
+        {
+          "id": 1,
+          "ru": "Благословение магии",
+          "en": "Arcane Bless",
+          "role": "interaction",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Бонус от ученика",
+          "detail": "В июне 2024 года исправили действие магического благословения ученика на Извлечение души.",
+          "status": "patch",
+          "refs": [
+            "post1dn2cak"
+          ]
+        },
+        {
+          "id": 2,
+          "ru": "Длительный урон",
+          "en": "Continuous Skill DMG",
+          "role": "interaction",
+          "level": null,
+          "levelStatus": "unmarked",
+          "incoming": [],
+          "excludes": [],
+          "effect": "Бонус от самоцветов",
+          "detail": "В июле 2024 года исправили работу зачарованных самоцветов, усиливающих длительный урон навыков, с Извлечением души.",
+          "status": "patch",
+          "refs": [
+            "post1dxx8zx"
+          ]
+        }
+      ]
+    }
+  ]
 };

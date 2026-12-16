@@ -1155,3 +1155,22 @@ a.benefit:hover {
     padding: 8px 5px;
   }
 }
+.atlas-tabs {
+  margin: 20px 0 0;
+}
+.hard-note {
+  padding: 14px 18px;
+  margin-top: 16px;
+  border-radius: 12px;
+  background: #edeafb;
+  color: #473b72;
+  font-size: 15px;
+}
+.hard-note summary {
+  font-weight: 750;
+  cursor: pointer;
+  margin-top: 6px;
+}
+.hard-note .refs {
+  margin-bottom: 0;
+}

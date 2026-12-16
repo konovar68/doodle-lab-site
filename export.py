@@ -47,7 +47,7 @@ def diagrams(charts):
     with sync_playwright() as pw, zipfile.ZipFile(files / (prefix + 'PNG.zip'), 'w') as archive:
         browser = pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
         page = browser.new_page()
-        for tree in catalog['trees']:
+        for tree in catalog['trees'] + catalog['hard']:
             svg = charts[tree['kind']]
             root = ET.fromstring(svg)
             w, h = root.get('width'), root.get('height')

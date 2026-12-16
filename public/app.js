@@ -1,5 +1,6 @@
 const $ = (s) => document.querySelector(s);
 const trees = catalog.trees,
+  allTrees = [...trees, ...catalog.hard],
   main = $("main");
 const sections = {
   atlas: "Навыки",
@@ -27,13 +28,26 @@ $(".get").insertAdjacentHTML("afterbegin", icon("download"));
 function heading(title, body) {
   return `<h1>${title}</h1><p class="lead">${body}</p>`;
 }
-function atlas() {
+let hardMode = false;
+function atlas(hard = false) {
+  if (hardMode !== hard) {
+    Object.assign(state, { filter: "all", query: "", bookmarks: false });
+    hardMode = hard;
+  }
   main.innerHTML = `<section class="hero">
  <img src="assets/mage.svg" alt="">
- <div class="intro"><h1>Атлас навыков</h1>
- <p>15 навыков и 174 улучшения · <a class="benefit" href="#updates">Источники</a></p>
+ <div class="intro"><h1>${hard ? "Навыки ХМ" : "Атлас навыков"}</h1>
+ <p>${hard ? "Hard Mode · Частичные схемы" : "15 навыков и 174 улучшения"} · <a class="benefit" href="#updates">Источники</a></p>
  <label class="search">${icon("search", 23)}<input type="search" placeholder="Найти навык или улучшение…" aria-label="Поиск по русским и английским названиям"><kbd>/</kbd></label></div>
  </section>
+ <div class="calc-tabs atlas-tabs"><a href="#atlas" ${hard ? "" : 'aria-current="page"'}>Обычные · ${trees.length}</a><a href="#hard" ${hard ? 'aria-current="page"' : ""}>ХМ · ${catalog.hard.length}</a></div>
+ ${
+   hard
+     ? `<div class="hard-note">Линии объединяют блоки одного навыка. Порядок выбора пока неизвестен. В книге указаны уровни навыка, в бою — эффекты карт.
+ <details><summary>Что удалось проверить</summary><p>Для четырёх навыков найдены боевые карты. Для остальных трёх пока показаны только упоминания в книге и взаимодействия с учениками или самоцветами. В разделе Hard на снимке видны девять ячеек. Для двух пока нет надёжных названий.</p>
+ <p>Проверка сочетаний и расчёт стоимости для ХМ пока недоступны. На снимке первый уровень Серповидного импульса стоит 112 осколков и 750 монет. Общая таблица мага к нему не подходит.</p>${references(...catalog.hardRefs, catalog.hard[0].guide)}</details></div>`
+     : ""
+ }
  <div class="toolbar"><div class="filters">${Object.entries(elements)
    .map(
      ([k, [name, c]]) =>
@@ -77,7 +91,7 @@ function results() {
   $("#saved").setAttribute("aria-pressed", state.bookmarks);
   const term = text(state.query.trim());
   const found = [];
-  for (const t of trees) {
+  for (const t of hardMode ? catalog.hard : trees) {
     const k = family[t.source];
     if (
       (state.filter !== "all" && state.filter !== k) ||
@@ -88,10 +102,10 @@ function results() {
     if (match(t)) found.push({ t });
     else for (const n of t.nodes.filter(match)) found.push({ t, n });
   }
+  const count = (t) => (t.hard ? t.nodes.length : unique(t).length);
   if (state.sort === "abc")
     found.sort((a, b) => (a.n || a.t).ru.localeCompare((b.n || b.t).ru, "ru"));
-  if (state.sort === "count")
-    found.sort((a, b) => unique(b.t).length - unique(a.t).length);
+  if (state.sort === "count") found.sort((a, b) => count(b.t) - count(a.t));
   $("#count").innerHTML =
     `${term ? "Результаты поиска" : state.bookmarks ? "Избранное" : state.filter === "all" ? "Все навыки" : elements[state.filter][0]} <small>${found.length}</small>`;
   $("#cards").innerHTML =
@@ -99,12 +113,12 @@ function results() {
       .map(({ t, n }) => {
         const k = family[t.source],
           i = t.source,
-          m = unique(t).length,
+          m = count(t),
           active = marked.has(i);
         return `<article class="card" style="--ink:${elements[k][1]}">
    <a href="#skill/${i}${n ? "/" + n.id : ""}"><div class="art">${drawing(i)}</div>
    <div><h3>${(n || t).ru}</h3><div class="en">${n ? t.ru : t.en}</div>${n ? badge(n) : ""}</div>
-   <div class="line"><span>${icon("branch", 16)}${n ? n.effect : `${m} ${m % 10 === 1 && m !== 11 ? "улучшение" : m % 10 >= 2 && m % 10 <= 4 && (m < 12 || m > 14) ? "улучшения" : "улучшений"}`}</span>${icon("go")}</div></a>
+   <div class="line"><span>${icon("branch", 16)}${n ? n.effect : t.hard ? (t.nodes.some((node) => node.role === "card") ? `Карты и эффекты · ${m}` : `Связи · ${m}`) : `${m} ${m % 10 === 1 && m !== 11 ? "улучшение" : m % 10 >= 2 && m % 10 <= 4 && (m < 12 || m > 14) ? "улучшения" : "улучшений"}`}</span>${icon("go")}</div></a>
    <button class="mark" data-id="${i}" aria-pressed="${active}" aria-label="${active ? "Убрать из избранного" : "В избранное"} · ${t.ru}">${icon("bookmark", 20)}</button>
    </article>`;
       })
@@ -115,7 +129,7 @@ function results() {
       state.filter = "all";
       state.query = "";
       state.bookmarks = false;
-      atlas();
+      atlas(hardMode);
     };
   $("#cards").onclick = (e) => {
     const b = e.target.closest("button.mark");
@@ -135,8 +149,8 @@ function skill(t, id) {
   const path = document.documentElement.hasAttribute("data-offline")
     ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(charts[t.kind])
     : "charts/" + file;
-  main.innerHTML = `${back}<div class="title">${drawing(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div>${button("#calc/" + i, icon("calc") + " Проверить сочетания")}</div>
- <div class="summary"><p>${t.description}</p>${references("base", ...(i === 1 ? ["june"] : []), t.guide)}<a class="benefit" href="#updates">Как читать схемы · 2023–2024 →</a></div>
+  main.innerHTML = `${t.hard ? `<a class="back" href="#hard">${icon("back")} Навыки ХМ</a>` : back}<div class="title">${drawing(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div>${t.hard ? "" : button("#calc/" + i, icon("calc") + " Проверить сочетания")}</div>
+ <div class="summary"><p>${t.description}</p>${t.hard ? references(t.guide, ...t.refs) : references("base", ...(i === 1 ? ["june"] : []), t.guide)}<a class="benefit" href="#updates">Как читать схемы →</a></div>
  <section class="sheet chart">
  <div class="sub"><b>Нажмите на блок, чтобы узнать эффект</b>
  <div class="controls"><button aria-label="Уменьшить" id="minus">−</button><button id="fit">По ширине</button><button aria-label="Увеличить" id="plus">+</button>
@@ -402,7 +416,7 @@ function downloads() {
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · 8,5 МБ")}${file("armeabi-v7a.apk", "ARM 32 · 8,2 МБ")}
  <p class="hint">В APK 3.1 остались экспериментальные прибавки. Обновлённые описания доступны на сайте и в файлах справочника. Тестовая сборка с отладочной подписью. Устанавливается отдельно от основной версии. Включено распознавание текста.</p></section>
- <section class="sheet"><h2>Схемы и описания</h2>${file("diagrams.pdf", "Все схемы · PDF")}${file("PNG.zip", "15 изображений · ZIP")}${file("guide.html", "Офлайн-справочник · HTML")}</section>
+ <section class="sheet"><h2>Схемы и описания</h2>${file("diagrams.pdf", "Все схемы · PDF")}${file("PNG.zip", `${allTrees.length} изображений · ZIP`)}${file("guide.html", "Офлайн-справочник · HTML")}</section>
  <section class="sheet"><h2>Проверка файлов</h2><p>Сравните контрольную сумму скачанного файла со значением из списка.</p><a href="files/SHA256SUMS">Суммы SHA-256 ↗</a></section></div>`;
 }
 
@@ -429,7 +443,9 @@ function references(...keys) {
     .join("")}</div>`;
 }
 function updates() {
-  const allCards = trees.flatMap((t) => unique(t).map((n) => ({ t, n })));
+  const allCards = allTrees.flatMap((t) =>
+    (t.hard ? t.nodes : unique(t)).map((n) => ({ t, n })),
+  );
   const highlights = allCards.filter(
     ({ n }) => n.refs.length && n.status !== "unknown" && !n.needsCheck,
   );
@@ -440,20 +456,21 @@ function updates() {
     back +
     heading(
       "Источники и проверка",
-      "За основу взяты записи боёв, скриншоты и публикации 2023–2024 годов. Номер версии игры виден не во всех материалах.",
+      "За основу взяты записи боёв, скриншоты и публикации 2023–2025 годов. Номер версии игры виден не во всех материалах.",
     ) +
     `<section class="sheet"><h2>Как читать атлас</h2>
     <p>Ссылки на кадры ведут к моменту выбора карты. Если плеер открыл начало ролика, перемотайте к указанному времени. Снимки игры и заметки об обновлениях показывают, как работал навык на дату публикации. Изменения между версиями не считаются прибавкой за выбор карты. Сведения сообщества отмечены отдельно.</p>
+    <p>В разделе <a href="#hard">ХМ</a> показаны только найденные фрагменты схем. Линии объединяют эффекты одного навыка. Уровень в книге показывает момент открытия или изменения карты. Числа в бою могут зависеть от прокачки.</p>
     <p>При повторении названий пометка «Ступень не уточнена» означает, что на видео показан один выбор. Нельзя автоматически начислять такой же бонус на каждом шаге. Если названия в записи и схеме расходятся, это отмечено отдельно.</p>
     <p><a href="#upgrade">Калькулятор прокачки</a> использует две таблицы стоимости. Для мага доступны уровни 1–40, для ученика 1–19. Каждая строка задаёт затраты на достижение соответствующего уровня одного навыка.</p>
     <p>Если известно только название, в карточке указано возможное направление улучшения. Схемы Advanced Skill Info показывают связи, уровни и несовместимости. По ним нельзя вычислить урон. Переводы названий рабочие.</p>
     <p>При проверке сочетаний учитываются все входящие стрелки. По схемам не всегда понятно, достаточно ли одной. Четыре карты с неразборчивым уровнем отключены. Запрет сочетания Огненного взрыва и Серии огненных шаров до уровня 25 принят для расчёта.</p>
     ${references("base", "guide1", "guide2", "guide3", "guide4")}</section>
-    <details class="sheet breakdown" id="pending"><summary>Ждут проверки · ${pending.length}</summary>
+    <details class="sheet breakdown" id="pending"><summary>Обычные навыки · ждут проверки · ${pending.length}</summary>
     <p>Для этих карт пока нет однозначной игровой подсказки.</p>
     ${pending.map(({ t, n }) => `<a class="file" href="#skill/${t.source}/${n.id}">${t.ru} · ${n.ru} →</a>`).join("")}</details>
     <h2 class="group-title">Карты с дополнительными источниками</h2>
-    <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${trees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
+    <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
     <section class="sheet"><h2>3.1 · Атлас навыков</h2><p>В веб-справочнике пересмотрены 174 улучшения. Вместо экспериментальных прибавок показаны описания с источниками. Калькулятор считает затраты на прокачку и проверяет сочетания карт. Противники и самоцветы остаются примерами из симулятора.</p>
@@ -468,10 +485,11 @@ function updates() {
 let current = "";
 function route() {
   const [page, key, card] = location.hash.slice(1).split("/");
-  const t = trees[+key - 1] || trees[0];
+  const t = (page === "skill" ? allTrees : trees)[+key - 1] || trees[0];
   const id = t.nodes[+card - 1]?.id;
   const pages = {
     atlas,
+    hard: () => atlas(true),
     upgrade: upgrades,
     calc: () => calculator(t, id),
     skill: () => skill(t, id),
@@ -481,7 +499,7 @@ function route() {
     updates,
   };
   const active = Object.hasOwn(pages, page) ? page : "atlas";
-  const name = active === "skill" ? "atlas" : active;
+  const name = ["skill", "hard"].includes(active) ? "atlas" : active;
   for (const a of nav.children)
     a.setAttribute(
       "aria-current",

@@ -1,4 +1,6 @@
 """Synchronise the SVG labels with the catalogue and build the browser library."""
+from hard_charts import draw_hard_chart
+
 import argparse
 import json
 import re
@@ -16,11 +18,8 @@ labels = {
 }
 
 
-def sync_card(match):
-    group = match[0]
-    tree, index = map(int, match.groups())
-    node = catalog['trees'][tree - 1]['nodes'][index - 1]
-    assert node['id'] == index and node['detail']
+def validate(node):
+    assert node['detail'] and node['effect'] and node['status'] in labels
     assert not {'example', 'amount', 'modifier'} & node.keys()
     for ref in node['refs']:
         assert catalog['sources'][ref]['url'].startswith('https://')
@@ -30,6 +29,12 @@ def sync_card(match):
         assert any('#t=' in catalog['sources'][ref]['url'] for ref in node['refs'])
     if node['status'] not in {'screen', 'patch', 'video'}:
         assert not re.search(r'[+−%]|\d+[,\.]\d+', node['effect'])
+
+
+def sync_card(match):
+    group = match[0]
+    tree, index = map(int, match.groups())
+    node = catalog['trees'][tree - 1]['nodes'][index - 1]
     if node['role'] == 'upgrade' and not node.get('linkedNode'):
         tag = f"{tree:02}.{index:02} · {labels[node['status']]}"
         group = re.sub(r'(<text [^>]+>).*?</text>', r'\g<1>'+tag+'</text>', group, count=1)
@@ -45,11 +50,21 @@ def sync_card(match):
 
 def build(refresh=False):
     charts = {}
-    for tree in catalog['trees']:
+    for number, tree in enumerate(catalog['trees'] + catalog['hard'], 1):
+        assert tree['source'] == number and tree['nodes']
+        for ref in [tree['guide'], *tree.get('refs', []), *catalog['hardRefs']]:
+            assert catalog['sources'][ref]['url'].startswith('https://')
+        for idx, node in enumerate(tree['nodes'], 1):
+            assert node['id'] == idx
+            validate(node)
         kind = tree['kind']
+        assert kind not in charts
         path = public / 'charts' / (kind.lower() + '.svg')
-        svg = path.read_text(encoding='utf-8')
-        updated = re.sub(r'<g data-card="(\d+),(\d+)">.*?</g>', sync_card, svg)
+        svg = path.read_text(encoding='utf-8') if path.exists() else ''
+        if tree.get('hard'):
+            updated = draw_hard_chart(tree, labels)
+        else:
+            updated = re.sub(r'<g data-card="(\d+),(\d+)">.*?</g>', sync_card, svg)
         if updated != svg:
             if not refresh:
                 raise ValueError(f'{path} is stale. Run python3 build.py --refresh')
@@ -64,7 +79,7 @@ def build(refresh=False):
                 cards[el.get('data-card')] = el[-1].text
         assert cards == {f"{tree['source']},{n['id']}": n['effect'] for n in tree['nodes']}, kind
         charts[kind] = updated
-    assert len(charts) == 15
+    assert len(charts) == 15 + len(catalog['hard'])
     (public / 'charts.js').write_text('const charts = '+json.dumps(charts, ensure_ascii=False)+';\n', encoding='utf-8')
     return charts
 

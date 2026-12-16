@@ -18,7 +18,7 @@ def check_catalog(page):
         for (const [t,n,l] of [[2,4,5],[2,8,9],[2,10,13],[2,13,1],[8,4,21],[8,5,1]]) {
             if (trees[t-1].nodes[n-1].level!==l) return false;
         }
-        return trees.every(t=>{
+        return allTrees.every(t=>{
             const svg = new DOMParser().parseFromString(charts[t.kind],'image/svg+xml');
             return t.description && !t.stats && catalog.sources[t.guide] && t.nodes.every(n=>{
                 const card = svg.querySelector('[data-card="'+t.source+','+n.id+'"]');
@@ -75,7 +75,7 @@ def check_costs(page, base):
 
 def check_sources(page, base):
     page.goto(base+'#updates')
-    expect(page.locator('#pending a')).to_have_count(35)
+    expect(page.locator('#pending a')).to_have_count(30)
     expect(page.locator('#pending a[href="#skill/6/8"]')).to_have_count(1)
     page.select_option('#source-skill','10')
     expect(page.locator('[data-source]:visible:not([data-source="10"])')).to_have_count(0)
@@ -90,6 +90,46 @@ def check_sources(page, base):
         assert '#t=' in page.locator('#detail .refs a').first.get_attribute('href')
     page.goto(base+'#skill/6/8')
     expect(page.locator('#detail .badge')).to_have_text('Расхождение названий')
+
+
+def check_hard_mode(page, base):
+    page.goto(base+'#atlas')
+    page.click('.atlas-tabs a[href="#hard"]')
+    expect(page.locator('.card')).to_have_count(7)
+    page.click('.hard-note summary')
+    expect(page.locator('.hard-note')).to_contain_text('112 осколков')
+    page.fill('.search input','Steady Saw')
+    expect(page.locator('.card')).to_have_count(1)
+    page.click('.card a')
+    expect(page.locator('#detail')).to_contain_text('десять ударов')
+    page.click('g[data-card="18,2"]')
+    expect(page.locator('#detail')).to_contain_text('на 120%')
+    page.click('.back')
+    page.fill('.search input','')
+    page.click('[data-filter=fire]')
+    expect(page.locator('.card')).to_have_count(2)
+    for i in range(16,23):
+        page.goto(base+f'#skill/{i}')
+        page.wait_for_selector(f'g[data-card="{i},1"]')
+        assert page.locator('[data-node]').count()==page.locator('g[data-card]').count()
+        expect(page.locator('main a[href^="#calc"],main .cost-link')).to_have_count(0)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), i
+        assert page.evaluate("""() => [...document.querySelectorAll('g[data-card]')].every(g=>{
+            const box = g.querySelector('rect').getBBox()
+            return [...g.querySelectorAll('text')].every(t=>t.getBBox().x+t.getBBox().width<=box.x+box.width)
+        })"""), i
+    page.goto(base+'#skill/16/3')
+    expect(page.locator('#detail')).to_contain_text('на 240%')
+    expect(page.locator('#detail')).to_contain_text('Ур. 9')
+    assert page.locator('#detail .refs a').first.get_attribute('href').endswith('#t=275')
+    page.goto(base+'#updates')
+    page.select_option('#source-skill','16')
+    expect(page.locator('[data-source="16"]:visible')).to_have_count(9)
+    for card, text in [('2/9','оглушает цель на 2 секунды'), ('2/11','ещё один малый ураган'),
+                       ('6/5','увеличивается на 25%'), ('13/10','1% максимального'),
+                       ('14/8','постепенно растёт до 200%')]:
+        page.goto(base+'#skill/'+card)
+        expect(page.locator('#detail')).to_contain_text(text)
 
 
 def check_offline(page, base):
@@ -107,6 +147,11 @@ def check_offline(page, base):
     page.select_option('#start','5')
     page.select_option('#goal','15')
     assert amount(page,'books') == 2227
+    page.click('nav a[href="#atlas"]')
+    page.click('.atlas-tabs a[href="#hard"]')
+    page.click('.card a[href="#skill/16"]')
+    expect(page.locator('#detail')).to_contain_text('два дополнительных пуска')
+    assert page.locator('[download="crescent.svg"]').get_attribute('href').startswith('data:image/svg+xml')
     assert not errors, errors
     print('Passed standalone guide checks')
 
@@ -180,6 +225,7 @@ def check(page, base):
     expect(page.locator('#options input[value="9"]')).to_be_disabled()
     check_costs(page, base)
     check_sources(page, base)
+    check_hard_mode(page, base)
     for route in ['calc','gems','enemies','download','updates','atlas']:
         page.goto(base+'#'+route)
         page.wait_for_function("document.title.startsWith(document.querySelector('h1').textContent) && location.hash === '#'+current.split('/')[0]")

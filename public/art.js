@@ -51,6 +51,13 @@ const family = [
   "ice",
   "arc",
   "fire",
+  "arc",
+  "fire",
+  "rock",
+  "fire",
+  "bolt",
+  "rock",
+  "arc",
 ];
 function drawing(id) {
   const color = elements[family[id]][1];
@@ -140,6 +147,38 @@ function drawing(id) {
       mark("M16 59l28-27M56 77l21-18") +
       shape("M27 47L31 66 50 73 31 77 26 95 21 78 4 73 21 66Z", "#ffed91"),
     15: fire,
+    16:
+      shape("M9 78Q49 -38 91 78Q50 22 9 78Z", "#b79aff") +
+      mark("M20 79Q49 41 80 79M35 86L50 71L65 86"),
+    17:
+      shape("M8 80L28 50L14 47Q55 30 88 17Q87 44 59 65L63 48Z", "#ff7b32") +
+      shape("M31 83L49 60L64 74Z", "#ffda53") +
+      mark("M14 30L42 18M66 83L83 67"),
+    18:
+      shape(
+        "M50 8L61 21L78 15L79 32L94 41L82 56L87 72L69 74L60 91L45 81L28 90L25 72L8 64L18 48L11 31L30 28L35 11L48 25Z",
+        "#bbbacd",
+      ) +
+      orb(50, 51, 23, "#fff1c8") +
+      orb(50, 51, 10, "#eaac62"),
+    19:
+      fire +
+      shape("M9 65Q51 74 87 43Q77 73 18 77Z", "#fff3b1") +
+      mark("M9 53L19 54M82 34L92 28"),
+    20: orb(50, 50, 37, "#cabcff") + orb(50, 50, 26, "#fff") + bolt,
+    21:
+      shape(
+        "M8 29L45 50L64 43L89 24Q80 66 44 84L25 76L36 66L19 54L30 51Z",
+        "#b4d7f0",
+      ) + mark("M42 61L72 45M11 68L23 66M10 80L17 78"),
+    22:
+      shape(
+        "M72 13C109 62 57 98 21 86C46 68 20 57 22 40Q26 18 48 35Q63 43 72 13Z",
+        "#c890ed",
+      ) +
+      orb(44, 55, 7, "#fff") +
+      orb(63, 52, 5, "#fff") +
+      mark("M7 43L16 32M12 63L20 58"),
   };
   return `<svg class="spell" aria-hidden="true" viewBox="0 0 100 100" stroke="#282044" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.2"><path fill="${color}" opacity=".13" stroke="none" d="M7 43Q19 4 65 8T91 68Q78 96 33 91T7 43"/>${fig[id]}<path stroke="none" fill="${color}" d="M9 9l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM87 73l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>`;
 }
