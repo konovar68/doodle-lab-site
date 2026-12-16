@@ -293,3 +293,22 @@ for (const m of Plan.monsters) assert.deepEqual(Plan.conflicts(m, m[5]), []);
   console.error(err);
   process.exitCode = 1;
 });
+
+const beforeScan = Sim.config({});
+const parsed = Plan.scan(
+  "Посох ур. 66\nBoots\nLevel 12\nHood 8\nHood 9\nRing 201\nУченик 1 Сосулька\nУченик 1 шаг 7\nApprentice 2\nLightning Strike\nМантия 1-3\nКольцо +150",
+  beforeScan,
+);
+const afterScan = Plan.applyFields(beforeScan, parsed);
+assert.deepEqual(
+  afterScan.gear.map((x) => x.level),
+  [66, 0, 0, 12, 0, 0],
+);
+assert.deepEqual(
+  afterScan.pupils.map((x) => [x.skill, x.level]),
+  [
+    [10, 7],
+    [3, 1],
+  ],
+);
+assert.equal(beforeScan.gear[0].level, 0);

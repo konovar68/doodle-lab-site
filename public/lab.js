@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 5.6</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 5.7</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -305,7 +305,7 @@ const Lab = (() => {
     <section class="sheet"><div class="sub"><h2>Маг и стена</h2><a href="#lab">К бою →</a></div>
     <div class="fields">${num("attack", "Базовая атака", 1, 100000)}${num("crit", "Крит. шанс, %", 0, 100)}${num("rampart", "Ур. стены · 1–100", 1, 100)}${num("guard", "Броня · 0–50", 0, 50)}</div>
     <div class="stat">Атака <b>${b.attack}</b></div><div class="stat">Крит. шанс <b>${Math.min(100, b.crit)}%</b></div><div class="stat">Стена <b>${b.hp} HP · броня ${b.guard}</b></div>
-    <details><summary>Импорт параметров</summary>${scanBox()}${btn("scan", "Проверить")}<div id="preview"></div></details>
+    <details><summary>Импорт параметров</summary><a href="#scan">Распознать вещи и учеников →</a>${scanBox()}${btn("scan", "Проверить")}<div id="preview"></div></details>
     </section>
     <section class="sheet"><div class="sub"><h2>Экипировка</h2><a href="#equipment">Стоимость →</a><a href="#gems">Самоцветы →</a></div>
     <p>Одна ячейка на предмет. Уровень добавляет 1 к атаке. Каждый уровень стены после первого даёт 60 HP. Броня вычитается из удара. Это правила лаборатории.</p>

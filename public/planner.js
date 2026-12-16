@@ -1,5 +1,6 @@
 const Planner = (() => {
   const tabs = {
+    scan: "Импорт",
     stages: "Подбор билда",
     bestiary: "Бестиарий",
     inventory: "Инвентарь",
@@ -238,6 +239,70 @@ const Planner = (() => {
     )
       top.push(evaluate(c));
     return { results: top.sort(compare).slice(0, 3), trials };
+  }
+
+  function scan(raw, c) {
+    const norm = (s) =>
+      s.toLowerCase().replaceAll("ё", "е").trim().replace(/\s+/g, " ");
+    const lines = raw.slice(0, 6000).split(/\r?\n/).map(norm).filter(Boolean);
+    const labels = [
+      ["посох", "staff", "wand"],
+      ["капюшон", "hood", "hat"],
+      ["мантия", "robe"],
+      ["сапоги", "boots"],
+      ["ожерелье", "necklace"],
+      ["кольцо", "ring"],
+    ];
+    const entries = new Map();
+    function record(key, val) {
+      if (entries.has(key) && entries.get(key) !== val) entries.set(key, null);
+      else entries.set(key, val);
+    }
+    const level = /^(?:(?:уровень|ур|level|lvl|lv)\.?\s*[:.]?\s*)?(\d{1,3})$/;
+    const available = Sim.trees.slice(0, c.hm ? 23 : 15);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      for (const [j, names] of labels.entries()) {
+        const m = line.match(
+          new RegExp("^(" + names.join("|") + ")(?=$|[ :])[: ]*(.*)$"),
+        );
+        if (!m) continue;
+        const value = (m[2] || lines[i + 1] || "").match(level);
+        if (value && +value[1] <= 200)
+          record("gear." + j + ".level", +value[1]);
+      }
+      const m = line.match(
+        /^(?:ученик|apprentice|pupil)\s*#?([12])(?=$|[ :])[: ]*(.*)$/,
+      );
+      if (!m) continue;
+      const prefix = "pupils." + (+m[1] - 1) + ".";
+      const details = m[2] || lines[i + 1] || "";
+      const step = details.match(
+        /^(?:шаг|step|books unlocked)\s*:?\s*(\d{1,2})$/,
+      );
+      if (step && +step[1] <= 19) record(prefix + "level", +step[1]);
+      const skill = available.find((t) =>
+        [
+          t.ru,
+          t.en,
+          ...(t.source === 10
+            ? ["сосулька"]
+            : t.source === 15
+              ? ["fireball"]
+              : []),
+        ].some((n) => norm(n) === details),
+      );
+      if (skill) record(prefix + "skill", skill.source);
+    }
+    return [...entries].filter(([, v]) => v !== null);
+  }
+  function applyFields(c, entries) {
+    const next = Sim.config(c);
+    for (const [path, v] of entries) {
+      const [k, i, key] = path.split(".");
+      next[k][i][key] = v;
+    }
+    return Sim.config(next);
   }
 
   function render(tab, ctx) {
@@ -586,6 +651,47 @@ const Planner = (() => {
       });
     }
 
+    if (tab === "scan") {
+      show(`<div class="labgrid"><section class="sheet"><h2>Вещи и ученики</h2><p>Сверьте подписи после распознавания. Каждая строка должна содержать один предмет или один параметр ученика. Значение можно перенести на следующую строку.</p>
+ ${ctx.scanBox()}${btn("parse", "Проверить", "btn")}
+ <details><summary>Примеры подписей</summary><p>Посох ур. 67<br>Кольцо 30<br>Hood Lv. 14<br>Ученик 1 Сосулька<br>Ученик 1 шаг 5<br>Apprentice 2 Lightning Strike</p></details>
+ <small>Шаг — число открытий за книги. Уровень персонажа, иконки без подписей, конфликтующие цифры и неизвестные названия пропускаются. Текст и фото не сохраняются.</small>
+ </section><section class="sheet"><h2>Проверка изменений</h2><div id="preview" aria-live="polite">Здесь появятся найденные значения.</div><a href="#hero">Открыть героя →</a></section></div>`);
+      const box = $("#scan"),
+        out = $("#preview");
+      box.oninput = () => (out.textContent = "Проверьте текст заново.");
+      action("parse", () => {
+        const raw = box.value,
+          entries = scan(raw, c);
+        out.innerHTML = entries.length
+          ? entries
+              .map(([path, value], j) => {
+                const [k, i, key] = path.split("."),
+                  old = c[k][i][key];
+                const label =
+                  k === "gear"
+                    ? Sim.slots[i]
+                    : "Ученик " +
+                      (+i + 1) +
+                      (key === "skill" ? " · навык" : " · шаг");
+                const name = (id) =>
+                  key === "skill" ? (id ? tree(id).ru : "Нет") : id;
+                return `<label class="inline"><input type="checkbox" data-keep="${j}" checked>${label} · ${name(old)} → ${name(value)}</label>`;
+              })
+              .join("") + btn("importStats", "Применить отмеченные", "btn")
+          : "Нет однозначных значений. Проверьте примеры подписей.";
+        if (entries.length)
+          action("importStats", () => {
+            if (raw !== box.value) return box.oninput();
+            const selected = entries.filter(
+              (_, j) => $(`[data-keep="${j}"]`).checked,
+            );
+            change(applyFields(c, selected));
+            location.hash = "hero";
+          });
+      });
+    }
+
     if (tab === "pupils") {
       const i = read("student", 0) === 1 ? 1 : 0,
         p = c.pupils[i];
@@ -669,6 +775,8 @@ const Planner = (() => {
     monsters,
     conflicts,
     search,
+    scan,
+    applyFields,
     evaluate,
     compare,
     score,
