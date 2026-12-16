@@ -1,5 +1,6 @@
 // Original vector figures for the Doodle Lab atlas.
 const icons = {
+  coin: "M3 7a9 4 0 1 0 18 0 9 4 0 1 0-18 0v10a9 4 0 0 0 18 0V7M3 12a9 4 0 0 0 18 0M8 11v9m8-9v9",
   atlas: "M12 6Q8 3 2 5v15q5-2 10 1 5-3 10-1V5q-6-2-10 1v15",
   calc: "M6 2h12q2 0 2 2v16q0 2-2 2H6q-2 0-2-2V4q0-2 2-2M8 7h8M8 12h.2M12 12h.2M16 12h.2M8 17h.2M12 17h.2M16 17h.2",
   enemies:
@@ -9,6 +10,7 @@ const icons = {
   download: "M12 2v13m-5-5 5 5 5-5M3 16v4q0 1 2 1h14q2 0 2-1v-4",
   bookmark: "M5 4q0-2 2-2h10q2 0 2 2v18l-7-5-7 5z",
   branch: "M9 2h6v6H9zM3 16h6v6H3zM15 16h6v6h-6zM12 8v4M6 16v-4h12v4",
+  external: "M5 19 19 5M6 5h13v13",
   go: "M4 12h16m-7-7 7 7-7 7",
   back: "M20 12H4m7-7-7 7 7 7",
   all: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",

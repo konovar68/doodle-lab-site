@@ -19,7 +19,9 @@ const back = `<a class="back" href="#atlas">${icon("back")} Все навыки<
 const text = (name) => name.toLowerCase().replaceAll("ё", "е");
 const nav = $("nav");
 nav.innerHTML = Object.entries(sections)
-  .map(([k, v]) => `<a href="#${k}">${icon(k)}${v}</a>`)
+  .map(
+    ([k, v]) => `<a href="#${k === "calc" ? "upgrade" : k}">${icon(k)}${v}</a>`,
+  )
   .join("");
 $(".get").insertAdjacentHTML("afterbegin", icon("download"));
 function heading(title, body) {
@@ -204,6 +206,7 @@ function detail(t, id) {
  ${n.excludes.length ? `<p class="warn">Несовместимо с ${n.excludes.map(link).join(", ")}</p>` : ""}
  ${["FIREBLAST", "SERIAL_FIREBALLS"].includes(n.perk) ? "<p>Огненный взрыв и серия совместимы с уровня 25 по допущению модели.</p>" : ""}
  <div class="actions">${other ? button(`#skill/${other}` + (n.linkedNode ? "/" + n.linkedNode[1] : ""), trees[other - 1].ru + " ↗") : n.perk ? button(`#calc/${t.source}/${n.id}`, "Проверить сочетание") : ""}
+ ${n.level && n.role === "upgrade" ? `<a class="cost-link" href="#upgrade/mage/0/${n.level}">Стоимость до ур. ${n.level} →</a>` : ""}
  <button id="locate">Показать на схеме ↑</button></div>`;
   for (const el of document.querySelectorAll("[data-card],[data-node]"))
     el.classList.toggle(
@@ -256,18 +259,19 @@ function calculator(t, id) {
   const all = () =>
     [...targets].reduce((set, k) => pathTo(t, k, set), new Set());
   main.innerHTML =
+    calculatorTabs("calc", "#calc/" + i) +
     heading(
-      "Калькулятор улучшений",
+      "Сочетания карт",
       "Выберите цель. Калькулятор добавит все карты по входящим стрелкам и проверит совместимость по схеме. Урон не рассчитывается.",
     ) +
     `<div class="columns"><div class="sheet"><div class="configs"><label>Навык<select id="spell">${trees.map((v) => `<option value="${v.source}" ${v === t ? "selected" : ""}>${v.ru}</option>`).join("")}</select></label>
- <label>Уровень<select id="level">${Array.from({ length: 30 }, (_, j) => `<option>${j + 1}</option>`).join("")}</select></label></div>
+ <label>Уровень<select id="level">${Array.from({ length: catalog.costs.coins.length }, (_, j) => `<option>${j + 1}</option>`).join("")}</select></label></div>
  <div id="options"></div></div>
  <aside class="sheet"><div class="sub"><h2>Итог</h2><button id="reset">Сбросить</button></div><div id="total" aria-live="polite"></div>
  <p class="hint">Уровень влияет на доступность карт. Карты с неразборчивым порогом отключены. Ограничения сложного режима не учитываются. <a href="#updates">Источники и допущения</a></p>
  <a href="#skill/${i}">Посмотреть схему →</a></aside></div>`;
   const level = $("#level");
-  level.value = 30;
+  level.value = catalog.costs.coins.length;
   if (t.nodes[id - 1]?.perk && !t.nodes[id - 1].linkedNode) targets.add(id);
   function render() {
     const ids = all();
@@ -403,6 +407,9 @@ function downloads() {
 }
 
 const evidence = {
+  video: "Видео боя",
+  stage: "Ступень не уточнена",
+  alias: "Расхождение названий",
   screen: "Снимок игры",
   patch: "Обновление 2024 года",
   community: "По данным сообщества",
@@ -417,33 +424,45 @@ function references(...keys) {
   return `<div class="refs">${[...new Set(keys)]
     .map((key) => {
       const ref = catalog.sources[key];
-      return `<a href="${ref.url}" target="_blank" rel="noopener noreferrer">${ref.title} <span aria-hidden="true" style="font-family:sans-serif">↗</span></a>`;
+      return `<a href="${ref.url}" target="_blank" rel="noopener noreferrer">${ref.title}&nbsp;${icon("external", 13)}</a>`;
     })
     .join("")}</div>`;
 }
 function updates() {
-  const highlights = trees.flatMap((t) =>
-    unique(t)
-      .filter((n) => ["screen", "patch", "community"].includes(n.status))
-      .map((n) => ({ t, n })),
+  const allCards = trees.flatMap((t) => unique(t).map((n) => ({ t, n })));
+  const highlights = allCards.filter(
+    ({ n }) => n.refs.length && n.status !== "unknown" && !n.needsCheck,
+  );
+  const pending = allCards.filter(
+    ({ n }) => n.status === "unknown" || n.needsCheck,
   );
   main.innerHTML =
     back +
     heading(
       "Источники и проверка",
-      "Схемы и описания относятся к материалам 2023–2024 годов. Версия игры на снимках неизвестна. В текущей версии эффекты могут отличаться.",
+      "За основу взяты записи боёв, скриншоты и публикации 2023–2024 годов. Номер версии игры виден не во всех материалах.",
     ) +
     `<section class="sheet"><h2>Как читать атлас</h2>
-    <p>Снимки игры и заметки об обновлениях показывают, как работал навык на дату публикации. Изменения между версиями не считаются прибавкой за выбор карты. Сведения сообщества отмечены отдельно.</p>
+    <p>Ссылки на кадры ведут к моменту выбора карты. Если плеер открыл начало ролика, перемотайте к указанному времени. Снимки игры и заметки об обновлениях показывают, как работал навык на дату публикации. Изменения между версиями не считаются прибавкой за выбор карты. Сведения сообщества отмечены отдельно.</p>
+    <p>При повторении названий пометка «Ступень не уточнена» означает, что на видео показан один выбор. Нельзя автоматически начислять такой же бонус на каждом шаге. Если названия в записи и схеме расходятся, это отмечено отдельно.</p>
+    <p><a href="#upgrade">Калькулятор прокачки</a> использует две таблицы стоимости. Для мага доступны уровни 1–40, для ученика 1–19. Каждая строка задаёт затраты на достижение соответствующего уровня одного навыка.</p>
     <p>Если известно только название, в карточке указано возможное направление улучшения. Схемы Advanced Skill Info показывают связи, уровни и несовместимости. По ним нельзя вычислить урон. Переводы названий рабочие.</p>
-    <p>Калькулятор учитывает все входящие стрелки. По схемам не всегда понятно, достаточно ли одной. Четыре карты с неразборчивым уровнем отключены. Запрет сочетания Огненного взрыва и Серии огненных шаров до уровня 25 принят для расчёта.</p>
+    <p>При проверке сочетаний учитываются все входящие стрелки. По схемам не всегда понятно, достаточно ли одной. Четыре карты с неразборчивым уровнем отключены. Запрет сочетания Огненного взрыва и Серии огненных шаров до уровня 25 принят для расчёта.</p>
     ${references("base", "guide1", "guide2", "guide3", "guide4")}</section>
+    <details class="sheet breakdown" id="pending"><summary>Ждут проверки · ${pending.length}</summary>
+    <p>Для этих карт пока нет однозначной игровой подсказки.</p>
+    ${pending.map(({ t, n }) => `<a class="file" href="#skill/${t.source}/${n.id}">${t.ru} · ${n.ru} →</a>`).join("")}</details>
     <h2 class="group-title">Карты с дополнительными источниками</h2>
-    <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
+    <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${trees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
+    <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
-    <section class="sheet"><h2>3.1 · Атлас навыков</h2><p>В веб-справочнике пересмотрены 174 улучшения. Вместо экспериментальных прибавок показаны описания с источниками. Калькулятор проверяет доступность карт и их сочетания. Противники и самоцветы остаются примерами из симулятора.</p>
+    <section class="sheet"><h2>3.1 · Атлас навыков</h2><p>В веб-справочнике пересмотрены 174 улучшения. Вместо экспериментальных прибавок показаны описания с источниками. Калькулятор считает затраты на прокачку и проверяет сочетания карт. Противники и самоцветы остаются примерами из симулятора.</p>
     <h2>3.0 · Исследования</h2><p>Появились повторы боёв, сравнение билдов и распознавание текста на устройстве.</p>
     <h2>2.0 · Противники</h2><p>Добавлены шесть видов противников, сопротивления, щиты и ограничения сложного режима.</p></section>`;
+  $("#source-skill").onchange = (e) => {
+    for (const card of document.querySelectorAll("[data-source]"))
+      card.hidden = !!e.target.value && card.dataset.source !== e.target.value;
+  };
 }
 
 let current = "";
@@ -453,6 +472,7 @@ function route() {
   const id = t.nodes[+card - 1]?.id;
   const pages = {
     atlas,
+    upgrade: upgrades,
     calc: () => calculator(t, id),
     skill: () => skill(t, id),
     gems,
@@ -463,7 +483,10 @@ function route() {
   const active = Object.hasOwn(pages, page) ? page : "atlas";
   const name = active === "skill" ? "atlas" : active;
   for (const a of nav.children)
-    a.setAttribute("aria-current", a.hash === "#" + name ? "page" : "false");
+    a.setAttribute(
+      "aria-current",
+      a.hash === "#" + (name === "calc" ? "upgrade" : name) ? "page" : "false",
+    );
   const next = active + "/" + t.source;
   if (active === "skill" && current === next && id) {
     detail(t, id);

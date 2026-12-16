@@ -948,3 +948,210 @@ a.benefit:hover {
 .route li {
   margin-bottom: 6px;
 }
+.badge.video {
+  background: #def7ee;
+  color: #076451;
+}
+.badge.stage,
+.badge.alias {
+  background: #fff3da;
+  color: #854804;
+}
+.calc-tabs,
+.roles,
+.limits {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.calc-tabs {
+  margin-bottom: 22px;
+  background: #eae7f7;
+  border-radius: 14px;
+  padding: 4px;
+  width: fit-content;
+}
+.calc-tabs a,
+.limits button,
+.roles button {
+  font-size: 15px;
+  font-weight: 750;
+  padding: 10px 16px;
+  border-radius: 11px;
+  color: #595870;
+}
+.calc-tabs [aria-current] {
+  color: #5939c3;
+  background: white;
+  box-shadow: 0 2px 6px #38286312;
+}
+.upgrade-layout {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: 1.12fr 1fr;
+}
+.roles {
+  margin: 20px 0;
+}
+.roles button {
+  flex: 1;
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid #d6d3e2;
+  padding: 14px;
+}
+.roles [aria-pressed="true"] {
+  border-color: #7957df;
+  background: #f2efff;
+  color: #5a35c8;
+}
+.levels {
+  flex-wrap: nowrap;
+  gap: 14px;
+}
+.levels label {
+  flex: 1;
+  min-width: 0;
+}
+.levels select {
+  font-size: 19px;
+  font-weight: 750;
+}
+.levels svg {
+  color: var(--purple);
+}
+.limits {
+  flex-wrap: wrap;
+}
+.limits button {
+  font-size: 14px;
+  padding: 8px 11px;
+  background: #f2efff;
+  color: #5e3dbe;
+}
+.limits [aria-pressed="true"] {
+  background: var(--purple);
+  color: white;
+}
+.limits :disabled {
+  background: #f6f5f9;
+  color: #797688;
+  cursor: default;
+}
+.upgrade-layout p.hint {
+  margin-bottom: 0;
+}
+.sheet.budget {
+  color: white;
+  background: #29234b;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.budget .sub b {
+  color: #d5c9ff;
+  font-size: 15px;
+}
+.budget .hint {
+  color: #dad7f0;
+  margin-top: auto;
+}
+.amount {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 650;
+  color: #d9d4ed;
+}
+.amount strong {
+  display: block;
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.3;
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+.amount span {
+  background: #443b70;
+  color: #cebbff;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+}
+.amount.coins span {
+  background: #554334;
+  color: #ffd074;
+}
+.amount.books span {
+  background: #23515a;
+  color: #87f0d7;
+}
+.breakdown {
+  margin-top: 18px;
+}
+.breakdown summary {
+  font-weight: 750;
+  cursor: pointer;
+}
+.breakdown[open] summary {
+  margin-bottom: 18px;
+}
+.breakdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.breakdown th:first-child {
+  text-align: left;
+}
+.breakdown th,
+.breakdown td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.breakdown thead th {
+  position: sticky;
+  top: 0;
+  background: white;
+}
+.breakdown .included {
+  background: #f4f1ff;
+  color: #4e35ac;
+}
+.source-filter {
+  max-width: 380px;
+}
+@media (max-width: 750px) {
+  .upgrade-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .sheet.budget {
+    gap: 15px;
+  }
+  .levels {
+    gap: 7px;
+  }
+  .levels label {
+    font-size: 13px;
+  }
+  .calc-tabs a,
+  .roles button {
+    font-size: 14px;
+    padding: 10px 12px;
+  }
+  .limits button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .breakdown th,
+  .breakdown td {
+    font-size: 14px;
+    padding: 8px 5px;
+  }
+}

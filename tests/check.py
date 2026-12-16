@@ -32,6 +32,66 @@ def check_catalog(page):
         assert not page.evaluate('s=>JSON.stringify([trees,charts]).includes(s)', old)
 
 
+def amount(page, name):
+    return int(''.join(page.locator(f'[data-cost="{name}"]').inner_text().split()))
+
+
+def check_costs(page, base):
+    page.set_viewport_size({"width":320,"height":800})
+    page.goto(base+'#skill/10/5')
+    page.click('#detail .cost-link')
+    expect(page.locator('#goal')).to_have_value('9')
+    assert (amount(page,'shards'),amount(page,'coins')) == (4125,27500)
+    page.click('#max')
+    assert (amount(page,'shards'),amount(page,'coins')) == (496500,4210000)
+    page.click('.breakdown summary')
+    expect(page.locator('tr.included')).to_have_count(40)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.select_option('#start','25')
+    page.click('#step')
+    assert (amount(page,'shards'),amount(page,'coins')) == (8000,60000)
+    expect(page.locator('tr.included')).to_have_count(1)
+    assert page.url.endswith('#upgrade/mage/25/26')
+    page.reload()
+    expect(page.locator('#start')).to_have_value('25')
+    expect(page.locator('#goal')).to_have_value('26')
+    page.click('[data-role=student]')
+    assert amount(page,'books') == 4783
+    page.click('.breakdown summary')
+    page.click('[data-mode=all]')
+    totals = page.locator('.breakdown tbody td').all_inner_texts()
+    assert [int(''.join(t.split())) for t in totals] == [
+        10,21,38,66,109,171,257,371,518,702,928,1200,1522,1899,2336,2837,3409,4056,4783]
+    page.select_option('#start','18')
+    assert amount(page,'books') == 727
+    page.select_option('#start','19')
+    expect(page.locator('#step')).to_be_disabled()
+    assert amount(page,'books') == 0
+    page.click('[data-role=mage]')
+    assert amount(page,'shards') == 8000
+    page.click('.calc-tabs a[href="#calc"]')
+    expect(page.locator('#level')).to_have_value('40')
+
+
+def check_sources(page, base):
+    page.goto(base+'#updates')
+    expect(page.locator('#pending a')).to_have_count(35)
+    expect(page.locator('#pending a[href="#skill/6/8"]')).to_have_count(1)
+    page.select_option('#source-skill','10')
+    expect(page.locator('[data-source]:visible:not([data-source="10"])')).to_have_count(0)
+    assert page.locator('[data-source="10"]:visible').count() > 0
+    for card, text in [('2/13','малый торнадо'),('7/7','большой торнадо'),
+                       ('8/12','на 2 секунды дольше'),('11/3','Эффект не суммируется'),
+                       ('11/4','ещё 5 ударов'),('10/1','+30%, пробивание +2'),
+                       ('10/2','−30%, урон +50%, пробивание +1')]:
+        page.goto(base+'#skill/'+card)
+        expect(page.locator('#detail')).to_contain_text(text)
+        expect(page.locator('#detail .badge')).to_have_text('Видео боя')
+        assert '#t=' in page.locator('#detail .refs a').first.get_attribute('href')
+    page.goto(base+'#skill/6/8')
+    expect(page.locator('#detail .badge')).to_have_text('Расхождение названий')
+
+
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -42,6 +102,11 @@ def check_offline(page, base):
     assert page.locator('[download="shard.svg"]').get_attribute('href').startswith('data:image/svg+xml')
     page.click('#detail .btn')
     expect(page.locator('#total')).to_contain_text('Ледоруб')
+    page.click('nav a[href="#upgrade"]')
+    page.click('[data-role=student]')
+    page.select_option('#start','5')
+    page.select_option('#goal','15')
+    assert amount(page,'books') == 2227
     assert not errors, errors
     print('Passed standalone guide checks')
 
@@ -73,7 +138,7 @@ def check(page, base):
     expect(page.locator('.card')).to_have_count(1)
     page.fill('.search input','грозовой торнадо')
     page.click('.card a')
-    expect(page.locator('#detail')).to_contain_text('Связка с цепной молнией')
+    expect(page.locator('#detail')).to_contain_text('Торнадо становится электрическим')
     page.click('#locate')
     page.click('#plus')
     assert page.evaluate('document.querySelector("#graph").scrollWidth > document.querySelector("#graph").clientWidth')
@@ -113,6 +178,8 @@ def check(page, base):
     expect(page.locator('#detail')).to_contain_text('Уровень неизвестен')
     page.click('#detail .btn')
     expect(page.locator('#options input[value="9"]')).to_be_disabled()
+    check_costs(page, base)
+    check_sources(page, base)
     for route in ['calc','gems','enemies','download','updates','atlas']:
         page.goto(base+'#'+route)
         page.wait_for_function("document.title.startsWith(document.querySelector('h1').textContent) && location.hash === '#'+current.split('/')[0]")

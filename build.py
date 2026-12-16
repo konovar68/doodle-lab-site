@@ -10,6 +10,7 @@ public = Path(__file__).parent / 'public'
 catalog = json.loads((public / 'catalog.js').read_text(encoding='utf-8')
                      .removeprefix('const catalog = ').strip().removesuffix(';'))
 labels = {
+    'video': 'ВИДЕО', 'stage': 'СТУПЕНЬ ?', 'alias': 'НАЗВАНИЕ ?',
     'screen': 'СНИМОК', 'patch': 'ОБНОВЛЕНИЕ', 'community': 'СООБЩЕСТВО',
     'name': 'ПО НАЗВАНИЮ', 'scheme': 'СХЕМА', 'unknown': 'НЕТ ДАННЫХ',
 }
@@ -23,9 +24,11 @@ def sync_card(match):
     assert not {'example', 'amount', 'modifier'} & node.keys()
     for ref in node['refs']:
         assert catalog['sources'][ref]['url'].startswith('https://')
-    if node['status'] in {'screen', 'patch', 'community'}:
+    if node['status'] in {'screen', 'patch', 'community', 'video', 'stage', 'alias'}:
         assert node['refs']
-    if node['status'] not in {'screen', 'patch'}:
+    if node['status'] in {'video', 'stage', 'alias'}:
+        assert any('#t=' in catalog['sources'][ref]['url'] for ref in node['refs'])
+    if node['status'] not in {'screen', 'patch', 'video'}:
         assert not re.search(r'[+−%]|\d+[,\.]\d+', node['effect'])
     if node['role'] == 'upgrade' and not node.get('linkedNode'):
         tag = f"{tree:02}.{index:02} · {labels[node['status']]}"
