@@ -555,6 +555,9 @@ const Expedition = (() => {
           `Найдено · ${found.length}. Сверьте с экраном игры.`;
         q("choicesOut").replaceChildren();
       };
+      q("scan").addEventListener("input", () => {
+        q("detectThree").click();
+      });
       let token = 0;
       onStop(() => token++);
       q("rankCards").onclick = async () => {
@@ -1527,6 +1530,237 @@ const Expedition = (() => {
         renderAudit();
       };
       preview();
+    },
+  ];
+
+  function interval(w, n) {
+    const z = 1.96,
+      p = w / n,
+      d = 1 + (z * z) / n,
+      k = (p + (z * z) / (2 * n)) / d,
+      h = (z * Math.sqrt((p * (1 - p) + (z * z) / (4 * n)) / n)) / d;
+    return [
+      Math.max(0, Math.floor((k - h) * 100)),
+      Math.min(100, Math.ceil((k + h) * 100)),
+    ];
+  }
+  function waitDays(cost, balance, daily) {
+    return Math.max(
+      0,
+      ...Object.entries(cost).map(([k, n]) =>
+        n <= balance[k]
+          ? 0
+          : daily[k]
+            ? Math.ceil((n - balance[k]) / daily[k])
+            : Infinity,
+      ),
+    );
+  }
+  const costsText = (o) =>
+    Object.entries(o)
+      .filter((x) => x[1])
+      .map(([k, v]) => Planner.units[k] + " " + v)
+      .join(" · ");
+  // One choice per step. No shared exchange rate between unrelated currencies.
+  async function returnsPlan(c, wallet, daily, horizon, check) {
+    let balance = Planner.budget(wallet),
+      now = c,
+      day = 0;
+    const income = Planner.budget(daily),
+      log = [],
+      all = [];
+    for (let i = 0; i < 8; i++) {
+      const before = Planner.evaluate(now, 5),
+        items = [];
+      for (const row of Planner.offers(now, balance)) {
+        const wait = waitDays(row.cost, balance, income);
+        if (i > 0 && day + wait > horizon) continue;
+        const after = Planner.evaluate(row.build, 5);
+        const gain = (after.wall - before.wall) * 100,
+          win = after.wins - before.wins,
+          dps = after.dps - before.dps;
+        const val = (win * 100 + gain) / Math.max(1, wait);
+        items.push({ ...row, wait, after, win, gain, dps, val });
+        if (!(await check())) return null;
+      }
+      items.sort((a, b) => b.val - a.val || b.dps - a.dps);
+      if (!i) all.push(...items);
+      const best = items.find(
+        (r) =>
+          day + r.wait <= horizon &&
+          (r.val > 0.00001 || (r.val === 0 && r.dps > 0.1)),
+      );
+      if (!best) break;
+      day += best.wait;
+      for (const k of Object.keys(balance))
+        balance[k] += income[k] * best.wait - (best.cost[k] || 0);
+      now = best.build;
+      log.push({ ...best, day });
+    }
+    return { all, log, now, balance };
+  }
+  Object.assign(api, { interval, waitDays, returnsPlan });
+  pages.returns = [
+    "Окупаемость",
+    (root, { c, read, onStop }) => {
+      const wallet = Planner.budget(read("wallet")),
+        daily = Planner.budget(read("daily"));
+      const q = mount(
+        root,
+        "Окупаемость улучшений",
+        "На неделю или месяц. Сначала сравниваем прирост побед и прочности стены за день накопления. При равенстве смотрим DPS. До восьми последовательных шагов.",
+        `<div class="labgrid">
+    <section class="sheet"><h2>План развития</h2><p>Запас · ${costsText(wallet) || "0"}</p><p>В день · ${costsText(daily) || "0"}</p>
+    <div class="tokens"><a href="#advisor">Запасы</a><a href="#economy">Доходы</a><a href="#solver">Стратегия</a></div>
+    ${select(
+      "Дней",
+      "term",
+      [
+        [7, 7],
+        [30, 30],
+      ],
+      7,
+    )}
+    <button id="estimateCost">Рассчитать план</button><p>Пять одинаковых сценариев на шаг. Цены вещей и эффективность экспериментальные. Ресурсы остаются на счёте.</p><div id="stepsOut"></div></section>
+    <section class="sheet"><h2>Каждое следующее улучшение</h2><div id="incomeRows"></div></section></div>`,
+      );
+      let id = 0;
+      onStop(() => id++);
+      q("term").onchange = () => {
+        id++;
+        q("stepsOut").replaceChildren();
+        q("incomeRows").replaceChildren();
+      };
+      q("estimateCost").onclick = async () => {
+        const job = ++id;
+        q("stepsOut").textContent = "Сравниваем…";
+        const r = await returnsPlan(
+          c,
+          wallet,
+          daily,
+          +q("term").value,
+          async () => {
+            await pause();
+            return job === id;
+          },
+        );
+        if (!r) return;
+        const fmt = (x) =>
+          `<p>${costsText(x.cost)}</p><p>Δ побед ${x.win} / 5 · HP ${x.gain.toFixed(2)} п. п. · DPS ${x.dps.toFixed(1)}</p>`;
+        q("incomeRows").innerHTML =
+          r.all
+            .map(
+              (x) =>
+                `<article class="entry"><h3>${x.name}</h3>${fmt(x)}${Number.isFinite(x.wait) ? "Дней до покупки · " + x.wait : "Не хватает · " + costsText(x.missing)}</article>`,
+            )
+            .join("") || "Нет улучшений";
+        q("stepsOut").innerHTML =
+          r.log
+            .map(
+              (x) =>
+                `<article class="entry"><h3>День ${x.day} · ${x.name}</h3>${fmt(x)}</article>`,
+            )
+            .join("") || "Нет выгодных покупок в заданный срок.";
+        if (r.log.length)
+          q("stepsOut").innerHTML +=
+            `<p>Остаток после покупки · ${costsText(r.balance) || 0}</p>${deltaTable(c, r.now)}<a href="#hero/${Planner.encode(r.now)}">Посмотреть вариант</a>`;
+      };
+    },
+  ];
+  pages.odds = [
+    "Шанс победы",
+    (root, { c, read, change, onStop }) => {
+      const q = mount(
+        root,
+        "Шанс победы",
+        "Сравните текущий билд с заменой одного навыка. Три лучших замены проходят повторную проверку на 30 новых сценариях. Доля побед и интервал Уилсона 95% описывают только симулятор.",
+        `
+    <section class="sheet"><div class="fields"><label>Этап<input type="number" min="1" max="100" id="oddsStage" value="${c.stage}"></label>
+    ${select("Режим", "oddsMode", opts(["Обычный", "ХМ"]), +c.hm)}</div><button id="tryOdds">Подобрать билд</button>
+    <p>Сохраняются параметры активного боя, включая редактор волн и ограничения ХМ. Проверяются изученные в модели навыки текущего режима.</p>
+    <div class="tokens"><a href="#mirror">Импорт</a><a href="#coach">Карты с экрана</a><a href="#returns">Окупаемость</a></div>
+    <div id="oddsProgress" role="status"></div></section>
+    <div id="oddsList" class="labgrid"></div>`,
+      );
+      let run = 0;
+      onStop(() => run++);
+      q("oddsStage").oninput = q("oddsMode").onchange = () => {
+        run++;
+        q("oddsList").replaceChildren();
+        q("oddsProgress").replaceChildren();
+      };
+      q("tryOdds").onclick = async () => {
+        if (!q("oddsStage").reportValidity() || !q("oddsStage").value) return;
+        const job = ++run,
+          hm = !!+q("oddsMode").value,
+          base = Sim.config({
+            ...c,
+            stage: +q("oddsStage").value,
+            hm,
+            limit: hm && !c.hm ? 4 : c.limit,
+            reduction: hm && !c.hm ? 20 : c.reduction,
+          });
+        const options = [];
+        q("oddsList").replaceChildren();
+        const allowed = read("allowed", null),
+          pool = Sim.trees
+            .filter(
+              (t) =>
+                (hm || t.source <= 15) &&
+                (!Array.isArray(allowed) || allowed.includes(t.source)),
+            )
+            .map((t) => t.source)
+            .filter((k) => !base.skills.includes(k));
+        for (const s of base.skills)
+          for (const id of pool) {
+            const b = Sim.config({
+              ...base,
+              skills: base.skills.map((k) => (k === s ? id : k)),
+            });
+            options.push(Planner.evaluate(b, 4));
+            q("oddsProgress").textContent =
+              options.length + " / " + pool.length * base.skills.length;
+            await pause();
+            if (run !== job) return;
+          }
+        const top = [
+            base,
+            ...options
+              .sort(Planner.compare)
+              .slice(0, 3)
+              .map((x) => x.build),
+          ],
+          result = [];
+        for (const [i, b] of top.entries()) {
+          const test = { ...b, seed: 1 + ((base.seed + 1000) % 99999000) };
+          const row = Planner.evaluate(test, 30);
+          let example = Sim.run(test);
+          for (let j = 1; example.won && j < 30; j++)
+            example = Sim.run({ ...test, seed: test.seed + j });
+          result.push({ ...row, example, i });
+          await pause();
+          if (job !== run) return;
+        }
+        result.sort(Planner.compare);
+        q("oddsProgress").textContent =
+          `Этап ${base.stage} · лимит карт ${base.limit} · срез ${base.reduction}% · волн ${base.waves}`;
+        q("oddsList").innerHTML = result
+          .map(
+            (
+              r,
+              j,
+            ) => `<article class="sheet"><h2>${j + 1} · ${r.i ? "Замена" : "Текущий"}</h2><p>${r.build.skills.map((k) => tree(k).ru).join(" · ")}</p><strong>${Math.round((100 * r.wins) / 30)}% · ${interval(r.wins, 30).join("–")}%</strong>
+      <p>${scoreLine(r)}</p><details><summary>Пример боя</summary><p>${reason(r.build, r.example)}</p></details><button data-test-odds="${r.i}">Взять в бой</button></article>`,
+          )
+          .join("");
+        root.querySelectorAll("[data-test-odds]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              change(top[+b.dataset.testOdds]);
+              location.hash = "lab";
+            }),
+        );
+      };
     },
   ];
 

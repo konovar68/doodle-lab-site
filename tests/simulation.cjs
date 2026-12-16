@@ -962,3 +962,7 @@ assert.equal(
   X.captureWizard("#2 Legendary 3\n#2 Legendary 3", frost).skipped,
   1,
 );
+
+assert.equal(X.waitDays({ coins: 50 }, { coins: 15 }, { coins: 7 }), 5);
+assert.equal(X.waitDays({ coins: 30 }, { coins: 0 }, { coins: 0 }), Infinity);
+assert.deepEqual(X.interval(15, 30), [33, 67]);
