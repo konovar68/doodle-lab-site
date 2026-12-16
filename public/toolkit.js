@@ -4,6 +4,7 @@ const Toolkit = (() => {
   const pages = {
     ...Journey.pages,
     ...Ultimate.pages,
+    ...Expedition.pages,
     buildpath: ["Конструктор", buildpath],
     mission: ["Прохождение", guide],
     library: ["Билды", library],
@@ -600,5 +601,5 @@ const Toolkit = (() => {
       };
     };
   }
-  return { diagnose, pages, show, menu, assemble };
+  return { examples, diagnose, pages, show, menu, assemble };
 })();

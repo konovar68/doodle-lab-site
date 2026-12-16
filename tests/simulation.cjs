@@ -855,3 +855,30 @@ assert.equal(
   }).roster.length,
   3,
 );
+const X = Function(
+  [
+    "catalog",
+    "gemdata",
+    "simulation",
+    "upgrades",
+    "planner",
+    "journey",
+    "creatures",
+    "ultimate",
+    "expedition",
+    "english",
+    "toolkit",
+  ]
+    .map((x) => fs.readFileSync("public/" + x + ".js", "utf8"))
+    .join("\n") + "\nreturn Expedition",
+)();
+
+assert.equal(X.chapter(15, false).events.length, 0);
+assert(X.chapter(15, true).events.some((v) => v[1] === 20));
+assert(X.chapter(35, false).plans.length >= 2);
+for (const s of Sim.samples)
+  assert(
+    X.chapter(s.stage, true).events.every(
+      (e) => e[0] < s.at && e[2] <= s.seconds,
+    ),
+  );

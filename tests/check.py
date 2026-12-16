@@ -265,7 +265,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-20.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-21.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -758,6 +758,15 @@ def check_journey(page, base):
     assert page.evaluate("""requests[0].headers['If-None-Match']==='*' && requests[2].headers['If-Match']==='"rev1"'""")
     page.goto(base+'#validation')
     expect(page.locator('#series')).to_be_visible()
+    page.goto(base+'#campaign/15/1')
+    expect(page.locator('#main')).to_contain_text('Победа на видео')
+    page.fill('#waveMemo','Проверка ХМ')
+    page.fill('#slots','3')
+    page.click('#notes button')
+    page.click('[data-play="0"]')
+    expect(page.locator('#chapNotice')).to_contain_text('ограничения')
+    page.select_option('#chapMode','0')
+    expect(page.locator('#waveMemo')).to_have_value('')
     # ULTIMATE
     page.close()
 
