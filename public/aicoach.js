@@ -76,7 +76,7 @@ const AICoach = (() => {
         "Doodle AI Coach",
         "Выберите запись боя. Анализ выполняется на устройстве, видео остаётся у вас.",
       ) +
-      `<div class="labgrid coach"><section class="sheet"><h2>Запись боя</h2><input id="aiFile" type="file" accept="video/*"><video controls playsinline muted id="aiPlayer"></video><div class="fields"><label>Начало, с<input type="number" id="aiStart" min="0" value="0"></label><label>Длительность, с<input id="aiLen" type="number" min="1" max="600" value="90"></label></div><div id="aiOptions"></div><div class="tokens"><button class="btn" id="aiGo" disabled>Разобрать бой</button><button class="btn" id="aiStop" disabled>Остановить</button><a href="#film">Ручной разбор</a></div><progress id="aiProgress" value="0" max="1"></progress><p role="status" id="aiState">Лучше всего подходит полная запись экрана без обрезки.</p><div id="aiEditor"></div></section><div id="aiResult"><section class="sheet"><h2>Здоровье стены</h2>Найду зелёную шкалу и отмечу моменты потерь. Для фрагмента с обрезанной шкалой выберите ручной разбор.</section></div></div>`;
+      `<div class="labgrid coach"><section class="sheet"><h2>Запись боя</h2><p>До 10 минут за раз. Для точного разбора выберите 30–90 секунд до потери HP.</p><input id="aiFile" aria-label="Запись боя" type="file" accept="video/*"><video controls playsinline muted id="aiPlayer"></video><div class="fields"><label>Начало, с<input type="number" id="aiStart" min="0" value="0"></label><label>Длительность, с<input id="aiLen" type="number" min="1" max="600" value="90"></label></div><div id="aiOptions"></div><div class="tokens"><button class="btn" id="aiGo" disabled>Разобрать бой</button><button class="btn" id="aiStop" disabled>Остановить</button><a href="#film">Ручной разбор</a></div><progress id="aiProgress" value="0" max="1"></progress><p role="status" id="aiState">Лучше всего подходит полная запись экрана без обрезки.</p><div id="aiEditor"></div></section><div id="aiResult"><section class="sheet"><h2>Как получить совет</h2><ol><li>Загрузите видео и нажмите «Разобрать бой».</li><li>Проверьте события на ленте. В разделе выбора навыков подтвердите карту в каждом меню.</li><li>Укажите противника и сравните варианты сборки.</li></ol><p>Распознавание мобов экспериментальное. Лучше всего читаются светлое поле, зелёная полоска стены и красная панель с таймером.</p></section></div></div>`;
     const $ = (id) => root.querySelector("#ai" + id),
       v = $("Player"),
       prior = $("Result").innerHTML;
@@ -206,6 +206,7 @@ const AICoach = (() => {
         };
         run.render();
         info("Разбор готов.");
+        $("Result").scrollIntoView({ block: "start" });
         v.currentTime = start;
       } catch (e) {
         if (!signal.aborted) {
@@ -475,14 +476,39 @@ const AICoach = (() => {
     }
     return imgs;
   }
+  const bundledOCR = () =>
+    location.origin === "https://doodlelab.invalid" &&
+    location.pathname === "/ocr";
+  async function localOCR(init, signal) {
+    let timer, abort;
+    try {
+      return await Promise.race([
+        init,
+        new Promise((_, fail) => {
+          abort = () => fail(Error("OCR timeout"));
+          timer = setTimeout(abort, 45000);
+          signal.addEventListener("abort", abort, { once: true });
+        }),
+      ]);
+    } catch (e) {
+      init.then((w) => w?.terminate?.()).catch(() => {});
+      throw e;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+    }
+  }
   async function scanCards(r) {
     const { $, v, w, h, ctx, signal, offers } = r;
     if (!offers.length) return;
     let worker;
     try {
-      if (!offline() && $("OCR").checked) {
+      if ($("OCR")?.checked) {
         try {
-          worker = await Reader.create($("State"));
+          const status = document.createElement("span");
+          r.info("Читаю названия карт…");
+          worker = await localOCR(Reader.create(status), signal);
+          if (signal.aborted) return;
           await worker.setParameters({ tessedit_pageseg_mode: "6" });
         } catch {
           r.ocrFailed = true;
@@ -490,6 +516,9 @@ const AICoach = (() => {
       }
       for (const offer of offers) {
         if (signal.aborted) return;
+        r.info(
+          "Меню карт · " + (offers.indexOf(offer) + 1) + " / " + offers.length,
+        );
         const { slots, last, after } = offer;
         if (after) {
           for (
@@ -515,7 +544,9 @@ const AICoach = (() => {
           for (const img of offer.imgs) {
             if (signal.aborted) return;
             try {
-              const t = (await worker.recognize(img)).data.text
+              const t = (
+                await localOCR(worker.recognize(img), signal)
+              ).data.text
                 .trim()
                 .slice(0, 80);
               offer.text.push(t);
@@ -549,9 +580,10 @@ const AICoach = (() => {
   }
   stages.push({
     setup({ $ }) {
-      $("Options").innerHTML = offline()
-        ? "<small>Текст карт можно распознать на сайте. Здесь доступен ручной выбор.</small>"
-        : `<label><input id="aiOCR" type="checkbox" checked> Читать названия карт на устройстве (первая загрузка около 12 МБ)</label>`;
+      $("Options").innerHTML =
+        offline() && !bundledOCR()
+          ? "<small>Текст карт можно распознать на сайте. Здесь доступен ручной выбор.</small>"
+          : `<label><input id="aiOCR" type="checkbox" checked> Читать названия карт на устройстве ${bundledOCR() ? "" : "(первая загрузка около 12 МБ)"}</label>`;
     },
     init(r) {
       r.offers = [];
@@ -1358,6 +1390,139 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { simulationText });
+  function personal(r) {
+    const { diagnosis: d, summary: s, offers } = r;
+    const count = offers.filter((o) => o.confirmed).length;
+    const hp =
+      s.clean.length >= 2
+        ? s.clean[0][1] + "% → " + s.clean.at(-1)[1] + "%"
+        : "недостаточно данных";
+    const title = `${outcome[r.outcome || 0]} · ${d.config.hm ? "ХМ" : "Этап"} ${d.config.stage} · HP ${hp}`;
+    const notes = [
+      "Doodle AI Coach 40.0 · " + title,
+      stamp(r.start) +
+        "–" +
+        stamp(r.start + r.len) +
+        " · " +
+        scenarios[d.scenario],
+      "Замеры HP · " + s.clean.length + " / " + r.samples.length,
+      "Подтверждено карт · " + count + " / " + offers.length,
+      (d.observed.length ? "Навыки по картам" : "Навыки из профиля") +
+        " · " +
+        d.config.skills.map(spell).join(", "),
+      d.path.length ? "Порядок · " + d.path.map(label).join(" → ") : "",
+      "",
+      ...d.findings,
+      ...d.problems,
+      ...d.tips,
+      "",
+      ...(r.trial
+        ? ["Приблизительный прогноз симулятора", ...simulationText(r.trial)]
+        : ["Сравнение замен не запускалось."]),
+      "",
+      "События · время записи",
+      ...r.events.map((e) => stamp(e.at) + " · " + e.text + " · " + e.source),
+      "Оценки по видео могут быть неточны. Время, противника и порядок карт стоит проверить вручную.",
+    ];
+    return { title, body: notes.join("\n") };
+  }
+  function history(env) {
+    const { $, read, save } = env,
+      list = read("coachHistory", []);
+    const items = Array.isArray(list)
+      ? list
+          .filter(
+            (v) => typeof v?.title === "string" && typeof v.body === "string",
+          )
+          .slice(0, 10)
+      : [];
+    const wrap = $("History");
+    wrap.replaceChildren();
+    for (const [i, t] of items.entries()) {
+      const row = document.createElement("details"),
+        head = document.createElement("summary"),
+        remove = document.createElement("button"),
+        body = document.createElement("div");
+      head.textContent = t.title;
+      remove.textContent = "Удалить";
+      remove.onclick = () => {
+        if (
+          save(
+            "coachHistory",
+            items.filter((_, k) => k !== i),
+          )
+        )
+          history(env);
+        else env.info("Не удалось изменить историю.");
+      };
+      row.ontoggle = () => {
+        if (row.open && !body.childElementCount)
+          transfer(body, "Скачать отчёт", t.body, "coach.txt");
+      };
+      row.append(head, body, remove);
+      wrap.append(row);
+    }
+    if (!items.length) wrap.textContent = "Сохранённых отчётов нет.";
+    return items;
+  }
+  stages.push({
+    setup(env) {
+      env
+        .$("Editor")
+        .insertAdjacentHTML(
+          "beforeend",
+          `<details id="aiArchive"><summary>Мои отчёты</summary><p>До десяти последних сохранённых разборов на этом устройстве. Видео и кадры не сохраняются.</p><div id="aiHistory"></div></details>`,
+        );
+      history(env);
+    },
+    render(r) {
+      const { $, offers } = r,
+        open = offers.filter((o) => !o.confirmed).length;
+      $("Result").insertAdjacentHTML(
+        "afterbegin",
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 40.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><div class="tokens" id="aiJump"><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+      );
+      $("Jump").onclick = (e) => {
+        const target = e.target.dataset.go;
+        if (target) {
+          const el = $(target);
+          (el.closest("section") || el).scrollIntoView({ block: "start" });
+        }
+      };
+      r.refreshReport = () => {
+        const result = personal(r);
+        $("Title").textContent = result.title;
+        $("Saved").textContent = "";
+        $("Output").replaceChildren();
+        $("Text").onclick = () =>
+          transfer(
+            $("Output"),
+            "Скачать отчёт",
+            result.body,
+            "Doodle-Coach-40.txt",
+          );
+        $("Keep").onclick = () => {
+          const entries = history(r).filter((t) => t.body !== result.body);
+          const ok = r.save(
+            "coachHistory",
+            [
+              {
+                ...result,
+                title: new Date().toLocaleDateString() + " · " + result.title,
+              },
+              ...entries,
+            ].slice(0, 10),
+          );
+          $("Saved").textContent = ok
+            ? "Сохранено в «Мои отчёты»."
+            : "Нет места. Получите текст отчёта.";
+          if (ok) history(r);
+        };
+      };
+      r.refreshReport();
+    },
+  });
+  Object.assign(api, { personal });
   // MORE
   return api;
 })();

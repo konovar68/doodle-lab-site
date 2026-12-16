@@ -59,3 +59,19 @@ with sync_playwright() as pw:
     page.select_option("#aiFoe","8")
     assert page.inner_text("#aiCompare")==""
     assert not errors,errors
+
+    page.click("#aiText")
+    report=page.input_value("#aiOutput textarea")
+    assert "Большой паук" in report and "hp-drop" not in report
+    page.click("#aiKeep")
+    page.reload()
+    page.click("#aiArchive summary")
+    page.click("#aiHistory summary")
+    assert page.input_value("#aiHistory textarea")==report
+    page.click("#aiHistory button")
+    assert not page.locator("#aiHistory details").count()
+    page.set_input_files("#aiFile","tests/hp-drop.webm")
+    page.click("#aiGo")
+    page.evaluate("document.getElementById('aiStop').click()")
+    assert page.locator("#aiGo").is_enabled()
+    assert not errors,errors

@@ -2035,7 +2035,7 @@ const Expedition = (() => {
         q("copyReport").textContent = "Выделить текст разбора";
       q("copyReport").onclick = () => {
         const data = [
-          "Doodle Lab 30.0",
+          "Doodle Lab 40.0",
           q("filmResults").innerText,
           q("filmAdvice").querySelector("p").innerText,
           q("filmFoe").selectedOptions[0].textContent,

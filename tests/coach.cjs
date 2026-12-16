@@ -114,3 +114,15 @@ assert.ok(
     "5/12 · HP 76%",
   ),
 );
+
+assert.ok(
+  A.personal({
+    diagnosis: A.diagnosis(mock),
+    summary: mock.summary,
+    offers: mock.offers,
+    start: 0,
+    len: 10,
+    samples: [],
+    events: [],
+  }).body.includes("недостаточно данных"),
+);

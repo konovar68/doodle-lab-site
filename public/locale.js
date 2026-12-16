@@ -298,6 +298,40 @@ const Locale = (() => {
     "Шкала не найдена. Проверьте границы и цвет заливки":
       "Health bar not found. Check its position and fill color",
   });
+  Object.assign(terms, {
+    "Разобрать бой": "Analyze battle",
+    "Ручной разбор": "Manual analysis",
+    "Регистрация": "Sign up",
+    "Выберите запись боя. Анализ выполняется на устройстве, видео остаётся у вас": "Choose a battle recording. Processing stays on this device",
+    "Запись боя": "Battle recording",
+    "Разбор потерь": "Damage review",
+    "Итоги боя": "Battle summary",
+    "Разбор готов": "Analysis complete",
+    "Проверка замен": "Test alternatives",
+    "Подтверждённый противник": "Confirmed enemy",
+    "Сравнить варианты": "Compare builds",
+    "Лента боя": "Battle timeline",
+    "Лента": "Timeline",
+    "Читать названия карт на устройстве": "Read card names on this device",
+    "Искать мобов": "Detect enemies",
+    "Разметить моба на кадре": "Label an enemy in this frame",
+    "Сохранить отчёт": "Save report",
+    "Мои отчёты": "My reports",
+    "Показать рамки на ближайшем кадре": "Show boxes on nearest frame",
+    "Исход боя": "Battle outcome",
+    "Здоровье стены": "Wall health",
+    "Выбор навыков": "Skill selection",
+    "Получить текст": "Get report text",
+    "Остановить": "Stop",
+    "Как получить совет": "How to get advice",
+    "Волны и таймер": "Waves and timer",
+    "Карты": "Cards",
+    "Наблюдения": "Observations",
+    "Проверьте порядок": "Check selection order",
+    "Что проверить": "Things to check",
+    "Скачать отчёт": "Download report",
+    "До десяти последних сохранённых разборов на этом устройстве. Видео и кадры не сохраняются": "Up to ten reports saved on this device. No video or frames are stored",
+  });
   const ru = /[А-Яа-яЁё]/;
   function translate(s) {
     if (!s || !ru.test(s)) return s;

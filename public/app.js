@@ -527,11 +527,11 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-30.0-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-40.0-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 30.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 40.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
@@ -604,6 +604,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>40.0 · Doodle AI Coach</h2><p><a href="#aicoach">Разобрать видео</a> на устройстве. Проверьте шкалу стены, волны, карты и предположения о мобах. Сравните замены на 12 боях и сохраните личный отчёт.</p></section>
     <section class="sheet"><h2>30.0 · Карта прохождения и синергии</h2><p><a href="#film">Разбор видео</a> с прогнозом замен. <a href="#map">Карта этапов</a>, <a href="#synergy">синергии</a>, <a href="#events">события и обмен</a>.</p>
     <p>29.0 · Бой 4.0, ввод волн и замер HP по видео. 28.0 · <a href="#odds">Шанс победы</a> и <a href="#returns">план покупок</a>. 27.0 · <a href="#mirror">Снимок мага</a>. 26.0 · <a href="#intel">Проверка данных</a>.</p><h2>25.0 · Архив сообщества</h2><p><a href="#archive">Профили авторов, победы и проверка механик</a>. Переключатель RU / EN запоминает язык на устройстве.</p><p>24.0 · <a href="#physics">Проверка модели по видео и поведение боссов</a>. Сравнение на ХМ 19 не подтвердило точность подбора для базового мага.</p><p>23.0 · <a href="#coach">Выбор карт</a> с учётом последовательности. 22.0 · <a href="#impact">Вклад каждого камня</a> и таблица семи редкостей. 21.0 · <a href="#campaign">Этапы и ограничения ХМ</a>.</p></section>
     <section class="sheet"><h2>20.0 · Моя лаборатория</h2><p><a href="#home">Главная</a> и поиск, <a href="#solver">стратегия</a>, <a href="#vault">защищённые копии</a>, <a href="#validation">сверка серий</a>. По умолчанию ничего не отправляется на личный сервер.</p>

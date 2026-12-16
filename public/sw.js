@@ -1,5 +1,5 @@
 // The Pages workflow replaces the revision on every deployment.
-const id = "doodle-lab-39.0-REVISION";
+const id = "doodle-lab-40.0-REVISION";
 const files = [
   "./",
   "index.html",
@@ -61,6 +61,19 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET" || !req.url.startsWith(self.registration.scope))
     return;
   const path = req.url.slice(self.registration.scope.length).split("#")[0];
+  // Keep the optional local OCR runtime available after first use.
+  if (["ocr/tesseract.min.js", "ocr/worker.min.js", "ocr/tesseract-core-lstm.wasm.js",
+       "ocr/eng.traineddata", "ocr/rus.traineddata"].includes(path)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(id);
+      const cached = await cache.match(req);
+      if (cached) return cached;
+      const response = await fetch(req);
+      if (response.ok) await cache.put(req, response.clone()).catch(() => {});
+      return response;
+    })());
+    return;
+  }
   if (!files.includes(path || "./")) return;
   event.respondWith(
     (async () => (await (await caches.open(id)).match(req)) || fetch(req))(),
