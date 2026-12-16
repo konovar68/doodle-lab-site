@@ -75,6 +75,8 @@ def build(refresh=False):
             updated = draw_hard_chart(tree, labels)
         else:
             updated = re.sub(r'<g data-card="(\d+),(\d+)">.*?</g>', sync_card, svg)
+            updated = re.sub(r'DOODLE LAB +/ +\d+\.\d+ +• +ВЕТКИ НАВЫКОВ',
+                             'DOODLE LAB    /    АТЛАС     •     ВЕТКИ НАВЫКОВ', updated)
         if updated != svg:
             if not refresh:
                 raise ValueError(f'{path} is stale. Run python3 build.py --refresh')
