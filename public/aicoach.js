@@ -2217,7 +2217,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 75.0 · " + title,
+      "Doodle AI Coach 76.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2340,7 +2340,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 75.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 76.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2356,7 +2356,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-75.0.txt",
+            "Doodle-Coach-76.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -2684,6 +2684,7 @@ const AICoach = (() => {
         $("Restore").hidden = !labels.length;
         env.refresh?.();
       }
+      env.setLoadout = use;
       $("Restore").onclick = () => {
         env.stock = null;
         use(c, []);
@@ -2691,7 +2692,7 @@ const AICoach = (() => {
       $("Parse").onclick = () => {
         const { entries, stock, skipped } = Expedition.captureWizard(
           input.value,
-          c,
+          env.c,
         );
         const names = entries.map(([key, v]) => {
           const [k, i, field] = key.split(".");
@@ -2740,7 +2741,7 @@ const AICoach = (() => {
               ),
             ].map((x) => +x.value);
             const chosen = ids.map((i) => entries[i]);
-            let patch = Planner.applyFields(c, chosen);
+            let patch = Planner.applyFields(env.c, chosen);
             const attack = chosen.find(([k]) => k === "attack")?.[1];
             if (attack && $("Net").checked) {
               patch = Sim.config({
@@ -2750,7 +2751,7 @@ const AICoach = (() => {
               if (Sim.bonuses(patch).attack !== attack)
                 return env.info("Проверьте итоговую атаку и уровни вещей.");
             }
-            env.stock = selectedStock;
+            env.stock = { ...env.stock, ...selectedStock };
             use(patch, [
               ...ids.map((i) => names[i]),
               ...Object.keys(env.stock).map(
@@ -6061,6 +6062,7 @@ const AICoach = (() => {
           );
         $("Dashboard").hidden = tab !== "account";
         $("Drop").hidden = tab !== "battle";
+        if ($("Hand")) $("Hand").hidden = tab !== "battle";
         $("Archive").open = tab === "history";
         if (tab === "account" && !$("Account").children.length) update();
         if (tab === "history") $("Archive").scrollIntoView({ block: "start" });
@@ -6700,6 +6702,174 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { scenarioRoute, counterfactual });
+
+  function twinData(c, stock, at) {
+    return {
+      at,
+      code: Planner.encode(c),
+      stock: Object.fromEntries(Planner.stock(stock).map((x) => [x.id, x.qty])),
+    };
+  }
+  function twinDiff(a, b) {
+    const changes = [];
+    const add = (name, x, y) => {
+      if (x !== y) changes.push(name + " · " + x + " → " + y);
+    };
+    for (const [key, name] of Object.entries({
+      attack: "Атака",
+      crit: "Крит",
+      guard: "Защита",
+      rampart: "Стена",
+      stage: "Этап",
+    }))
+      add(name, a[key], b[key]);
+    add("Режим", a.hm ? "ХМ" : "Обычный", b.hm ? "ХМ" : "Обычный");
+    add(
+      "Сборка",
+      a.skills.map(spell).join(", "),
+      b.skills.map(spell).join(", "),
+    );
+    const gear = (g) =>
+      [
+        "ур. " + g.level,
+        ...[g.gem ? g.gem * 3 + g.rank : 0, ...(g.more || [])]
+          .filter(Boolean)
+          .map(
+            (id) =>
+              "№" +
+              GemBook.items[Math.floor(id / 3)].id +
+              " " +
+              Sim.ranks[id % 3],
+          ),
+      ].join(" · ");
+    a.gear.forEach((g, i) => add(Sim.slots[i], gear(g), gear(b.gear[i])));
+    const person = (p) =>
+      p.skill
+        ? spell(p.skill) + " · " + p.level + " · " + p.talents.join(", ")
+        : "—";
+    a.pupils.forEach((p, i) =>
+      add("Ученик " + (i + 1), person(p), person(b.pupils[i])),
+    );
+    for (const t of Sim.trees)
+      add(t.ru, a.levels[t.source] ?? a.level, b.levels[t.source] ?? b.level);
+    return changes;
+  }
+  stages.push({
+    setup(env) {
+      const { $, read, save, esc } = env;
+      $("Dashboard").insertAdjacentHTML(
+        "afterbegin",
+        `<details id="aiTwinBook"><summary>Копия аккаунта</summary>
+ <p>Добавляйте снимки по очереди. Подтверждённые поля заменяют предыдущие значения. Остальное берётся из профиля. Сохранение локальное, без фотографий.</p>
+ <button data-import>Добавить скриншот</button><div data-view></div>
+ <button data-store>Сохранить копию</button> <button data-back hidden>Отменить загрузку</button>
+ <p role="status"></p><div data-copies></div></details>`,
+      );
+      const panel = $("TwinBook"),
+        q = (s) => panel.querySelector(s),
+        msg = q("[role]");
+      let backup;
+      function draw() {
+        const c = env.c,
+          b = Sim.bonuses(c);
+        q("[data-view]").innerHTML =
+          `<h3>${c.hm ? "ХМ" : "Этап"} ${c.stage} · атака ${b.attack} · HP ${b.hp}</h3>
+   <p>${c.skills.map((i) => spell(i) + " " + (c.levels[i] ?? c.level)).join(" · ")}</p>
+   <p>${c.gear.map((g, i) => Sim.slots[i] + " " + g.level + (g.gem ? " · " + esc(env.gemName(g.gem, g.rank)) : "")).join("<br>")}</p>
+   <p>${c.pupils.map((p, i) => "Ученик " + (i + 1) + " · " + (p.skill ? spell(p.skill) + " " + p.level : "—")).join("<br>")}</p>
+   <small>Групп камней в запасе · ${Planner.stock({ ...read("inventory", {}), ...env.stock }).length}</small>`;
+        const raw = read("twins", []),
+          rows = Array.isArray(raw)
+            ? raw
+                .filter(
+                  (x) =>
+                    x &&
+                    Number.isSafeInteger(x.at) &&
+                    typeof x.code === "string" &&
+                    Planner.decode(x.code),
+                )
+                .slice(0, 8)
+            : [];
+        const out = q("[data-copies]");
+        out.innerHTML = rows
+          .map((x, i) => {
+            const build = Planner.decode(x.code),
+              delta = twinDiff(build, c);
+            return `<details><summary>${new Date(x.at).toLocaleString()} · ${build.hm ? "ХМ" : "этап"} ${build.stage} · ${Sim.bonuses(build).attack} ATK</summary><p>Изменения относительно копии</p>${lines(delta.map(esc)) || "Основные параметры совпадают."}<button data-load="${i}">Загрузить для анализа</button> <button data-remove="${i}">Удалить копию</button></details>`;
+          })
+          .join("");
+        q("[data-store]").onclick = () => {
+          const next = twinData(
+            c,
+            { ...read("inventory", {}), ...env.stock },
+            Date.now(),
+          );
+          if (
+            rows.some(
+              (x) =>
+                x.code === next.code &&
+                JSON.stringify(x.stock) === JSON.stringify(next.stock),
+            )
+          ) {
+            msg.textContent = "Эта копия уже есть.";
+            return;
+          }
+          if (rows.length === 8) {
+            msg.textContent = "Сохранено 8 копий. Удалите ненужную.";
+            return;
+          }
+          msg.textContent = save("twins", [next, ...rows])
+            ? "Копия сохранена на устройстве."
+            : "Хранилище недоступно.";
+          draw();
+        };
+        out.onclick = (e) => {
+          const d = e.target.dataset;
+          if (d.remove != null) {
+            msg.textContent = save(
+              "twins",
+              rows.filter((_, i) => i !== +d.remove),
+            )
+              ? "Копия удалена."
+              : "Не удалось удалить.";
+            draw();
+          } else if (d.load != null) {
+            const row = rows[+d.load];
+            backup = { c: env.c, stock: env.stock, imported: env.imported };
+            q("[data-back]").hidden = false;
+            env.stock = {
+              ...Object.fromEntries(
+                Planner.stock(read("inventory", {})).map((x) => [x.id, 0]),
+              ),
+              ...twinData(c, row.stock, 0).stock,
+            };
+            env.setLoadout(Planner.decode(row.code), ["Сохранённая копия"]);
+            msg.textContent = "Копия применяется до ухода со страницы.";
+          }
+        };
+      }
+      q("[data-back]").onclick = () => {
+        if (!backup) return;
+        env.stock = backup.stock;
+        env.setLoadout(backup.c, backup.imported ? [backup.imported] : []);
+        backup = null;
+        q("[data-back]").hidden = true;
+        msg.textContent = "Загрузка отменена.";
+      };
+      q("[data-import]").onclick = () => {
+        $("Loadout").open = true;
+        $("Loadout").scrollIntoView();
+      };
+      const changed = env.accountChanged;
+      env.accountChanged = () => {
+        changed?.();
+        draw();
+        env.syncTools?.();
+      };
+      draw();
+    },
+  });
+  Object.assign(api, { twinData, twinDiff });
 
   return api;
 })();

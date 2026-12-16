@@ -698,3 +698,14 @@ assert.equal(A.matchup(6, 15), "Слабость");
   assert.deepEqual(delayed.history[0], Sim.run(c, { fixed: true }).history[0]);
   assert(delayed.chosen.includes("10.1"));
 }
+{
+  const c = Sim.config({
+    skills: [10, 13],
+    attack: 171,
+    pupils: [{ skill: 10, level: 3 }],
+  });
+  const x = A.twinData(c, {}, 20);
+  assert.equal(x.at, 20);
+  assert.equal(A.twinDiff(c, c).length, 0);
+  assert(A.twinDiff(Sim.config(), c).some((t) => t.includes("171")));
+}
