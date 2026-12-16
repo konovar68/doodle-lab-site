@@ -245,3 +245,33 @@ assert.deepEqual(Plan.magicCost(true, 29, 30), {
   shards: 23995,
 });
 assert.equal(Plan.magicCost(true, 29, 31), null);
+
+assert.deepEqual(
+  Plan.stock({ 3: 1, 9999: 1, "-1": 2, 4: "1" }).map((x) => x.id),
+  [3],
+);
+(async () => {
+  const c = Sim.config({ skills: [10], stage: 12 });
+  const result = await Plan.optimize(
+    c,
+    Plan.stock({ 3: 1, 33: 2 }),
+    async () => true,
+  );
+  for (const { build } of result.results) {
+    const used = Plan.equipped(build.gear);
+    assert((used[3] || 0) <= 1 && (used[33] || 0) <= 2);
+    assert.deepEqual(Sim.config(build), build);
+  }
+  assert.deepEqual(Plan.evaluate(c), Plan.evaluate(c));
+  assert.equal(
+    await Plan.optimize(
+      c,
+      Plan.stock({ 3: 2, 33: 2, 4: 2 }),
+      async () => false,
+    ),
+    null,
+  );
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

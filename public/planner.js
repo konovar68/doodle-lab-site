@@ -1,5 +1,5 @@
 const Planner = (() => {
-  const tabs = { equipment: "Вещи", pupils: "Ученики" };
+  const tabs = { inventory: "Инвентарь", equipment: "Вещи", pupils: "Ученики" };
   const source = (id, label) =>
     `<a href="https://www.reddit.com/r/Doodle_Magic/comments/${id}/">${label}</a>`;
   // Community Gear Level Cost table, 2025-11-02. First row is an exception.
@@ -25,6 +25,111 @@ const Planner = (() => {
         ? hardShards.slice(from, to).reduce((a, b) => a + b, 0)
         : costBetween("shards", from, to),
     };
+  }
+
+  function evaluate(build, count = 3) {
+    let wins = 0,
+      wall = 0,
+      kills = 0,
+      ticks = 0;
+    for (let i = 0; i < count; i++) {
+      const r = Sim.run({
+        ...build,
+        seed: 1 + ((build.seed - 1 + i) % 99999999),
+      });
+      wins += +r.won;
+      wall += r.wall / r.maxWall;
+      kills += r.kills;
+      ticks += r.tick;
+    }
+    return {
+      build,
+      wins,
+      wall: wall / count,
+      kills: kills / count,
+      ticks: ticks / count,
+      count,
+    };
+  }
+  function compare(a, b) {
+    return (
+      b.wins - a.wins ||
+      b.wall - a.wall ||
+      b.kills - a.kills ||
+      a.ticks - b.ticks
+    );
+  }
+  function score(r) {
+    return `${r.wins}/${r.count} побед · стена ${(r.wall * 100).toFixed(1)}% · ${r.kills.toFixed(1)} убийств · ${(r.ticks / 10).toFixed(1)} с`;
+  }
+  const codeOf = ({ gem, rank }) => gem * 3 + rank;
+  function stock(raw) {
+    return GemBook.items.flatMap((item, gem) =>
+      item
+        ? item.values.flatMap((v, rank) => {
+            const id = codeOf({ gem, rank }),
+              qty = raw?.[id];
+            return v != null && Number.isInteger(qty) && qty > 0
+              ? [{ gem, rank, id, qty: Math.min(99, qty) }]
+              : [];
+          })
+        : [],
+    );
+  }
+  function equipped(gear) {
+    const counts = {};
+    for (const item of gear)
+      if (item.gem) counts[codeOf(item)] = (counts[codeOf(item)] || 0) + 1;
+    return counts;
+  }
+  // Keep the best distinct partial sets per slot. Items with the same effect
+  // are interchangeable once their slot has been processed.
+  async function optimize(c, items, step) {
+    let beam = [
+      {
+        build: {
+          ...c,
+          gear: c.gear.map(({ level }) => ({ level, gem: 0, rank: 0 })),
+        },
+      },
+    ];
+    let trials = 0;
+    for (let s = 0; s < 6; s++) {
+      const next = new Map();
+      for (const { build } of beam) {
+        const used = equipped(build.gear);
+        for (const { gem, rank, id, qty } of [
+          { gem: 0, rank: 0, qty: 1 },
+          ...items,
+        ]) {
+          if ((used[id] || 0) >= qty || !GemBook.available(gem, s, rank))
+            continue;
+          const gear = build.gear.map((v, j) =>
+            s === j ? { ...v, gem, rank } : v,
+          );
+          const key = gear
+            .map(codeOf)
+            .sort((a, b) => a - b)
+            .join(",");
+          if (next.has(key)) continue;
+          next.set(key, evaluate({ ...c, gear }));
+          if (++trials % 8 === 0 && !(await step(trials))) return null;
+        }
+      }
+      beam = [...next.values()].sort(compare).slice(0, 12);
+    }
+    const required = equipped(c.gear);
+    if (
+      Object.entries(required).every(([id, n]) =>
+        items.some((x) => x.id === +id && x.qty >= n),
+      ) &&
+      !beam.some(
+        (r) =>
+          JSON.stringify(equipped(r.build.gear)) === JSON.stringify(required),
+      )
+    )
+      beam.push(evaluate(c));
+    return { results: beam.sort(compare).slice(0, 3), trials };
   }
 
   function render(tab, ctx) {
@@ -132,6 +237,119 @@ const Planner = (() => {
       update();
     }
 
+    const inventory = stock(read("inventory", {}));
+    const gearText = (gear) =>
+      gear
+        .map(({ gem, rank }, i) =>
+          gem
+            ? `<div class="stat"><strong>${Sim.slots[i]}</strong> ${esc(ctx.gemName(gem, rank))} · ${Sim.ranks[rank]}</div>`
+            : "",
+        )
+        .join("") || "Без камней";
+    const runTask = async (target, task) => {
+      let alive = true;
+      ctx.onStop(() => {
+        alive = false;
+      });
+      const step = async (n) => {
+        target.textContent = "Проверено вариантов · " + n;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return alive && target.isConnected;
+      };
+      return task(step);
+    };
+    if (tab === "inventory") {
+      const counts = Object.fromEntries(inventory.map((x) => [x.id, x.qty]));
+      const storeCounts = () => {
+        if (save("inventory", counts)) refresh();
+        else $("#result").textContent = "Не удалось записать инвентарь.";
+      };
+      show(`<div class="labgrid"><section class="sheet"><div class="sub"><h2>Мои самоцветы</h2><a href="#gems">Справочник →</a></div>
+ <p>Укажите общее количество вместе с надетыми камнями. Доступны 37 свойств с правилами расчёта. Инвентарь сохраняется на устройстве.</p>
+ ${select(
+   "gem",
+   "Свойство",
+   GemBook.items.slice(1).map((g, j) => [j + 1, g.name]),
+   1,
+ )}
+ <div class="fields"><div id="ranks"></div>${num("qty", "Количество", 1, 99, 1)}</div>
+ ${btn("add", "Добавить", "btn")} ${btn("wear", "Учесть надетые")}
+ <h3>В наличии · ${inventory.reduce((a, x) => a + x.qty, 0)}</h3>
+ ${inventory.map((x) => `<div class="stat"><span>${esc(ctx.gemName(x.gem, x.rank))} · ${Sim.ranks[x.rank]} × ${x.qty}</span><button data-sub="${x.id}">Убрать 1</button></div>`).join("") || "Пока пусто"}
+ </section><section class="sheet"><h2>Подбор комплекта</h2>
+ <p>${c.hm ? "ХМ" : "Обычный"} · этап ${c.stage} · <a href="#lab">Изменить бой →</a></p>
+ <p>Только из инвентаря, по одному камню на предмет. На каждом шаге оставляем 12 лучших наборов. Поиск приближённый.</p>
+ ${btn("solve", "Подобрать", "btn")}<div id="result" aria-live="polite"></div></section></div>`);
+      const ranks = () => {
+        const g = GemBook.items[+field("gem").value];
+        $("#ranks").innerHTML = select(
+          "rank",
+          "Редкость",
+          Sim.ranks.flatMap((name, j) =>
+            g.values[j] != null
+              ? [[j, name + " · " + GemBook.value(g, j)]]
+              : [],
+          ),
+          0,
+        );
+      };
+      field("gem").onchange = ranks;
+      ranks();
+      action("add", () => {
+        if (!valid(field("qty"))) return field("qty").reportValidity();
+        const id = codeOf({
+          gem: +field("gem").value,
+          rank: +field("rank").value,
+        });
+        const qty = (counts[id] || 0) + +field("qty").value;
+        if (qty > 99) {
+          $("#result").textContent = "Максимум 99 одинаковых камней.";
+          return;
+        }
+        counts[id] = qty;
+        storeCounts();
+      });
+      action("wear", () => {
+        for (const [id, n] of Object.entries(equipped(c.gear)))
+          counts[id] = Math.max(counts[id] || 0, n);
+        storeCounts();
+      });
+      each(
+        "[data-sub]",
+        (el) =>
+          (el.onclick = () => {
+            counts[el.dataset.sub]--;
+            storeCounts();
+          }),
+      );
+      action("solve", async (e) => {
+        const target = $("#result");
+        if (!inventory.length) {
+          target.textContent = "Сначала добавьте камни.";
+          return;
+        }
+        e.target.disabled = true;
+        const out = await runTask(target, (step) =>
+          optimize(c, inventory, step),
+        );
+        if (!out) return;
+        target.innerHTML =
+          `<h3>Сейчас</h3><p>${score(evaluate(c))}</p><small>Проверено · ${out.trials}. Приоритет по порядку — победы, остаток стены, убийства, скорость.</small>` +
+          out.results
+            .map(
+              (r, j) =>
+                `<h3>Комплект ${j + 1}</h3>${gearText(r.build.gear)}<p>${score(r)}</p>${btn("pick" + j, "Надеть")}`,
+            )
+            .join("");
+        out.results.forEach((r, j) =>
+          action("pick" + j, () => {
+            change({ gear: r.build.gear });
+            location.hash = "hero";
+          }),
+        );
+      });
+    }
+
     if (tab === "pupils") {
       const i = read("student", 0) === 1 ? 1 : 0,
         p = c.pupils[i];
@@ -211,5 +429,16 @@ const Planner = (() => {
       );
     }
   }
-  return { gearCost, magicCost, tabs, render };
+  return {
+    evaluate,
+    compare,
+    score,
+    stock,
+    equipped,
+    optimize,
+    gearCost,
+    magicCost,
+    tabs,
+    render,
+  };
 })();
