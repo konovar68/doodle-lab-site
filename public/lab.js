@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 23.0</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 24.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -68,7 +68,7 @@ const Lab = (() => {
   }
   function settings() {
     return `<section class="sheet"><div class="sub"><h2>Сценарий</h2><a href="#stages">Подобрать билд →</a><label class="inline"><input id="hm" type="checkbox" ${c.hm ? "checked" : ""}> ХМ</label></div>
- <div class="tokens"><a href="#arena">${c.arena ? "Свои волны активны · изменить" : "Настроить волны"}</a><a href="#coach">Выбор карты</a><a href="#matrix">Сопротивления</a><a href="#walls">Стена</a></div>
+ <div class="tokens"><a href="#arena">${c.arena ? "Свои волны активны · изменить" : "Настроить волны"}</a><a href="#physics">Механика и видео</a><a href="#coach">Выбор карты</a><a href="#matrix">Сопротивления</a><a href="#walls">Стена</a></div>
  <div class="fields">${num("stage", "Этап · 1–100", 1, 100)}${num("waves", "Волны · 2–20", 2, 20)}
  ${num("level", "Ур. навыков", 1, 40)}${num("seed", "Seed", 1, 99999999)}
  ${select("trial", "Бестиарий", [[0, "Учебные профили"], ...Sim.monsters.map((m, i) => [i + 1, m[0]])])}
@@ -355,7 +355,7 @@ const Lab = (() => {
   function report(r) {
     return `<section class="sheet"><h2>${r.offers.length ? "Промежуточный итог" : r.won ? "Победа" : "Стена пала"} · ${(r.tick / 10).toFixed(1)} с</h2><p>${r.kills} уничтожено · ${r.escaped} прорвалось · ${r.damage} урона</p>
  ${r.spatial ? `<div class="trial"><h3>Траектории</h3><p>Запуски · ${r.events.launches} · Промахи · ${r.events.misses}</p><p>Сквозные попадания · ${r.events.pierces} · Переходы цепи · ${r.events.bounces}</p><p>Урон от горения · ${r.events.burn} (входит в итог)</p></div>` : ""}
- ${c.fort ? `<a href="#walls">Стена · предотвращено ${r.events.blocked} · восстановлено ${r.events.restored} · остановок ${r.events.pulses}</a>` : ""}${c.trial ? `<div class="trial"><h3>${Sim.traits(c.trial).name}</h3><div class="stat">Уклонения <b>${r.events.dodges}</b></div><div class="stat">Удары без урона из-за иммунитета <b>${r.events.immune}</b></div><div class="stat">Контроль отклонён <b>${r.events.denied}</b></div><div class="stat">Дополнительный урон от уязвимости <b>${r.events.bonus}</b></div>${r.events.rages ? `<p>Ярость · ${r.events.rages} раз, отражено ударов · ${r.events.protected}</p>` : ""}</div>` : ""}
+ ${c.physics ? `<a href="#physics">Фазы босса · ${r.events.phases} / сочетания стихий · ${r.events.comboHits} / срез сопротивлением · ${r.events.resisted}</a>` : ""}${c.fort ? `<a href="#walls">Стена · предотвращено ${r.events.blocked} · восстановлено ${r.events.restored} · остановок ${r.events.pulses}</a>` : ""}${c.trial ? `<div class="trial"><h3>${Sim.traits(c.trial).name}</h3><div class="stat">Уклонения <b>${r.events.dodges}</b></div><div class="stat">Удары без урона из-за иммунитета <b>${r.events.immune}</b></div><div class="stat">Контроль отклонён <b>${r.events.denied}</b></div><div class="stat">Дополнительный урон от уязвимости <b>${r.events.bonus}</b></div>${r.events.rages ? `<p>Ярость · ${r.events.rages} раз, отражено ударов · ${r.events.protected}</p>` : ""}</div>` : ""}
  <div class="scroll"><table><thead><tr><th>Навык</th><th>Урон</th><th>DPS</th><th>Убито</th><th>Контроль</th><th>Отражено</th><th>Атак</th></tr></thead><tbody>${Object.entries(
    r.stats,
  )

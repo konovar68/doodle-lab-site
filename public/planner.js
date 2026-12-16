@@ -360,11 +360,13 @@ const Planner = (() => {
       c.pupils.map((p) => [p.skill, p.level, p.talents]),
       c.levels,
       fields.map((k) => c[k]),
-      ...(c.fort || c.arena
-        ? [c.trial, c.fort, c.arena ?? null]
-        : c.trial
-          ? [c.trial]
-          : []),
+      ...(c.physics
+        ? [c.trial, c.fort, c.arena, c.physics]
+        : c.fort || c.arena
+          ? [c.trial, c.fort, c.arena ?? null]
+          : c.trial
+            ? [c.trial]
+            : []),
     ];
     return btoa(JSON.stringify(data))
       .replaceAll("+", "-")
@@ -396,6 +398,7 @@ const Planner = (() => {
         trial: v[7],
         fort: v[8],
         arena: v[9],
+        physics: v[10],
         levels,
         skills,
         gear: gear.map(([level, gem, rank, ...more]) => ({

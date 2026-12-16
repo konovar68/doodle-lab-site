@@ -1,4 +1,4 @@
-// Doodle Lab 23.0 • independent experimental model, 2026-12-16.
+// Doodle Lab 24.0 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -527,6 +527,16 @@ const Sim = (() => {
                 : [],
             }
           : null,
+      physics:
+        obj.physics && typeof obj.physics === "object"
+          ? {
+              phase: integer(obj.physics.phase, 0, 3),
+              resist: integer(obj.physics.resist, 0, 100),
+              element: integer(obj.physics.element, 0, 6),
+              combo: integer(obj.physics.combo, 0, 100),
+              moving: obj.physics.moving === true,
+            }
+          : null,
       fort:
         obj.fort && typeof obj.fort === "object"
           ? {
@@ -771,6 +781,21 @@ const Sim = (() => {
     const t = d ? Math.min(1, Math.max(0, (mx * dx + my * dy) / d)) : 0;
     return (mx - t * dx) ** 2 + (my - t * dy) ** 2 <= radius ** 2 ? t : null;
   }
+  // Use relative displacement and solve for first contact, including tangency.
+  function movingContact(x, y, dx, dy, m, radius) {
+    const a = x - 620 * m.x,
+      b = y - 294 * m.y,
+      rx = dx - 620 * (m.dx || 0),
+      ry = dy - 294 * (m.dy || 0);
+    const c = a * a + b * b - radius * radius;
+    if (c <= 0) return 0;
+    const speed = rx * rx + ry * ry,
+      dot = a * rx + b * ry,
+      delta = dot * dot - speed * c;
+    if (!speed || delta < 0 || dot >= 0) return null;
+    const t = (-dot - Math.sqrt(delta)) / speed;
+    return t <= 1 ? t : null;
+  }
   function near(center, all, radius, except) {
     const dist = (m) =>
       ((m.x - center.x) * 620) ** 2 + ((m.y - center.y) * 294) ** 2;
@@ -833,6 +858,9 @@ const Sim = (() => {
     const events = {
       blocked: 0,
       restored: 0,
+      phases: 0,
+      comboHits: 0,
+      resisted: 0,
       bossDamage: 0,
       ranged: 0,
       summons: 0,
@@ -1063,7 +1091,7 @@ const Sim = (() => {
           const candidates = [];
           for (const m of mobs) {
             if (m.hp <= 0 || s.hits.has(m.id)) continue;
-            const t = segmentContact(
+            const t = (c.physics?.moving ? movingContact : segmentContact)(
               x,
               y,
               vx,
@@ -1233,10 +1261,28 @@ const Sim = (() => {
           events.protected++;
           continue;
         }
-        const resist = profile
+        const original = profile
           ? traitResistance(profile, p.i)
           : resistance(m.e, p.i);
+        const phy = c.physics;
+        const resist =
+          phy &&
+          (!phy.element ||
+            schools[p.i] ===
+              ["", "arc", "bolt", "fire", "ice", "wind", "rock"][
+                phy.element
+              ]) &&
+          original < 100
+            ? Math.min(100, original + phy.resist)
+            : original;
+        const combo =
+          phy?.combo &&
+          ((m.fire && schools[p.i] === "ice") ||
+            (m.frozenUntil > tick && schools[p.i] === "fire"))
+            ? phy.combo
+            : 0;
         const raw =
+          (1 + combo / 100) *
           ((p.hit * (p.power + (first ? p.first : p.splash))) / 100) *
           (p.scale || 1) *
           (b.attack / 100) *
@@ -1269,13 +1315,17 @@ const Sim = (() => {
             resist > 0 && b.ignore && random() < b.ignore / 100,
           ),
         );
-        if (profile && resist === 100 && !potential && raw >= 1)
-          events.immune++;
+        events.resisted += Math.max(
+          0,
+          mitigate(raw, c.reduction, 0) - potential,
+        );
+        if (resist === 100 && !potential && raw >= 1) events.immune++;
         if (profile && resist < 0)
           events.bonus +=
             Math.min(m.hp, potential) -
             Math.min(m.hp, mitigate(raw, c.reduction, 0));
         const dealt = m.shield ? 0 : Math.min(m.hp, potential);
+        if (combo && dealt) events.comboHits++;
         if (first) firstHit = dealt > 0;
         if (m.shield) m.shield--;
         stat.blocked +=
@@ -1347,6 +1397,8 @@ const Sim = (() => {
                   ticks * duration(m) * (m.boss ? c.bossControl / 100 : 1),
                 ),
               );
+              if (mode === "FREEZE")
+                m.frozenUntil = Math.max(m.frozenUntil || 0, tick + length);
               m.stop = Math.max(m.stop, tick + length);
               const tag =
                 mode === "FREEZE" ? "freeze" : p.i === 9 ? "paralysis" : "stun";
@@ -1399,6 +1451,8 @@ const Sim = (() => {
           if (mode === "PUSH") m.y = Math.max(0, m.y - len * p.push * 0.008);
           else {
             const k = mode === "SLOW" ? "slow" : "stop";
+            if (mode === "FREEZE")
+              m.frozenUntil = Math.max(m.frozenUntil || 0, tick + len);
             m[k] = Math.max(m[k], tick + len);
           }
           stat.control++;
@@ -1435,6 +1489,44 @@ const Sim = (() => {
         mobs.sort((a, b) => b.y - a.y || a.id - b.id);
         for (const p of skills)
           if (p.ready <= tick && mobs.some((m) => m.hp > 0)) cast(p);
+        if (c.physics?.phase) {
+          for (const m of mobs)
+            if (m.boss && m.hp > 0 && !m.phase && m.hp * 2 <= m.max) {
+              events.phases++;
+              m.phase = true;
+              if (c.physics.phase === 1) m.shield += 2;
+              if (c.physics.phase === 2) {
+                m.speed *= 1.5;
+                m.stop = tick;
+                m.slow = tick;
+                m.frozenUntil = tick;
+              }
+              if (c.physics.phase === 3) {
+                spawn(false);
+                const child = mobs.at(-1);
+                child.child = true;
+                child.y = m.y * 0.5;
+                events.summons++;
+              }
+            }
+        }
+        if (c.spatial && c.physics?.moving)
+          for (const m of mobs) {
+            m.dy =
+              tick < m.stop
+                ? 0
+                : m.speed * (tick < m.rageUntil ? 2 : tick < m.slow ? 0.35 : 1);
+            m.dx =
+              row?.[5] === 1 && tick >= m.stop
+                ? Math.min(
+                    0.97,
+                    Math.max(
+                      0.03,
+                      (m.center ?? m.x) + 0.095 * Math.sin((m.y + m.dy) * 11),
+                    ),
+                  ) - m.x
+                : 0;
+          }
         if (c.spatial) fly();
         for (const m of mobs)
           if (m.hp > 0) {
@@ -1595,6 +1687,7 @@ const Sim = (() => {
   function benchmark(c, sample) {
     const scenario = config({
       ...c,
+      arena: null,
       stage: sample.stage,
       skills: sample.skills,
       hm: true,
@@ -1620,6 +1713,7 @@ const Sim = (() => {
   return {
     samples,
     benchmark,
+    movingContact,
     segmentContact,
     chainPath,
     interval,

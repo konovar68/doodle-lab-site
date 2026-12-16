@@ -903,3 +903,28 @@ assert.equal(
 );
 assert.deepEqual(X.accepted({ ...frost, limit: 0 }, firstThree), []);
 assert.equal(Sim.run(frost, { path: ["10.5"], fixed: true }).chosen.length, 0);
+
+const phases = Sim.config({
+  skills: [10, 15],
+  stage: 12,
+  level: 40,
+  waves: 4,
+  spatial: true,
+  physics: { phase: 1, combo: 20, moving: true },
+  arena: { mode: 2 },
+});
+const phased = Sim.run(phases);
+assert.equal(phased.events.phases, 4);
+assert(phased.events.comboHits > 0);
+assert.deepEqual(Plan.decode(Plan.encode(phases)), phases);
+assert.deepEqual({ ...Sim.run(phases, { capture: true }), frames: [] }, phased);
+assert.equal(
+  Sim.movingContact(0, 0, 10, 0, { x: 8 / 620, y: 0, dx: -2 / 620 }, 2),
+  0.5,
+);
+assert.equal(
+  Sim.movingContact(0, 0, 10, 0, { x: 8 / 620, y: 0, dx: 10 / 620 }, 2),
+  null,
+);
+assert.equal(Sim.run({ ...phases, physics: { resist: 100 } }).damage, 0);
+assert(Number.isFinite(X.videoTrial(phases, Sim.samples[0], 100).loss));

@@ -585,6 +585,133 @@ const Expedition = (() => {
     },
   ];
 
+  function videoTrial(c, sample, scale) {
+    let gap = 0,
+      seconds = 0,
+      wins = 0;
+    const predicted = sample.skills.map(() => 0);
+    for (let i = 0; i < 3; i++) {
+      const v = Sim.benchmark(
+        { ...c, seed: 1 + ((c.seed + i - 1) % 99999999), scale },
+        sample,
+      );
+      wins += Number(v.result.won);
+      seconds += v.result.tick / 30;
+      v.predicted.forEach((f, j) => {
+        predicted[j] += (f || 0) / 3;
+        gap += Math.abs((f || 0) - v.observed[j]) / 6;
+      });
+    }
+    const loss = gap + Math.abs(seconds - sample.seconds) / sample.seconds;
+    return { loss, gap, seconds, wins, scale, predicted };
+  }
+  api.videoTrial = videoTrial;
+  pages.physics = [
+    "Механика",
+    (root, { c, change, onStop }) => {
+      const p = c.physics || {
+        moving: true,
+        phase: 0,
+        combo: 0,
+        resist: 0,
+        element: 0,
+      };
+      const q = mount(
+        root,
+        "Механика боя и сверка по видео",
+        "Экспериментальные параметры. По умолчанию новые эффекты отключены. Можно проверить гипотезу на своём билде, не меняя сохранённые настройки.",
+        `<div class="labgrid">
+   <section class="sheet"><h2>Параметры · ${c.physics ? "активны" : "отключены"}</h2><form id="physForm">
+   <label class="inline"><input id="moving" type="checkbox" ${p.moving ? "checked" : ""}> Учитывать движение цели при попадании</label>
+   <small>Для прямых траекторий рассчитываем первый контакт за шаг, учитывая смещение обоих объектов. Эксперимент включает пространственную симуляцию.</small>
+   ${select("Фаза босса при 50% HP", "phase", opts(["Нет", "Щит на 2 удара", "Снятие контроля и скорость ×1,5", "Вызов помощника"]), p.phase)}
+   ${select("Стихия", "element", opts(["Все", "Магия", "Электричество", "Огонь", "Лёд", "Ветер", "Физический урон"]), p.element)}
+   <label>Добавить сопротивление, п. п.<input id="resist" type="number" min="0" max="100" required value="${p.resist}"></label>
+   <label>Бонус сочетания, %<input id="combo" type="number" min="0" max="100" required value="${p.combo}"></label>
+   <small>Бонус к прямому урону огнём по замороженной цели или льдом по горящей. Ограничения на статусы сохраняются.</small>
+   <button id="weighPhases">Проверить</button> <button class="btn" id="acceptPhases">Применить к бою</button></form>
+   <button id="clearPhases">Отключить новые правила</button><div id="phaseStats"></div></section>
+   <section class="sheet"><h2>Две победы на видео</h2>
+   <p>Подбор множителя урона на ХМ 15. ХМ 19 отложен для независимой проверки. Сравниваем длительность и распределение урона по навыкам. Точная экипировка и версия игры неизвестны.</p>
+   <p>Используем активные настройки мага и 20 стандартных волн, по три сценария для каждого множителя. В подбор идут только серии из трёх побед. Настройки не меняются.</p>
+   ${Sim.samples.map((s) => `<p><a href="#campaign/${s.stage}/1">ХМ ${s.stage} · ${clock(s.seconds)}</a> · ${link(s.post, s.date)}</p>`).join("")}
+   <button id="videoFit">Сверить активный билд</button><div id="videoScores" role="status"></div>
+   <a href="#validation">Проверить на своих записях</a></section></div>`,
+      );
+      q("physForm").onsubmit = (e) => {
+        e.preventDefault();
+        const cfg = Sim.config({
+          ...c,
+          spatial: true,
+          physics: {
+            moving: q("moving").checked,
+            ...Object.fromEntries(
+              ["phase", "element", "resist", "combo"].map((k) => [
+                k,
+                +q(k).value,
+              ]),
+            ),
+          },
+        });
+        if (e.submitter === q("acceptPhases")) {
+          change(cfg);
+          location.hash = "lab";
+          return;
+        }
+        const r = Sim.run(cfg);
+        q("phaseStats").innerHTML =
+          `<p>Стандартные траектории · ${Planner.score(Planner.evaluate({ ...cfg, physics: null }, 6))}</p><p>Эксперимент · ${Planner.score(Planner.evaluate(cfg, 6))}</p><p>В первом бою активаций фазы · ${r.events.phases}, попаданий с бонусом · ${r.events.comboHits}, снято сопротивлением до ограничения по HP · ${r.events.resisted}.</p>`;
+      };
+      q("clearPhases").onclick = () => {
+        change({ physics: null });
+        route();
+      };
+      let live = true;
+      onStop(() => (live = false));
+      q("videoFit").onclick = async () => {
+        const out = q("videoScores"),
+          [train, hold] = Sim.samples;
+        q("videoFit").disabled = true;
+        const runs = [];
+        for (const scale of new Set([
+          c.scale,
+          100,
+          60,
+          70,
+          80,
+          90,
+          110,
+          120,
+          130,
+          140,
+          160,
+          180,
+          200,
+        ])) {
+          out.textContent = "Проверка · " + scale + "%";
+          await pause();
+          if (!live) return;
+          runs.push(videoTrial(c, train, scale));
+        }
+        const best = runs
+          .filter((x) => x.wins === 3)
+          .sort((a, b) => a.loss - b.loss)[0];
+        const row = (r) =>
+          `<p>${r.scale}% · побед ${r.wins}/3 · ${r.seconds.toFixed(1)} с · расхождение долей ${(100 * r.gap).toFixed(1)} п. п.</p>`;
+        const stats = (s, r) =>
+          s.skills
+            .map(
+              (k, i) =>
+                `<div class="stat">${tree(k).ru}<b>${((100 * s.damage[i]) / s.damage.reduce((a, b) => a + b, 0)).toFixed(1)} → ${(r.predicted[i] * 100).toFixed(1)}%</b></div>`,
+            )
+            .join("");
+        const control = videoTrial(c, hold, c.scale),
+          test = best && videoTrial(c, hold, best.scale);
+        out.innerHTML = `<h3>ХМ 15 · ${train.seconds} с</h3>${row(runs[0])}${best && best !== runs[0] ? row(best) : ""}Видео → модель${stats(train, best || runs[0])}<h3>ХМ 19 · ${hold.seconds} с</h3>${row(control)}${best && best !== runs[0] ? row(test) : ""}Видео → модель${stats(hold, test || control)}<p>${!best ? "Нет трёх побед на ХМ 15. Калибровка не выполнена." : test.wins === 3 && control.wins === 3 && test.loss < control.loss ? "На контрольной записи отклонение уменьшилось. Повторите проверку на своих боях." : "Надёжного улучшения на контрольной записи нет."}</p><small>Отклонение равно сумме относительной ошибки времени и половины суммы абсолютных разностей долей. Поражения могут сократить время.</small>`;
+        q("videoFit").disabled = false;
+      };
+    },
+  ];
   // MORE
   return api;
 })();
