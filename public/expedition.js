@@ -1340,6 +1340,196 @@ const Expedition = (() => {
     },
   ];
 
+  function captureWizard(raw, c) {
+    const lines = raw
+      .normalize("NFKC")
+      .replace(/No(?=\s*\d)/g, "#")
+      .replace(/[ \t]+/g, " ")
+      .split(/\r?\n/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+    const clean = [],
+      stock = {},
+      duplicates = new Set();
+    for (const line of lines) {
+      const combined = line.match(
+        /^((?:ученик|pupil|apprentice)\s*#?[12])[: ]+(.+?)\s+(?:шаг|step|lv\.?|ур\.?|level)\s*(\d{1,2})$/i,
+      );
+      if (combined) {
+        clean.push(
+          combined[1] + " " + combined[2],
+          combined[1] + " step " + combined[3],
+        );
+        continue;
+      }
+      const item = line.match(
+        /^(посох|капюшон|мантия|сапоги|ожерелье|кольцо|staff|hood|boots|robe|necklace|ring|wand)\s+(?:ур\.?|lv\.?|level)\s*(\d+)[,; ]+(.+)$/i,
+      );
+      if (item) {
+        clean.push(item[1] + " " + item[2], item[1] + " " + item[3]);
+        continue;
+      }
+      const gemline = line.replace(/^#\s+/, "#");
+      const parsed = Ultimate.parseGems(gemline);
+      for (const [id, n] of Object.entries(parsed)) {
+        if (stock[id] != null) duplicates.add(id);
+        stock[id] = n;
+      }
+      clean.push(gemline);
+    }
+    for (const key of duplicates) delete stock[key];
+    return {
+      entries: Planner.scan(clean.join("\n"), c),
+      stock,
+      skipped: duplicates.size,
+    };
+  }
+  function gemAdvice(c, inv, cost = 5) {
+    const taken = Planner.equipped(c.gear),
+      active = [...c.skills, ...c.pupils.map((p) => p.skill).filter(Boolean)];
+    return [...new Set([...Object.keys(taken), ...Object.keys(inv)])]
+      .map(Number)
+      .filter(
+        (id) =>
+          id >= 3 &&
+          Number.isInteger(id) &&
+          GemBook.items[Math.floor(id / 3)]?.values[id % 3] != null,
+      )
+      .map((id) => {
+        const g = GemBook.items[Math.floor(id / 3)],
+          count = taken[id] || 0,
+          free = Math.max(0, (+inv[id] || 0) - count);
+        const off =
+          (g.skill > 0 && !active.includes(g.skill)) ||
+          (["ice", "wind", "fire", "bolt"].includes(g.key) &&
+            !active.some((k) => Sim.schools[k] === g.key));
+        const merge =
+          id % 3 < 2 && g.values[(id % 3) + 1] != null
+            ? Math.floor(free / cost)
+            : 0;
+        return { id, count, free, off, merge };
+      });
+  }
+  Object.assign(api, { captureWizard, gemAdvice });
+  const scoreLine = (r) =>
+    `${r.wins}/${r.count} · HP ${(100 * r.wall).toFixed(1)}% · DPS ${Math.round(r.dps)}`;
+  function deltaTable(a, b) {
+    const left = Sim.bonuses(a),
+      right = Sim.bonuses(b);
+    const names = {
+      attack: "Атака",
+      crit: "Крит, %",
+      guard: "Защита",
+      hp: "HP",
+      damage: "Урон, %",
+      critDamage: "Крит. урон",
+      cd: "Перезарядка",
+    };
+    return `<div class="scroll"><table class="gemMatrix"><thead><tr><th>Бонус</th><th>A</th><th>B</th><th>Δ</th></tr></thead><tbody>${[
+      ...new Set([...Object.keys(left), ...Object.keys(right)]),
+    ]
+      .filter((k) => names[k] || left[k] || right[k])
+      .map((k) => {
+        const x = left[k] || 0,
+          y = right[k] || 0;
+        return `<tr><td>${names[k] || Sim.gems.find((g) => g[1] === k)?.[0] || k}</td><td>${+x.toFixed(2)}</td><td>${+y.toFixed(2)}</td><td>${y > x ? "+" : ""}${+(y - x).toFixed(2)}</td></tr>`;
+      })
+      .join("")}</tbody></table></div>`;
+  }
+  pages.mirror = [
+    "Снимок мага",
+    (root, { c, read, save, change, scanBox, gemName }) => {
+      const inv = read("inventory", {}),
+        label = (id) =>
+          gemName(Math.floor(id / 3), id % 3) + " · " + Sim.ranks[id % 3];
+      const q = mount(
+        root,
+        "Снимок мага",
+        "Сравните текущий профиль A с вариантом B до применения. Модель учитывает только поддерживаемые эффекты.",
+        `<div class="labgrid">
+    <section class="sheet"><h2>Импорт с экрана</h2><p>По одной записи на строку. Повторяющиеся строки инвентаря и противоречивые поля пропускаются. Количество включает надетые камни.</p>
+    <pre>Атака 250
+Посох ур. 20 №2 Легендарный
+Ученик 1 Сосулька шаг 8
+№2 Легендарный ×6</pre>
+    ${scanBox()}<label class="inline"><input id="netAttack" type="checkbox"> Атака уже включает уровни вещей</label><button id="reviewWizard">Проверить</button>
+    <div id="changeList"></div><p><a href="#hero">Редактор экипировки</a> · <a href="#school">Пары и наследование</a></p></section>
+    <section class="sheet"><h2>Что изменится</h2><div id="previewWizard"></div>
+    <h2>Проверка камней</h2><label>Копий на слияние в модели<input id="mergeCost" type="number" value="5" min="2" max="20"></label>
+    <div id="auditGems"></div><a href="#impact">Проверить замены по боям</a> · <a href="#sockets">Ячейки</a></section></div>`,
+      );
+      let patch = c,
+        stock = inv,
+        valid = false;
+      const renderAudit = () =>
+        (q("auditGems").innerHTML =
+          gemAdvice(
+            patch,
+            stock,
+            Math.min(20, Math.max(2, Math.floor(+q("mergeCost").value) || 5)),
+          )
+            .map(
+              (v) =>
+                `<p><b>${label(v.id)}</b> · надето ${v.count}, свободно ${v.free}<br>${v.off ? "Нет подходящего навыка · проверьте замену" : v.count > 1 ? "Повтор · проверьте сложение" : "Сохранить"}${v.merge ? " · возможных слияний из запаса " + v.merge : ""}</p>`,
+            )
+            .join("") || "Нет камней");
+      q("mergeCost").oninput = renderAudit;
+      function preview() {
+        const parsed = captureWizard(q("scan").value, c),
+          fields = parsed.entries;
+        patch = Planner.applyFields(c, fields);
+        stock = { ...inv, ...parsed.stock };
+        const atk = fields.find(([k]) => k === "attack");
+        if (atk && q("netAttack").checked)
+          patch = Sim.config({
+            ...patch,
+            attack: atk[1] - patch.gear.reduce((n, x) => n + x.level, 0),
+          });
+        const bad =
+          atk && q("netAttack").checked && Sim.bonuses(patch).attack !== atk[1];
+        const missing = Object.entries(Planner.equipped(patch.gear)).some(
+          ([id, n]) => stock[id] != null && stock[id] < n,
+        );
+        valid =
+          !bad &&
+          !missing &&
+          (fields.length > 0 || Object.keys(parsed.stock).length > 0);
+        q("changeList").innerHTML =
+          `<h3>Распознано · ${fields.length + Object.keys(parsed.stock).length}</h3>${fields
+            .map(([k, v]) => {
+              const [type, i, field] = k.split(".");
+              return `<p>${type === "gear" ? Sim.slots[i] : type === "pupils" ? "Ученик " + (+i + 1) : type === "levels" ? tree(+i).ru : { attack: "Атака", crit: "Крит", rampart: "Стена", guard: "Защита" }[k]} · ${field === "socket" ? label(v) : field === "skill" ? tree(v).ru : v}</p>`;
+            })
+            .join("")}${Object.entries(parsed.stock)
+            .map(([id, n]) => `<p>${label(id)} ×${n}</p>`)
+            .join(
+              "",
+            )}<p>${bad ? "Проверьте итоговую атаку." : missing ? "Камней меньше, чем надето." : ""}${parsed.skipped ? " Повторы пропущены · " + parsed.skipped : ""}</p>`;
+        q("previewWizard").innerHTML =
+          deltaTable(c, patch) +
+          (valid
+            ? `<p>A · ${scoreLine(Planner.evaluate(c, 6))}</p><p>B · ${scoreLine(Planner.evaluate(patch, 6))}</p><button id="useMirror">Применить вариант B</button>`
+            : "");
+        renderAudit();
+        if (valid)
+          q("useMirror").onclick = () => {
+            if (!save("inventory", stock)) return;
+            change(patch);
+            location.hash = "hero";
+          };
+      }
+      q("reviewWizard").onclick = preview;
+      q("scan").oninput = q("netAttack").onchange = () => {
+        q("previewWizard").replaceChildren();
+        q("changeList").replaceChildren();
+        patch = c;
+        stock = inv;
+        renderAudit();
+      };
+      preview();
+    },
+  ];
+
   // MORE
   return api;
 })();

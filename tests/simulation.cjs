@@ -946,3 +946,19 @@ assert.equal(
 assert.equal(X.lower(84, 3)[0], "+3");
 assert.equal(X.evidenceCounts().flat().filter(Boolean).length, 289);
 assert(X.chapter(43, false).ids.includes(4));
+
+const captured = X.captureWizard(
+  "Посох ур. 20 №2 Легендарный\nУченик 1 Сосулька шаг 8\n№2 Легендарный ×6",
+  frost,
+);
+assert.equal(captured.entries.length, 4);
+assert.equal(captured.stock[3], 6);
+assert.equal(
+  X.gemAdvice(Plan.applyFields(frost, captured.entries), captured.stock)[0]
+    .merge,
+  1,
+);
+assert.equal(
+  X.captureWizard("#2 Legendary 3\n#2 Legendary 3", frost).skipped,
+  1,
+);
