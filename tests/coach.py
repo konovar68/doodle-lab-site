@@ -239,3 +239,17 @@ with sync_playwright() as pw:
     assert page.input_value("#aiScrub")==page.get_attribute("#aiScrub","max")
     assert "HP" in page.inner_text("#aiFrame1")
     assert not errors,errors
+
+    page.select_option("#aiOutcome","1")
+    page.click("#aiCommunity summary")
+    page.click("#aiDraft")
+    assert "DL60-WIN" in page.get_attribute("#aiPost a","href")
+    page.goto(f"http://127.0.0.1:{server.server_port}/#profiles")
+    page.click("#profileQR summary")
+    page.click("#makeProfile")
+    link=page.input_value("#qrProfileOut input")
+    assert "#profiles/" in link
+    page.fill("#profileLink",link)
+    page.click("#previewProfile")
+    assert page.locator("#inspectProfile button").count()==1
+    assert not errors,errors

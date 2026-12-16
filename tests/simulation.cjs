@@ -1062,3 +1062,10 @@ assert.equal(
   ).rows.length,
   0,
 );
+{
+ const p=journey.clean({schema:1,name:"private",c:Sim.config(),wallet:{books:300},inventory:{3:5}});
+ assert.equal(journey.decodeProfile(journey.profileCode(p)).wallet.books,0);
+ assert.equal(journey.decodeProfile(journey.profileCode(p,true)).inventory[3],5);
+ assert.equal(journey.decodeProfile("xyz"),null);
+ assert.equal(journey.readPost({...issue,body:issue.body+"\nDL60-WIN 1"}).victory,true);
+}

@@ -1080,7 +1080,8 @@ const Expedition = (() => {
   <label>Автор<input type="search" maxlength="40" id="archiveAuthor"></label>
   ${select("Рейтинг", "orderBoard", opts(["По голосам", "По остатку HP · проверенные", "По скорости · проверенные"]), 0)}
   <label class="inline"><input type="checkbox" id="approved"> Только результаты с проверкой редактора</label>
-  <div id="authorRows"></div><h2>Рейтинг билдов</h2><div id="topRows"></div></section>
+  <label class="inline"><input type="checkbox" id="winsOnly"> Только победы, отмеченные игроками</label>
+  <div id="winGallery"></div><div id="authorRows"></div><h2>Рейтинг билдов</h2><div id="topRows"></div></section>
   <section class="sheet"><h2>История механик</h2><p>Выберите карту для сверки. Даты относятся к сообщениям и проверкам справочника. Дату изменения в игре можно установить только по версии и источнику.</p>
   ${select(
     "Навык",
@@ -1104,8 +1105,8 @@ const Expedition = (() => {
           posts(),
           +stage.value,
           q("archiveMode").value,
-          q("approved").checked,
-        ).filter(
+          false,
+        ).filter(p=>(!q("winsOnly").checked||p.victory)).filter(
           (p) =>
             (!q("approved").checked || p.reviewed) &&
             p.author
@@ -1120,6 +1121,8 @@ const Expedition = (() => {
                 ? b.observation.wall - a.observation.wall
                 : a.observation.seconds - b.observation.seconds,
             );
+        const videos=Sim.samples.filter(s=>(!+stage.value||+stage.value===s.stage)&&q("archiveMode").value!=="0"&&!q("archiveAuthor").value.trim()&&!q("approved").checked);
+        q("winGallery").innerHTML=`<h3>Победы · видео ${videos.length} · отчёты ${ranks.filter(x=>x.victory).length}</h3>${videos.map(s=>`<p><a href="#campaign/${s.stage}/1">ХМ ${s.stage} · ${clock(s.seconds)}</a> · ${s.skills.map(i=>tree(i).ru).join(", ")} · <a href="https://www.reddit.com/r/Doodle_Magic/comments/${s.post}/" rel="noreferrer">Источник</a></p>`).join("")}`;
         q("authorRows").innerHTML = authors(ranks)
           .map(
             (g) =>
@@ -1133,7 +1136,7 @@ const Expedition = (() => {
                 x,
                 i,
               ) => `<article class="entry"><h3>${i + 1}. <span translate="no">${esc(x.author)}</span> · ${x.build.hm ? "ХМ" : "Этап"} ${x.build.stage}</h3><p>${x.build.skills.map((id) => tree(id).ru).join(" · ")}</p>
-    ${x.observation ? `<p>${x.reviewed ? "Проверено редактором" : "По словам игрока"} · ${x.observation.wall}% стены · ${x.observation.seconds} с</p>` : ""}<a href="${x.href}" rel="noreferrer">👍 ${x.up} · 👎 ${x.down} · Обсудить (${x.comments})</a> <a href="#hero/${x.code}">Открыть билд</a></article>`,
+    ${x.victory?`<p>Победа · ${x.reviewed?"отмечено редактором":"по словам игрока"}</p>`:""}${x.observation ? `<p>${x.reviewed ? "Проверено редактором" : "По словам игрока"} · ${x.observation.wall}% стены · ${x.observation.seconds} с</p>` : ""}<a href="${x.href}" rel="noreferrer">👍 ${x.up} · 👎 ${x.down} · Обсудить (${x.comments})</a> <a href="#hero/${x.code}">Открыть билд</a></article>`,
             )
             .join("") || "Публикации не загружены или нет совпадений.";
       }
@@ -1206,12 +1209,15 @@ const Expedition = (() => {
         q(id).oninput = () => q("claimLink").replaceChildren();
       for (const id of [
         "approved",
+        "winsOnly",
         "archiveMode",
         "orderBoard",
         "archiveStage",
         "archiveAuthor",
       ])
         q(id).oninput = board;
+      const view=location.hash.match(/^#archive\/wins\/(\d{1,3})\/([01])$/);
+      if(view){q("winsOnly").checked=true;q("archiveMode").value=view[2];q("archiveStage").value=view[1]}
       board();
       if (offline) return;
       const ctrl = new AbortController();

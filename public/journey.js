@@ -206,6 +206,38 @@ const Journey = (() => {
       b.onclick = () => apply(clean(read("lastPerson")));
       q("people").before(b);
     }
+    q("person").insertAdjacentHTML("afterend",`<details id="profileQR"><summary>Поделиться профилем по QR</summary>
+    <p>Код содержит параметры боя, уровни, вещи, двух учеников и доступные навыки. Имена, видео, школа и история остаются на устройстве.</p>
+    <label><input id="includeAssets" type="checkbox"> Включить инвентарь, бюджет и дневной доход</label>
+    <button id="makeProfile">Создать QR</button><div id="qrProfileOut"></div><label>Ссылка другого игрока<input id="profileLink" maxlength="2400"></label>
+    <button id="previewProfile">Проверить ссылку</button><div id="inspectProfile"></div></details>`);
+    q("includeAssets").onchange=()=>q("qrProfileOut").replaceChildren();
+    q("makeProfile").onclick=()=>{
+      if(!q("person").reportValidity())return;
+      const out=q("qrProfileOut");
+      try{
+        const p=input();
+        const code=profileCode(p,q("includeAssets").checked);
+        const link=site+"#profiles/"+code;
+        const qr=qrcode(0,"M");qr.addData(link);qr.make();
+        out.innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true,title:"Профиль Doodle Lab"})+'<input readonly aria-label="Ссылка на профиль">';
+        out.querySelector("input").value=link;
+      }catch{out.textContent="Профиль слишком большой для QR. Отключите запасы или используйте код профиля."}
+    };
+    q("previewProfile").onclick=()=>{
+      const out=q("inspectProfile");
+      const data=decodeProfile(q("profileLink").value.trim().split("#profiles/").at(-1));
+      if(!data){out.textContent="Ссылка не распознана.";return}
+      out.innerHTML=`<p>${stat(data)} · ${data.c.skills.map(title).join(", ")}</p><p>Будет добавлена новая копия. Пустые запасы в копии не содержат данные этого устройства.</p><button>Добавить в мои профили</button>`;
+      out.querySelector("button").onclick=()=>{if(insert(data))out.textContent="Профиль добавлен. Загрузите его из списка, чтобы применить."};
+    };
+    q("profileLink").oninput=()=>q("inspectProfile").replaceChildren();
+    if(location.hash.startsWith("#profiles/")){
+      q("profileQR").open=true;
+      q("profileLink").value=location.hash.slice(10);
+      q("previewProfile").click();
+      q("profileQR").scrollIntoView();
+    }
     q("exportPerson").onclick = () => {
       if (q("person").reportValidity() && q("alias").value.trim())
         encode(input());
@@ -605,6 +637,25 @@ const Journey = (() => {
     };
   }
 
+  function profileCode(p,assets=false){
+    const raw=[1,Planner.encode(p.c),p.allowed||null];
+    if(assets)raw.push(p.inventory,p.wallet,p.daily);
+    const code=btoa(JSON.stringify(raw)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
+    if(code.length>2100)throw Error("QR");
+    return code;
+  }
+  function decodeProfile(code){
+    if(!/^[a-zA-Z0-9_-]{1,2100}$/.test(code))return null;
+    try{
+      const data=JSON.parse(atob(code.replaceAll("-","+").replaceAll("_","/")));
+      if(!Array.isArray(data)||data[0]!==1||![3,6].includes(data.length))return null;
+      const [,build,allowed,inventory,wallet,daily]=data;
+      const c=Planner.decode(build);
+      if(!c||Planner.encode(c)!==build)return null;
+      const value=clean({schema:1,name:"Профиль по QR",c,allowed,inventory,wallet,daily});
+      return profileCode(value,data.length===6)===code?value:null;
+    }catch{return null}
+  }
   const forum = "https://github.com/konovar68/doodle-lab-site/issues";
   const site = "https://konovar68.github.io/doodle-lab-site/";
   function draft(c, battle) {
@@ -684,6 +735,7 @@ DL15-RESULT ${JSON.stringify(metric)}
     const int = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0);
     return {
       id: x.number,
+      victory: lines.includes("DL60-WIN 1"),
       href,
       author: String(x.user?.login || "Игрок").slice(0, 50),
       build,
@@ -907,7 +959,7 @@ DL15-RESULT ${JSON.stringify(metric)}
     spare,
     agenda,
     milestones,
-    readPost,
+    readPost,profileCode,decodeProfile,
     ranked,
     draft,
     results,

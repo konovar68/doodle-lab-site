@@ -2080,7 +2080,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 57.0 · " + title,
+      "Doodle AI Coach 58.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2180,7 +2180,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 57.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 58.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2203,7 +2203,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-57.0.txt",
+            "Doodle-Coach-58.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -4336,6 +4336,37 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { replayChoices, replayPair });
+
+  stages.push({
+    render(r) {
+      const n = stageOf(r);
+      if (!n || n > 100) return;
+      const c = coachBuild(r),
+        sample = Expedition.chapter(n, c.hm).sample;
+      const share = r.outcome === 1 && !r.demo;
+      r.$("Trials").insertAdjacentHTML(
+        "beforeend",
+        `<details class="coachTool" id="aiCommunity"><summary>Победы сообщества</summary>
+      ${sample ? `<p>Запись ХМ ${n} · ${sample.skills.map(spell).join(", ")}. Время ${stamp(sample.seconds)}.</p>` : ""}
+      <p><a href="#archive/wins/${n}/${+c.hm}">Победы на этапе ${n}</a> · <a href="#profiles">Обмен профилями по QR</a></p>
+      ${share ? `<p>В черновике будут настройки героя, навыки и режим. Видео и история в него не попадут. Проверьте текст перед отправкой в GitHub.</p><button id="aiDraft">Подготовить черновик победы</button><div id="aiPost"></div>` : "Для публикации подтвердите победу в разборе своего боя."}</details>`,
+      );
+      if (share)
+        r.$("Draft").onclick = () => {
+          const url = new URL(Journey.draft(c).url);
+          url.searchParams.set(
+            "body",
+            url.searchParams.get("body") + "\nDL60-WIN 1\n",
+          );
+          const a = document.createElement("a");
+          a.href = url.href;
+          a.rel = "noreferrer";
+          a.target = "_blank";
+          a.textContent = "Открыть черновик на GitHub";
+          r.$("Post").replaceChildren(a);
+        };
+    },
+  });
   // MORE
   return api;
 })();

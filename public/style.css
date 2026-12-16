@@ -2261,3 +2261,5 @@ body:has(.startPanel) .quickbar{display:none}
 .aiPair {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}
 .aiPair canvas {width:100%;height:auto;border-radius:12px;display:block;margin:6px 0}
 #aiScrub {width:100%;accent-color:var(--purple)}
+#qrProfileOut svg {display:block;width:min(100%,440px);height:auto;margin:12px auto;background:#fff}
+#profileQR {margin-top:16px;scroll-margin-top:70px}
