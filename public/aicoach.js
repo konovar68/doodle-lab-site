@@ -1183,7 +1183,7 @@ const AICoach = (() => {
       const { $, v } = env;
       env.notes = [];
       $("Editor").innerHTML =
-        `<details><summary>Разметить моба на кадре</summary><p>Снимите кадр, выберите размер рамки и коснитесь центра цели. Метки хранятся до замены записи или закрытия страницы.</p><button id="aiSnap">Снять кадр</button><div class="fields"><label>Класс<select id="aiClass"><option value="0">Фон</option>${Sim.monsters.map((m, i) => `<option value="${i + 1}">${m[0]}</option>`).join("")}</select></label><label>Размер рамки, % ширины<input id="aiSize" type="range" min="4" max="35" value="13"></label></div><canvas id="aiBox" style="max-height:none;display:none;cursor:crosshair"></canvas><label><input id="aiLearn" type="checkbox"> Учиться на этой отметке. Сохранить миниатюру 12 × 12 в оттенках серого на устройстве</label><p id="aiLearned"></p><button id="aiForget">Забыть примеры</button><button id="aiSave" disabled>Сохранить отметку</button><div id="aiNotes"></div><button id="aiExport">Разметка JSON</button><div id="aiData"></div></details>`;
+        `<details><summary>Разметить моба на кадре</summary><p>Снимите кадр, выберите размер рамки и коснитесь центра цели. Метки хранятся до замены записи или закрытия страницы.</p><button id="aiSnap">Снять кадр</button><div class="fields"><label>Класс<select id="aiClass"><option value="0">Фон</option>${Sim.monsters.map((m, i) => `<option value="${i + 1}">${m[0]}</option>`).join("")}</select></label><label>Размер рамки, % ширины<input id="aiSize" type="range" min="4" max="35" value="13"></label></div><canvas id="aiBox" style="max-height:none;display:none;cursor:crosshair"></canvas><label><input id="aiLearn" type="checkbox"> Учиться на этой отметке. Сохранить миниатюру 12 × 12 в оттенках серого и средний цвет на устройстве</label><p id="aiLearned"></p><button id="aiForget">Забыть примеры</button><button id="aiSave" disabled>Сохранить отметку</button><div id="aiNotes"></div><button id="aiExport">Разметка JSON</button><div id="aiData"></div></details>`;
       const box = $("Box"),
         ctx = box.getContext("2d"),
         still = document.createElement("canvas");
@@ -1263,6 +1263,7 @@ const AICoach = (() => {
           const ex = {
             foe: n.foe,
             side: Math.round(n.side / 2),
+            tone: tone(data, 12, 6, 6, 12),
             pixels: Array.from({ length: 144 }, (_, i) =>
               Math.round(
                 data[4 * i] * 0.299 +
@@ -1425,7 +1426,13 @@ const AICoach = (() => {
         gray[i] = Math.round(
           data[j] * 0.299 + data[j + 1] * 0.587 + data[j + 2] * 0.114,
         );
-      s.objects = detect(gray, height, r.net);
+      s.objects = detect(gray, height, r.net).filter((o) => {
+        o.tone = tone(data, 240, o.x, o.y, o.side);
+        const refs = r.net.filter((n) => n.foe === o.foe && n.tone);
+        const distance = Math.min(...refs.map((n) => colorGap(n.tone, o.tone)));
+        o.tint = distance <= 42;
+        return !refs.length || distance < 90;
+      });
       const previous = r.samples.at(-2);
       for (const o of previous?.objects || []) o.flash = flash(data, o);
     },
@@ -1495,6 +1502,7 @@ const AICoach = (() => {
     const all = [];
     let active = [];
     for (const s of samples) {
+      if (!s.objects && !s.menu) continue;
       const next = [];
       for (const obj of s.objects || []) {
         let nearest = null,
@@ -1503,7 +1511,18 @@ const AICoach = (() => {
           const last = t.path.at(-1),
             dt = s.at - last.at;
           if (t.foe !== obj.foe || dt <= 0 || dt > 1.25) continue;
-          const d = Math.hypot(last.x - obj.x, last.y - obj.y);
+          const prev = t.path.at(-2);
+          const fraction = prev ? Math.min(1, dt / (last.at - prev.at)) : 0;
+          const dx = prev ? (last.x - prev.x) * fraction : 0,
+            dy = prev ? (last.y - prev.y) * fraction : 0;
+          const color = colorGap(last.tone, obj.tone);
+          if (
+            color > 80 ||
+            Math.hypot(last.x - obj.x, last.y - obj.y) > 6 + dt * 28
+          )
+            continue;
+          const d =
+            Math.hypot(last.x + dx - obj.x, last.y + dy - obj.y) + color * 0.08;
           if (d < dist && d <= 6 + dt * 28) {
             dist = d;
             nearest = t;
@@ -1534,6 +1553,7 @@ const AICoach = (() => {
           end: b.at,
           advance,
           still,
+          tinted: p.filter((q) => q.tint).length >= 2,
           hit: p.find((q) => q.flash)?.at,
           close: p.some((q) => q.y >= height * 0.69),
         };
@@ -1555,7 +1575,7 @@ const AICoach = (() => {
                 .slice(0, 8)
                 .map(
                   (t) =>
-                    `<div><button data-seek="${t.at}">${stamp(t.at)}–${stamp(t.end)} · ${Sim.monsters[t.foe - 1][0]}</button><p>${t.still ? "Без движения" : t.advance + "% ↓"}${t.close ? " · у стены" : ""}</p>${t.hit !== undefined ? `<button data-seek="${t.hit}">Возможное попадание</button>` : ""}</div>`,
+                    `<div><button data-seek="${t.at}">${stamp(t.at)}–${stamp(t.end)} · ${Sim.monsters[t.foe - 1][0]}</button><p>${t.tinted ? "Цвет совпадает · " : ""}${t.still ? "Без движения" : t.advance + "% ↓"}${t.close ? " · у стены" : ""}</p>${t.hit !== undefined ? `<button data-seek="${t.hit}">Возможное попадание</button>` : ""}</div>`,
                 )
                 .join("")
             : "Нет устойчивых совпадений. Попробуйте фрагмент до 90 секунд."
@@ -2010,7 +2030,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 50.0 · " + title,
+      "Doodle AI Coach 51.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2102,7 +2122,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 50.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 51.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2124,7 +2144,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-50.0.txt",
+            "Doodle-Coach-51.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -2283,11 +2303,22 @@ const AICoach = (() => {
     return h;
   }
   function train(rows) {
-    return validExamples(rows).flatMap(({ pixels, foe, side }) => {
+    return validExamples(rows).flatMap(({ pixels, foe, side, tone }) => {
       const vec = features(pixels);
       return vec
         ? [vec, vec.map((_, i) => vec[i + 11 - 2 * (i % 12)])].map(
-            (center) => ({ foe, side, center, hidden: embedding(center) }),
+            (center) => ({
+              foe,
+              side,
+              center,
+              tone:
+                Array.isArray(tone) &&
+                tone.length === 2 &&
+                tone.every(Number.isFinite)
+                  ? tone
+                  : null,
+              hidden: embedding(center),
+            }),
           )
         : [];
     });
@@ -3369,6 +3400,59 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { practice, localAdvice });
+
+  function tone(rgba, width, x, y, side) {
+    let u = 0,
+      v = 0,
+      w = 0;
+    const a = side * 0.38;
+    for (let j = Math.ceil(y - a); j < y + a; j += 2)
+      for (let i = Math.ceil(x - a); i < x + a; i += 2) {
+        const k = 4 * (width * j + i),
+          r = rgba[k],
+          g = rgba[k + 1],
+          b = rgba[k + 2];
+        if (!Number.isFinite(b)) continue;
+        const weight = 1 + (Math.max(r, g, b) - Math.min(r, g, b)) / 24;
+        u += (r - g) * weight;
+        v += (b - g) * weight;
+        w += weight;
+      }
+    return [Math.round(u / (w || 1)), Math.round(v / (w || 1))];
+  }
+  function colorGap(a, b) {
+    return a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0;
+  }
+  function pressure(r) {
+    const bins = Array.from({ length: 5 }, () => []);
+    for (const t of r.tracks) {
+      const p = t.path.find((x) => x.y >= r.height * 0.69);
+      if (p) bins[Math.min(4, Math.floor(p.x / 48))].push(p.at);
+    }
+    for (const n of r.notes)
+      if (
+        n.foe &&
+        n.at >= r.start &&
+        n.at <= r.start + r.len &&
+        (n.y + n.side / 2) / n.h >= 0.69
+      )
+        bins[Math.min(4, Math.floor(((n.x + n.side / 2) * 5) / n.w))].push(
+          n.at,
+        );
+    return bins;
+  }
+  stages.push({
+    render(r) {
+      const bins = pressure(r),
+        max = Math.max(...bins.map((x) => x.length));
+      if (!max) return;
+      r.$("Wall").insertAdjacentHTML(
+        "beforeend",
+        `<h3>У стены · слева направо</h3><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px">${bins.map((x, i) => `<button aria-label="Сектор ${i + 1}, наблюдений ${x.length}" style="min-width:0;background:rgba(251,127,45,${0.1 + (0.65 * x.length) / max});color:var(--text)" ${x.length ? `data-seek="${Math.min(...x)}"` : "disabled"}>${x.length}</button>`).join("")}</div><small>Первые подходы по траекториям и ручные отметки. Возможны повторы. Нажмите сектор для просмотра.</small>`,
+      );
+    },
+  });
+  Object.assign(api, { tone, pressure });
   // MORE
   return api;
 })();

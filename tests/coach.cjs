@@ -305,3 +305,27 @@ assert.ok(A.enemyRisk(6, Sim.config()).effects.includes("оглушение"));
   assert.ok(A.localAdvice(r, "какие иммунитеты?").includes("электричеству"));
   assert.ok(A.localAdvice(r, "stage").includes("19"));
 }
+
+{
+  const red = A.tone(
+    new Uint8Array(
+      Array.from({ length: 144 }, () => [200, 30, 30, 255]).flat(),
+    ),
+    12,
+    6,
+    6,
+    12,
+  );
+  assert.deepEqual(red, [170, 0]);
+  const seq = [0, 0.5, 1].map((at, i) => ({
+    at,
+    objects: [{ x: 10, y: 339 + i * 4, foe: 1, tone: red }],
+  }));
+  assert.equal(
+    A.pressure({ tracks: A.follow(seq, 500), notes: [], height: 500 })[0]
+      .length,
+    1,
+  );
+  seq[1].objects[0].tone = [0, 170];
+  assert.equal(A.follow(seq, 500).length, 0);
+}
