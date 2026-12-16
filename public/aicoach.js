@@ -2129,7 +2129,7 @@ const AICoach = (() => {
         d.threats.map((x) => x.id),
         d.scenario,
         stageOf(r),
-        r.offers.map((o) => [o.at, o.key, !!o.confirmed]),
+        r.offers.map((o) => [o.at, o.key, !!o.confirmed, o.keys]),
       ]);
       if (key !== r.trialKey) {
         r.trial = null;
@@ -2143,6 +2143,7 @@ const AICoach = (() => {
         r.priorities = null;
         r.robust = null;
         r.complete = null;
+        r.waste = r.regret = null;
         r.trialKey = key;
       }
       $("Review").insertAdjacentHTML(
@@ -2209,7 +2210,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 73.0 · " + title,
+      "Doodle AI Coach 74.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2332,7 +2333,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 73.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 74.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2348,7 +2349,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-73.0.txt",
+            "Doodle-Coach-74.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -4930,6 +4931,8 @@ const AICoach = (() => {
       ["Panelrating", "Прогноз", r.rating],
       ["Damage", "Урон", r.damage?.length],
       ["Field", "Карта поля"],
+      ["Flags", "По времени"],
+      ["Panelwaste", "Потери урона"],
       ["Risks", "Враги"],
       ["Panelrobust", "Подбор по целям", r.robust],
       ["Replay", "Два повтора", r.replay],
@@ -6389,7 +6392,7 @@ const AICoach = (() => {
         el.append(box);
       }
       el.open = !!r.handOpen;
-      r.$("Cards").prepend(el);
+      r.$("Cards").after(el);
     },
     setup(env) {
       const { $ } = env;
@@ -6479,6 +6482,123 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { dealt, evaluateHand });
+
+  function lossAudit(c, path) {
+    const run = Sim.run(
+        { ...c, spatial: true },
+        { fixed: true, path, capture: true },
+      ),
+      bySkill = new Map();
+    for (const frame of run.frames)
+      for (const hit of frame.fx) {
+        const row = bySkill.get(hit.i) || {
+          id: hit.i,
+          damage: 0,
+          over: 0,
+          blocked: 0,
+          immune: 0,
+        };
+        row.damage += hit.dealt;
+        row.over += hit.over || 0;
+        row.blocked += hit.blocked || 0;
+        row.immune += Number(!!hit.immune);
+        bySkill.set(hit.i, row);
+      }
+    const {
+      misses,
+      dodges,
+      protected: protectedCount,
+      resisted,
+      immune,
+    } = run.events;
+    return {
+      misses,
+      dodges,
+      protectedCount,
+      resisted,
+      immune,
+      damage: run.damage,
+      rows: [...bySkill.values()].sort((a, b) => b.over - a.over),
+    };
+  }
+  function decisionFlags(r) {
+    const flags = [],
+      past = [],
+      c = r.diagnosis.config;
+    const add = (at, kind, reason, action) =>
+      flags.push({ at, kind, reason, action });
+    for (const o of r.offers) {
+      if (!o.confirmed) {
+        add(
+          o.at,
+          "Сверить выбор",
+          "Карта не подтверждена.",
+          "Проверьте подсветку в конце меню.",
+        );
+        continue;
+      }
+      past.push(o);
+      const issue = confirmed(c, past).problems.at(-1);
+      if (
+        issue &&
+        confirmed(c, past.slice(0, -1)).problems.length <
+          confirmed(c, past).problems.length
+      )
+        add(
+          o.at,
+          "Порядок карт",
+          issue,
+          "Сверьте уровень навыка и более ранние меню.",
+        );
+      const id = parseInt(o.key.replace(/^s/, ""), 10);
+      const risks = r.diagnosis.threats.filter((x) => x.bad.includes(id));
+      if (risks.length)
+        add(
+          o.at,
+          "Риск потери урона",
+          label(o.key) +
+            " · " +
+            risks.map((x) => Sim.monsters[x.id - 1][0]).join(", "),
+          "Проверьте в матрице другой тип прямого урона. Контроль оценивайте отдельно.",
+        );
+    }
+    for (const hit of collapse(r)) {
+      const cluster = r.tracks.filter((t) =>
+        t.path.some(
+          (p) => p.at >= hit.from && p.at <= hit.at && p.y >= 0.65 * r.height,
+        ),
+      );
+      add(
+        hit.at,
+        "Потеря HP",
+        hit.text,
+        cluster.length >= 3
+          ? "На подходе к стене несколько траекторий. Сравните замедление и массовый урон."
+          : "Проверьте дальние атаки и пропущенные кадры перед потерей HP.",
+      );
+    }
+    return flags.sort((a, b) => a.at - b.at);
+  }
+  stages.push({
+    render(r) {
+      const flags = decisionFlags(r);
+      r.$("Review").insertAdjacentHTML(
+        "afterbegin",
+        `<details id="aiFlags"><summary>Что проверить по времени · ${flags.length}</summary><small>Это гипотезы по записи и правилам симулятора. Совпадение по времени не доказывает причину поражения.</small>${flags.map((x) => `<p><button data-seek="${Math.max(r.start, x.at - 1)}">${stamp(x.at)} · ${x.kind}</button><br>${r.esc(x.reason)}<br><b>${x.action}</b></p>`).join("") || "<p>Не хватает подтверждённых признаков ошибки.</p>"}</details>`,
+      );
+      analysisPanel(
+        r,
+        "waste",
+        "Куда пропал урон?",
+        "Один пространственный прогон с подтверждёнными улучшениями. Величины из симуляции, на видео они не измерялись.",
+        "Разобрать попадания",
+        async (c) => lossAudit(c, r.diagnosis.path),
+        (x) =>
+          `<p>Промахи снарядов · ${x.misses} · уклонения · ${x.dodges} · неуязвимость · ${x.protectedCount} · иммунные попадания · ${x.immune}</p><small>Избыток — часть удара сверх остатка HP. Блок включает снижение, сопротивления и щиты. Дополнительные попадания и ученики сгруппированы по заклинанию.</small>${x.rows.map((q) => `<p><b>${spell(q.id)}</b> · нанесено ${q.damage}<br>Избыток ${q.over} · блок ${q.blocked} · иммунитет ${q.immune}</p>`).join("") || "<p>Попаданий нет.</p>"}`,
+      );
+    },
+  });
+  Object.assign(api, { lossAudit, decisionFlags });
 
   return api;
 })();

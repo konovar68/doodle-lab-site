@@ -659,3 +659,19 @@ assert.equal(A.matchup(6, 15), "Слабость");
     2,
   );
 }
+{
+  const c = Sim.config({ skills: [10], attack: 2000, waves: 2 });
+  const x = A.lossAudit(c, []);
+  assert.equal(
+    x.damage,
+    x.rows.reduce((n, r) => n + r.damage, 0),
+  );
+  assert(x.rows.some((r) => r.over > 0));
+  const flags = A.decisionFlags({
+    diagnosis: { config: c, threats: [{ id: 4, bad: [10] }] },
+    offers: [{ confirmed: true, at: 12, key: "10.1" }],
+    tracks: [],
+    summary: { clean: [] },
+  });
+  assert.equal(flags[0].at, 12);
+}
