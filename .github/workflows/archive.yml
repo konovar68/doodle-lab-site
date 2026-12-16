@@ -1,0 +1,34 @@
+name: Android archive
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: c8a03ac5bfc5aa6d61f4d219810e8f12a6bdfeac
+          persist-credentials: false
+      - name: Publish verified historical APKs
+        working-directory: public/files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          grep -E '\.apk$' SHA256SUMS | grep -v 'Lab-70.0-' > archive.sha256
+          sha256sum --check archive.sha256
+          tag=apk-archive-60
+          if ! gh release view "$tag" > /dev/null; then
+            gh release create "$tag" --draft --target "$(git rev-parse HEAD)" --title 'Архив Doodle Lab 3.1–60.0 · Android' --notes 'Исторические тестовые сборки ARM64 и ARM32 с отладочной подписью. Актуальная версия https://konovar68.github.io/doodle-lab-site/#download'
+          fi
+          gh release view "$tag" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/uploaded"
+          while read -r name; do
+            grep -Fxq "$name" "$RUNNER_TEMP/uploaded" || gh release upload "$tag" "$name"
+          done < <(awk '{print $2} END {print "archive.sha256"}' archive.sha256)
+          gh release view "$tag" --json assets --jq '.assets[] | [.digest, .name] | @tsv' > "$RUNNER_TEMP/digests"
+          while read -r digest name; do
+            grep -Fxq "sha256:$digest"$'\t'"$name" "$RUNNER_TEMP/digests"
+          done < archive.sha256
+          gh release edit "$tag" --draft=false --latest=false
