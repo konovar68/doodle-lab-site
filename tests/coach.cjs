@@ -108,3 +108,9 @@ assert.deepEqual(
     .skills,
   [10],
 );
+
+assert.ok(
+  A.simulationText({ current: { wins: 5, wall: 0.761 } })[1].includes(
+    "5/12 · HP 76%",
+  ),
+);

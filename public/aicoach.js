@@ -1252,6 +1252,112 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { confirmed, diagnosis });
+  // Compare the next legal upgrade with the same build and the same twelve seeds.
+  async function nextUpgrade(build, path, check) {
+    if (path.length >= build.limit) return null;
+    const options = Sim.available(build, path);
+    if (!options.length) return null;
+    const test = (ids) =>
+      Planner.evaluate(build, 12, { fixed: true, path: ids });
+    const base = test(path);
+    let best;
+    for (const id of options) {
+      if (!(await check())) return null;
+      const alt = { ...test([...path, id]), id };
+      if (!best || Planner.compare(alt, best) < 0) best = alt;
+    }
+    if (
+      best.wins < base.wins ||
+      (best.wins === base.wins && best.wall <= base.wall + 0.005)
+    )
+      return null;
+    return { best, base };
+  }
+  function score(result) {
+    return result.wins + "/12 · HP " + Math.round(result.wall * 100) + "%";
+  }
+  function simulationText({ current, better, next }) {
+    return [
+      "Победы и среднее здоровье стены за 12 боёв",
+      "Текущий набор · " + score(current),
+      better
+        ? spell(better.from) + " → " + spell(better.to) + " · " + score(better)
+        : "Выигрыш от замены навыка не найден.",
+      next
+        ? "Если появится «" +
+          label(next.best.id) +
+          "» · " +
+          score(next.base) +
+          " → " +
+          score(next.best)
+        : "Нет подтверждённого моделью преимущества следующей карты.",
+    ];
+  }
+  stages.push({
+    render(r) {
+      const { $, diagnosis: d } = r;
+      const key = JSON.stringify([
+        d.config.skills,
+        d.path,
+        d.problems,
+        d.foe,
+        d.scenario,
+      ]);
+      if (key !== r.trialKey) {
+        r.trial = null;
+        r.trialKey = key;
+      }
+      $("Review").insertAdjacentHTML(
+        "afterend",
+        `<section class="sheet" id="aiTrials"><h2>Проверка замен</h2><p>Профиль · этап ${d.config.stage} · ${d.config.hm ? "Hard Mode" : "Обычный"} · ${d.config.skills.map(spell).join(" / ")}</p><p>Навыки сравниваются с автоматической прокачкой, следующая карта — отдельно с фиксированным порядком подтверждённых улучшений. Расчёт приблизительный. Параметры берутся из профиля.</p><button id="aiTry" class="btn">Сравнить варианты</button><div id="aiCompare" role="status"></div></section>`,
+      );
+      const out = $("Compare");
+      const display = () => {
+        const { better, next } = r.trial;
+        out.innerHTML =
+          lines(simulationText(r.trial)) +
+          (better
+            ? `<a href="#hero/${Planner.encode({ ...better.build, seed: d.config.seed })}">Открыть вариант без сохранения</a>`
+            : "") +
+          (next
+            ? `<p><a href="#skill/${next.best.id.replace(".", "/")}">Как открыть улучшение</a></p>`
+            : "");
+      };
+      if (r.trial) display();
+      $("Try").onclick = async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        out.textContent = "Сравниваю на одинаковых сериях…";
+        const check = async () => {
+          await new Promise((ok) => setTimeout(ok, 0));
+          return !r.signal.aborted && out.isConnected;
+        };
+        try {
+          const trial = await Expedition.filmTrial(
+            d.config,
+            d.foe,
+            d.scenario,
+            r.read("allowed", null),
+            check,
+          );
+          if (!trial || !(await check())) return;
+          trial.next = d.problems.length
+            ? null
+            : await nextUpgrade(trial.current.build, d.path, check);
+          if (!(await check())) return;
+          r.trial = trial;
+          display();
+          r.refreshReport?.();
+        } catch (e) {
+          out.textContent = "Не удалось сравнить варианты.";
+          console.error(e);
+        } finally {
+          btn.disabled = false;
+        }
+      };
+    },
+  });
+  Object.assign(api, { simulationText });
   // MORE
   return api;
 })();

@@ -53,3 +53,9 @@ with sync_playwright() as pw:
     page.select_option("#aiOutcome","2")
     assert "Иммунитет" in page.inner_text("#aiReview")
     assert "Взрыв плазмы" in page.inner_text("#aiReview")
+
+    page.click("#aiTry")
+    expect(page.locator("#aiCompare")).to_contain_text("12 боёв",timeout=60000)
+    page.select_option("#aiFoe","8")
+    assert page.inner_text("#aiCompare")==""
+    assert not errors,errors
