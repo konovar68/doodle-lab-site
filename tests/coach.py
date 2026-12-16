@@ -163,3 +163,9 @@ with sync_playwright() as pw:
     page.click("[data-test-alt]")
     assert "/12" in page.inner_text("[data-alt-result]")
     assert not errors,errors
+
+    page.click("#aiSearch summary")
+    page.click("#aiRunSearch")
+    expect(page.locator("#aiBest")).to_contain_text("Исходная сборка",timeout=60000)
+    assert page.locator("#aiBest a").count()==5
+    assert not errors,errors

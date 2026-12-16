@@ -1941,6 +1941,7 @@ const AICoach = (() => {
       if (key !== r.trialKey) {
         r.trial = null;
         r.missed = new Map();
+        r.ranked = null;
         r.trialKey = key;
       }
       $("Review").insertAdjacentHTML(
@@ -2007,7 +2008,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 47.0 · " + title,
+      "Doodle AI Coach 48.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2033,6 +2034,7 @@ const AICoach = (() => {
         ? ["Приблизительный прогноз симулятора", ...simulationText(r.trial)]
         : ["Сравнение замен не запускалось."]),
       "",
+      ...(r.ranked?.text || []),
       ...(r.missed?.values() || []),
       ...moments(r).map((x) => stamp(x.at) + " · " + x.text),
       "События · время записи",
@@ -2095,7 +2097,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 47.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 48.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2115,7 +2117,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-47.0.txt",
+            "Doodle-Coach-48.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -2704,10 +2706,7 @@ const AICoach = (() => {
     render(r) {
       const { $, offers, diagnosis: d } = r;
       if (!stageOf(r) || stageOf(r) > 100) return;
-      const c = Sim.config({
-        ...d.config,
-        ...(d.foe ? { trial: d.foe, arena: null } : {}),
-      });
+      const c = Expedition.filmBuild(d.config, d.foe, d.scenario);
       $("Cards")
         .querySelectorAll("details")
         .forEach((el, i) => {
@@ -2778,6 +2777,151 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { cardAlternatives });
+
+  // Deterministic reservoir sampling avoids favouring the first trees in the guide.
+  function combinations(c, pool, size, cap = 200) {
+    const choices = [...new Set(pool)].filter(
+      (x) => Number.isInteger(x) && x >= 1 && x <= (c.hm ? 23 : 15),
+    );
+    if (!Number.isInteger(size) || size < 1 || size > c.slots) return [];
+    let seen = 0,
+      rng = c.seed;
+    const rows = [];
+    function walk(start, path) {
+      if (path.length === size) {
+        if (size === c.skills.length && path.every((x) => c.skills.includes(x)))
+          return;
+        rng = (Math.imul(1664525, rng) + 1013904223) >>> 0;
+        const pos =
+          seen < cap ? seen : Math.floor((rng / 4294967296) * (seen + 1));
+        seen++;
+        if (pos < cap) rows[pos] = path;
+        return;
+      }
+      for (let j = start; j <= choices.length - size + path.length; j++)
+        walk(j + 1, [...path, choices[j]]);
+    }
+    walk(0, []);
+    return rows;
+  }
+  async function tournament(c, sets, check) {
+    const first = [];
+    for (const [i, skills] of sets.entries()) {
+      if (i % 3 === 0 && !(await check(i))) return null;
+      first.push(Planner.evaluate(Sim.config({ ...c, skills }), 3));
+    }
+    const finalists = first.sort(Planner.compare).slice(0, 5);
+    const seed = 1 + ((c.seed + 4102) % 99990000);
+    const test = (build) => Planner.evaluate({ ...build, seed }, 12);
+    const rows = [];
+    for (const a of finalists) {
+      if (!(await check(sets.length))) return null;
+      rows.push(test(a.build));
+    }
+    rows.sort(Planner.compare);
+    const ref = test(c);
+    const line = (x) =>
+      x.build.skills.map(spell).join(" + ") + " · " + score(x);
+    return {
+      rows,
+      ref,
+      text: [
+        "Проверено вариантов · " + sets.length,
+        "Исходная сборка · " + line(ref),
+        ...rows.map(line),
+      ],
+    };
+  }
+  stages.push({
+    render(r) {
+      const { $, diagnosis: d } = r;
+      if (!stageOf(r) || stageOf(r) > 100) return;
+      const c = Expedition.filmBuild(d.config, d.foe, d.scenario);
+      const owned = r.read("allowed", null);
+      const pool = Sim.trees
+        .map((t) => t.source)
+        .filter(
+          (i) =>
+            (c.hm || i <= 15) && (!Array.isArray(owned) || owned.includes(i)),
+        );
+      $("Trials").insertAdjacentHTML(
+        "beforeend",
+        `<details id="aiSearch"><summary>Подобрать сборку · до 200 вариантов</summary>
+      <p>Этап ${stageOf(r)} · ${c.hm ? "ХМ" : "Обычный"} · ${d.foe ? Sim.monsters[d.foe - 1][0] : "противники модели"}. Экипировка и ученики остаются текущими. Модель сама выбирает улучшения.</p>
+      <p>По 3 боя для отбора. До 5 лучших и исходная сборка проходят ещё 12 боёв в одинаковых новых условиях. Сравнение при разном числе навыков учитывает преимущество лишнего слота.</p>
+      <label>Навыков в варианте<input id="aiCount" type="number" min="1" max="${c.slots}" value="${r.ranked?.size || c.skills.length}" required></label>
+      <details><summary>${Array.isArray(owned) ? "Доступные из профиля" : "Выберите доступные навыки"} · ${pool.length}</summary><div id="aiPool" class="fields">${pool.map((i) => `<label><input type="checkbox" value="${i}" ${!r.ranked || r.ranked.pool.includes(i) ? "checked" : ""}>${spell(i)}</label>`).join("")}</div></details>
+      <button id="aiRunSearch">Найти варианты</button><button id="aiHalt" hidden>Остановить подбор</button><p role="status" id="aiSearchState"></p><div id="aiBest"></div></details>`,
+      );
+      const out = $("Best"),
+        state = $("SearchState"),
+        btn = $("RunSearch"),
+        stop = $("Halt");
+      const show = (rank) => {
+        out.innerHTML =
+          lines(rank.text.slice(0, 2)) +
+          rank.rows
+            .map(
+              (x, i) =>
+                `<p>${i + 1}. ${rank.text[i + 2]} · <a href="#hero/${Planner.encode(x.build)}">Открыть</a></p>`,
+            )
+            .join("");
+      };
+      if (r.ranked) show(r.ranked);
+      let active = false;
+      stop.onclick = () => {
+        active = false;
+      };
+      $("Search").onchange = () => {
+        active = false;
+        r.ranked = null;
+        out.replaceChildren();
+        state.textContent = "";
+        r.refreshReport();
+      };
+      btn.onclick = async () => {
+        if (!$("Count").reportValidity()) return;
+        const size = $("Count").valueAsNumber;
+        const pool = [...$("Pool").querySelectorAll(":checked")].map(
+          (x) => +x.value,
+        );
+        const sets = combinations(c, pool, size);
+        if (!sets.length) {
+          state.textContent =
+            "Нет других сочетаний. Проверьте доступные навыки и число слотов.";
+          return;
+        }
+        active = true;
+        btn.disabled = true;
+        stop.hidden = false;
+        try {
+          const ranking = await tournament(c, sets, async (i) => {
+            state.textContent =
+              i < sets.length
+                ? "Проверяю " + i + " / " + sets.length
+                : "Перепроверяю лучшие…";
+            await new Promise((resolve) => setTimeout(resolve, 1));
+            return active && !r.signal.aborted && out.isConnected;
+          });
+          if (!active || !ranking || !out.isConnected) {
+            state.textContent = "Подбор остановлен.";
+            return;
+          }
+          r.ranked = { ...ranking, pool, size };
+          show(ranking);
+          r.refreshReport();
+          state.textContent = "Подбор завершён.";
+        } catch {
+          state.textContent = "Не удалось завершить подбор.";
+        } finally {
+          btn.disabled = false;
+          stop.hidden = true;
+          active = false;
+        }
+      };
+    },
+  });
+  Object.assign(api, { combinations, tournament });
   // MORE
   return api;
 })();

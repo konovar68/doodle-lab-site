@@ -261,3 +261,14 @@ assert.ok(A.enemyRisk(6, Sim.config()).effects.includes("оглушение"));
     14,
   );
 }
+
+{
+  const b = Sim.config({ skills: [1, 2, 3] }),
+    pool = Array.from({ length: 23 }, (_, i) => i + 1);
+  const rows = A.combinations(b, pool, 3);
+  assert.equal(new Set(rows.map(String)).size, 200);
+  assert.ok(rows.flat().every((i) => i <= 15));
+  assert.deepEqual(rows, A.combinations(b, pool, 3));
+  assert.deepEqual(A.combinations(b, [1, 2, 3], 3), []);
+  assert.deepEqual(A.combinations(b, [1, 2, 23], 2), [[1, 2]]);
+}

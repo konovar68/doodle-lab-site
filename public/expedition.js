@@ -1860,7 +1860,7 @@ const Expedition = (() => {
       clean,
     };
   }
-  async function filmTrial(c, foe, event, allowed, check) {
+  function filmBuild(c, foe, event) {
     const focus = event === 1 || event === 2 || event === 3;
     const arena = focus
       ? {
@@ -1881,7 +1881,11 @@ const Expedition = (() => {
       : foe
         ? null
         : c.arena;
-    const base = Sim.config({ ...c, trial: foe || c.trial, arena });
+    return Sim.config({ ...c, trial: foe || c.trial, arena });
+  }
+  api.filmBuild = filmBuild;
+  async function filmTrial(c, foe, event, allowed, check) {
+    const base = filmBuild(c, foe, event);
     const bad = foe
       ? Planner.conflicts(Sim.monsters[foe - 1], base.skills)
       : [];
