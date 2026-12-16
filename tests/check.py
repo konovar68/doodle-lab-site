@@ -265,7 +265,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-19.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-19.5-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -323,6 +323,8 @@ def check(page, base):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
     page.goto(base)
+    expect(page.locator("#global")).to_be_visible()
+    page.goto(base+"#atlas")
     page.evaluate("document.fonts.ready")
     expect(page.locator(".card")).to_have_count(15)
     assert page.evaluate("trees.flatMap(unique).length") == 174
@@ -719,6 +721,9 @@ def check_journey(page, base):
     page.select_option('#depth','1')
     page.click('#solvePath')
     expect(page.locator('#frontier')).to_contain_text('Сейчас',timeout=30000)
+    page.goto(base+'#home/1')
+    page.fill('#global','Ice Pick')
+    expect(page.locator('#launchpad a[href="#en/10/5"]')).to_be_visible()
     # ULTIMATE
     page.close()
 

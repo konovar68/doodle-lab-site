@@ -11,31 +11,21 @@ const Toolkit = (() => {
     en: ["EN · Skills", English.render],
   };
   function menu(active) {
-    if (active === "en")
-      return '<div class="tokens"><a href="#atlas">RU · Атлас</a><a href="#en">EN · Skill atlas</a></div>';
-    const tools = {
-      ...Ultimate.pages,
-      profiles: pages.profiles,
-      scan: ["Импорт"],
-      economy: pages.economy,
-      buildpath: pages.buildpath,
-      jewels: pages.jewels,
-      workshop: pages.workshop,
-      mission: pages.mission,
-      bestiary: ["Бестиарий"],
-      calibrate: ["Сверка"],
-      library: pages.library,
-      community: pages.community,
-      en: pages.en,
-    };
-    return `<nav class="toolnav" aria-label="Инструменты">${Object.entries(
-      tools,
-    )
-      .map(
-        ([k, [name]]) =>
-          `<a href="#${k}" ${active === k ? 'aria-current="page"' : ""}>${name}</a>`,
-      )
-      .join("")}</nav>`;
+    if (active === "home") return "";
+    const items =
+      active === "en"
+        ? [
+            ["home/1", "Home", "search"],
+            ["atlas", "RU", "atlas"],
+            ["en", "EN · Skills", "bookmark"],
+          ]
+        : [
+            ["home", "Главная", "search"],
+            ["profiles", "Профиль", "gems"],
+            ["solver", "Стратегия", "lab"],
+            ["heat", "Разбор", "calc"],
+          ];
+    return `<div class="shortcuts">${items.map(([k, t, i]) => `<a href="#${k}" aria-current="${active === k ? "page" : "false"}">${icon(i, 17)}${t}</a>`).join("")}</div>`;
   }
   function show(k, key, card) {
     main.innerHTML = '<section class="studio" id="workbench"></section>';

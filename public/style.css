@@ -2079,3 +2079,36 @@ footer > div + div {
   #heatView .labgrid {display:block}
   #heatView canvas {max-width:170mm}
 }
+
+.startPanel{display:flex;align-items:center;justify-content:space-between;padding:clamp(20px,4vw,48px);background:radial-gradient(circle at 81% 75%,#6544c3,transparent 42%),#191838;border-radius:26px;color:white;overflow:hidden}
+.startPanel h1{font-size:clamp(24px,4vw,46px);margin:14px 0 4px;line-height:1.15;color:white}
+.startPanel img{width:34%;max-height:270px;object-fit:contain}
+.startPanel p{color:#e1dcf9}
+.startPanel a,.startPanel .topline{color:#97f4dd}
+.topline{display:flex;align-items:center;justify-content:space-between;gap:20px;font-size:13px;font-weight:800;letter-spacing:1px}
+.startPanel .tokens{align-items:center;margin-bottom:0;gap:18px}
+.startPanel .tokens a.btn{background:#9df5d9;color:#13162c}
+.spellsHome{display:flex;gap:8px;margin:22px 0}
+.spellsHome a{display:flex;width:clamp(40px,7vw,65px);aspect-ratio:1;position:relative;background:#ffffff20;border-radius:15px;align-items:center;justify-content:center}
+.spellsHome svg{width:92%;height:auto}
+.spellsHome b{font-size:12px;background:#302967;border-radius:6px;padding:1px 5px;position:absolute;bottom:-3px;right:-2px;color:white}
+.findAll,.shortcuts,.shortcuts a,.launchGrid h2,.launchGrid a{display:flex;align-items:center;gap:10px}
+#workbench .findAll{flex-direction:row;background:var(--surface,white);margin:20px 0;padding:6px 16px;border:1px solid var(--border);border-radius:16px;color:var(--purple)}
+#workbench .findAll input{border:none;background:none;min-width:0;width:100%;margin:0;padding:10px 0;color:var(--text);font-size:16px}
+.launchGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px;align-items:start}
+.launchGrid section{padding:20px;border:1px solid var(--border);border-radius:18px;background:var(--surface,white)}
+.launchGrid h2{color:var(--purple)}
+.launchGrid a,.shortcuts a{color:var(--text);text-decoration:none;font-weight:700}
+.launchGrid a{padding:11px 0;border-top:1px solid var(--border);justify-content:space-between;overflow-wrap:anywhere}
+.launchGrid a span{color:var(--gray)}
+.launchGrid a:hover,.shortcuts a:hover,.shortcuts a[aria-current=page]{color:var(--purple)}
+.shortcuts{margin-top:12px;gap:24px}
+.shortcuts a{font-size:14px;min-height:42px}
+@media(max-width:680px){
+  .startPanel img{display:none}
+  .startPanel>div{width:100%}
+  .startPanel .tokens{gap:12px;font-size:14px}
+  .shortcuts{margin-top:6px;justify-content:space-between;gap:3px}
+  .shortcuts a{flex-direction:column;justify-content:center;font-size:12px;gap:3px;min-height:50px}
+  .launchGrid section{padding:16px}
+}

@@ -906,6 +906,107 @@ const Ultimate = (() => {
       };
     },
   ];
+
+  const sectionsHome = [
+    [
+      "К бою",
+      "Battle",
+      "lab Бой|arena Волны|solver Стратегия|heat Разбор|mission Прохождение|walls Стена|analysis Сравнение|stages Подбор|calibrate Сверка",
+      "Battle|Waves|Strategy|Heatmap|Stage guide|Barrier|Compare|Build finder|Calibration",
+    ],
+    [
+      "Справочник",
+      "Guide",
+      "atlas Навыки|hard ХМ|audit Проверка карт|buildpath Конструктор|en EN · Skills|bestiary Бестиарий|matrix Сопротивления|enemies Противники",
+      "Skills|Hard mode|Audit|Card paths|EN · Skills|Bestiary|Resistances|Enemies",
+    ],
+    [
+      "Мой маг",
+      "My wizard",
+      "profiles Профили|hero Герой|scan Импорт|gems Самоцветы|inventory Инвентарь|jewels Подбор камней|sockets Ячейки|school Школа|pupils Ученики",
+      "Profiles|Hero|Import|Gems|Inventory|Gem finder|Sockets|School|Pupils",
+    ],
+    [
+      "Ресурсы",
+      "Resources",
+      "upgrade Прокачка|equipment Вещи|growth Рунные камни|advisor Бюджет|economy Календарь",
+      "Upgrades|Gear|Runestones|Budget|Calendar",
+    ],
+    [
+      "Совместная работа",
+      "Community",
+      "community Сообщество|workshop Мастерская|library Билды|updates Источники|download Файлы",
+      "Community|Workshop|Builds|Sources|Files",
+    ],
+  ];
+  pages.home = [
+    "Главная",
+    (root, { c, esc }, lang) => {
+      const en = lang === 1,
+        word = (a, b) => (en ? b : a);
+      const groups = sectionsHome.map(([ru, eng, links, labels]) => [
+        word(ru, eng),
+        links
+          .split("|")
+          .map((s, i) => [
+            s.split(" ")[0],
+            s.slice(s.indexOf(" ") + 1),
+            labels.split("|")[i],
+          ]),
+      ]);
+      const links = groups.flatMap(([, items]) => items);
+      const entries = [
+        ...links,
+        ...Sim.trees.flatMap((t) => [
+          [en ? "en/" + t.source : "skill/" + t.source, t.ru, t.en],
+          ...t.nodes.map((n) => [
+            (en ? "en/" : "skill/") + t.source + "/" + n.id,
+            t.ru + " · " + n.ru,
+            t.en + " · " + n.en,
+            n.effect,
+          ]),
+        ]),
+        ...GemBook.rows.map((g) => [
+          "gems/" + g.id,
+          "№" + g.id + " · " + g.name,
+          "Gem " + g.id + " · " + g.name,
+        ]),
+        ...Sim.monsters.map((m) => ["matrix", m[0], m[1]]),
+      ];
+      const tiles = (items) =>
+        items
+          .map(
+            ([path, ru, eng]) =>
+              `<a href="#${path}">${esc(word(ru, eng))}<span>↗</span></a>`,
+          )
+          .join("");
+      const stats = Sim.bonuses(c);
+      root.innerHTML = `<section class="startPanel"><div><div class="topline">DOODLE LAB <a href="#home/${en ? 0 : 1}">${word("English", "Русский")}</a></div>
+    <h1>${word("Этап", "Stage")} ${c.stage} · ${c.hm ? word("ХМ", "Hard") : word("Обычный", "Normal")}</h1>
+    <p>${word("Атака", "Attack")} ${stats.attack} · ${word("Стена", "Wall")} ${stats.hp} HP · ${word("Волны", "Waves")} ${c.waves}</p>
+    <div class="spellsHome">${c.skills.map((i) => `<a href="#${en ? "en" : "skill"}/${i}" aria-label="${word(tree(i).ru, tree(i).en)}">${drawing(i)}<b>${c.levels[i] ?? c.level}</b></a>`).join("")}</div>
+    <div class="tokens"><a class="btn" href="#lab">${word("Начать бой", "Battle")} →</a><a href="#profiles">${word("Мой профиль", "My profile")}</a></div></div><img src="assets/mage.svg" alt=""></section>
+    <label class="findAll">${icon("search")}<input type="search" id="global" placeholder="${word("Навык, улучшение, камень или раздел", "Skill, card, gem or tool")}" aria-label="${word("Поиск по сайту", "Search")}"></label>
+    ${en ? "<p>Home and skill summaries are available in English. Other tools use Russian.</p>" : ""}
+    <div class="launchGrid" id="launchpad"></div>`;
+      const field = root.querySelector("#global"),
+        grid = root.querySelector("#launchpad");
+      (field.oninput = () => {
+        const keys = text(field.value.trim()).split(/\s+/);
+        const hits = entries.filter(([, ...s]) =>
+          keys.every((k) => text(s.join(" ")).includes(k)),
+        );
+        grid.innerHTML = keys[0]
+          ? `<section><h2>${word("Найдено", "Results")} · ${hits.length}</h2>${tiles(hits)}</section>`
+          : groups
+              .map(
+                ([name, items], i) =>
+                  `<section><h2>${icon(["lab", "atlas", "gems", "calc", "bookmark"][i])}${name}</h2>${tiles(items)}</section>`,
+              )
+              .join("");
+      })();
+    },
+  ];
   // MORE
   return api;
 })();
