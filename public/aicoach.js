@@ -1721,6 +1721,8 @@ const AICoach = (() => {
     const { config, path, problems, observed } = confirmed(
       {
         ...r.c,
+        ...(!r.c.hm ? { slots: 4, limit: 4, reduction: 20 } : {}),
+        ...r.rules,
         ...(stage && stage <= 100 ? { stage } : {}),
         hm: r.mode ? r.mode === 2 : r.c.hm,
         normalOnly: r.mode === 1,
@@ -1793,6 +1795,20 @@ const AICoach = (() => {
             "».",
         );
     }
+    const foes = [
+      ...new Set(
+        [
+          foe,
+          ...(r.extra || []),
+          ...r.notes
+            .filter((n) => n.at >= r.start && n.at <= r.start + r.len)
+            .map((n) => n.foe),
+        ].filter((id) => Sim.monsters[id - 1]),
+      ),
+    ];
+    const threats = foes.map((id) => enemyRisk(id, config));
+    for (const risk of threats)
+      if (risk.id !== foe && risk.bad.length) tips.push(risk.text);
     if (!r.outcome)
       tips.push(
         "Исход боя не указан. Конец ролика может не совпадать с концом боя.",
@@ -1819,6 +1835,7 @@ const AICoach = (() => {
       peak,
       foe,
       bad,
+      threats,
       findings,
       tips,
       scenario,
@@ -1986,7 +2003,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 44.0 · " + title,
+      "Doodle AI Coach 45.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2003,6 +2020,8 @@ const AICoach = (() => {
       "",
       ...quality(r),
       ...d.findings,
+      ...d.threats.map((x) => x.text),
+      ...(d.config.hm ? [ruleText(d.config)] : []),
       ...d.problems,
       ...d.tips,
       "",
@@ -2070,7 +2089,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 44.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 45.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2090,7 +2109,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-44.0.txt",
+            "Doodle-Coach-45.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -2378,6 +2397,96 @@ const AICoach = (() => {
     });
   }
   Object.assign(api, { route });
+
+  function enemyRisk(id, c) {
+    const t = Sim.traits(id),
+      m = Sim.monsters[id - 1];
+    const bad = c.skills.filter((i) => t.blocked.includes(i));
+    const effects = t.immune.map(
+      (x) =>
+        ({ FREEZE: "заморозка", PUSH: "отталкивание", STUN: "оглушение" })[x] ||
+        x,
+    );
+    if (t.burnProof) effects.push("горение");
+    const text = [
+      t.name,
+      m[3],
+      bad.length ? "Риск для навыков · " + bad.map(spell).join(", ") : "",
+      effects.length ? "В модели не действует · " + effects.join(", ") : "",
+      m[5].length ? "Проверить · " + m[5].map(spell).join(", ") : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return { id, bad, effects, text };
+  }
+  function ruleText(c) {
+    return (
+      "ХМ · слотов " +
+      c.slots +
+      ", улучшений " +
+      c.limit +
+      ", снижение урона " +
+      c.reduction +
+      "%"
+    );
+  }
+  stages.push({
+    render(r) {
+      const {
+        $,
+        diagnosis: { config: c, threats },
+      } = r;
+      $("Review").insertAdjacentHTML(
+        "beforeend",
+        `<details id="aiRisks" ${r.risksOpen ? "open" : ""}><summary>Противники и ограничения · ${threats.length}</summary>
+      <p>Учитываются ручные отметки в отрывке и подтверждённые цели. Для сравнения замен выберите главного противника выше.</p>
+      <div class="fields"><select aria-label="Ещё один противник" id="aiAnother">${options(["Выберите цель", ...Sim.monsters.map((x) => x[0])], 0)}</select><button id="aiInclude">Добавить</button></div>
+      ${threats.map((x) => `<p>${x.text} <small>Сообщество · ${Sim.monsters[x.id - 1][7]}</small> ${r.extra?.includes(x.id) ? `<button data-remove="${x.id}">Убрать</button>` : ""}</p>`).join("")}
+      ${
+        c.hm
+          ? `<form id="aiLimits"><p>Условия модели ХМ. Проверьте значения для своего этапа.</p><div class="fields">${[
+              ["slots", "Слоты", 1, 5],
+              ["limit", "Улучшения", 0, 19],
+              ["reduction", "Снижение урона, %", 0, 85],
+            ]
+              .map(
+                ([k, title, min, max]) =>
+                  `<label>${title}<input required type="number" min="${min}" max="${max}" name="${k}" value="${c[k]}"></label>`,
+              )
+              .join("")}</div><button>Применить ХМ</button></form>`
+          : ""
+      }</details>`,
+      );
+      const refresh = () => {
+        r.risksOpen = true;
+        r.render();
+      };
+      $("Include").onclick = () => {
+        const id = +$("Another").value;
+        if (!id || threats.some((x) => x.id === id)) return;
+        r.extra = [...(r.extra || []), id];
+        refresh();
+      };
+      $("Risks")
+        .querySelectorAll("[data-remove]")
+        .forEach(
+          (b) =>
+            (b.onclick = () => {
+              r.extra = r.extra.filter((i) => i !== +b.dataset.remove);
+              refresh();
+            }),
+        );
+      if ($("Limits"))
+        $("Limits").onsubmit = (e) => {
+          e.preventDefault();
+          r.rules = Object.fromEntries(
+            [...new FormData(e.target)].map(([k, v]) => [k, +v]),
+          );
+          refresh();
+        };
+    },
+  });
+  Object.assign(api, { enemyRisk });
   // MORE
   return api;
 })();

@@ -142,3 +142,11 @@ with sync_playwright() as pw:
     page.click("#aiRestore")
     assert page.locator("#aiRestore").is_hidden()
     assert not errors,errors
+
+    page.click("#aiRisks summary")
+    page.select_option("#aiAnother","4")
+    page.click("#aiInclude")
+    assert "Ледяной голем" in page.inner_text("#aiRisks p:nth-of-type(2)")
+    page.fill("#aiLimits [name=limit]","3")
+    page.click("#aiLimits button")
+    assert page.input_value("#aiLimits [name=limit]")=="3"

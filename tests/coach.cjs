@@ -222,3 +222,9 @@ assert.equal(A.sceneText("Stage 10").mode, 0);
   );
   assert.equal(cards[1].key, undefined);
 }
+
+assert.deepEqual(
+  A.enemyRisk(4, Sim.config({ skills: [10, 5, 13] })).bad,
+  [10, 13],
+);
+assert.ok(A.enemyRisk(6, Sim.config()).effects.includes("оглушение"));
