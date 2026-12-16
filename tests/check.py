@@ -195,6 +195,13 @@ def check_offline(page, base):
     page.click('g[data-card="23,4"]')
     expect(page.locator('#detail')).to_contain_text('Знака прибавки нет')
     assert page.locator('[download="blizzard.svg"]').get_attribute('href').startswith('data:image/svg+xml')
+    page.click('nav a[href="#gems"]')
+    page.fill('#gemQuery','№81')
+    page.select_option('[data-option=slot]','2')
+    page.select_option('[data-option=rank]','2')
+    page.click('[data-act^=try]')
+    page.click('[data-act=applyTry]')
+    expect(page.locator('[data-slot="2"][open] summary')).to_contain_text('Глубокая заморозка')
     assert not errors, errors
     print('Passed standalone guide checks')
 

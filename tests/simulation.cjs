@@ -165,3 +165,38 @@ assert(
 console.log(
   "Gem catalogue, slot restrictions, rank gaps and combat effects passed",
 );
+// Exercise each supported effect on a compatible build. Do not silently
+// offer an equippable item that is ignored by the actual battle loop.
+for (const [id, g] of book.items.entries()) {
+  if (!g) continue;
+  const slot = g.parts?.[0] ?? 0;
+  const c = {
+    gear: book.slots.map((_, i) => ({ gem: slot === i ? id : 0, rank: 2 })),
+    crit: 50,
+  };
+  const skills = g.skill
+    ? [g.skill]
+    : {
+        bolt: [1, 3],
+        wind: [2, 7],
+        laser: [11, 14],
+        debuff: [13, 11, 14],
+        ignore: [13, 11, 14],
+      }[g.key] || [10, 15, 13];
+  let found = false;
+  for (let i = 0; i < 32 && !found; i++) {
+    const p = {
+      ...c,
+      seed: 42 + i,
+      skills,
+      stage: (i % 16) + 5,
+      waves: 6,
+      attack: 30 + (i % 6) * 12,
+      target: (i % 6) - 1,
+    };
+    const a = Sim.run(p),
+      b = Sim.run({ ...p, gear: [] });
+    if (JSON.stringify(a) !== JSON.stringify(b)) found = true;
+  }
+  assert(found, "No effect in simulated battles for " + g.key);
+}
