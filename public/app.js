@@ -512,17 +512,17 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="files/DoodleLab-${suffix.endsWith(".apk") ? "10.0" : "14.0"}-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-15.0-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 10.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 15.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
  <p>На телефоне можно установить сайт из меню браузера. После первой загрузки и завершения кеширования лаборатория работает без интернета.</p></section>
  <section class="sheet"><h2>Схемы и описания</h2>${file("diagrams.pdf", "Все схемы · PDF")}${file("PNG.zip", `${allTrees.length} изображений · ZIP`)}${file("guide.html", "Офлайн-справочник · HTML")}</section>
- <section class="sheet"><h2>Проверка файлов</h2><p>Сравните контрольную сумму скачанного файла со значением из списка.</p><a href="files/SHA256SUMS">Суммы SHA-256 ↗</a></section></div>`;
+ <section class="sheet"><h2>Проверка файлов</h2><p>Сравните контрольную сумму скачанного файла со значением из списка.</p><a href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/SHA256SUMS">Суммы SHA-256 ↗</a></section></div>`;
 }
 
 const evidence = {
@@ -537,7 +537,7 @@ const evidence = {
   unknown: "Только название и связи",
 };
 function badge(n) {
-  return `<span class="badge ${n.status}">${evidence[n.status]}${n.needsCheck && n.status === "community" ? " · требуется проверка" : ""}</span>`;
+  return `<span class="badge ${n.status} ${n.needsCheck ? "unclear" : ""}">${evidence[n.status]}${n.needsCheck && n.status === "community" ? " · требуется проверка" : ""}</span>`;
 }
 function references(...keys) {
   return `<div class="refs">${[...new Set(keys)]
@@ -589,6 +589,9 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>15.0 · Сообщество</h2><p><a href="#community">Публикации и голосование</a> через GitHub. <a href="#calibrate">Сверка</a> принимает текст или скриншот с результатом.</p>
+    <p>14.0 · <a href="#economy">Календарь</a> на неделю и месяц. 13.0 · <a href="#mission">Рекомендации</a> с контролем бюджета.</p></section>
+    <section class="sheet"><h2>10.1–11.0 · Маг и противники</h2><a href="#profiles">Профили</a> · <a href="#jewels">Проверка камней</a> · <a href="#bestiary">19 профилей противников</a></section>
     <section class="sheet"><h2>12.0 · Повтор и графики</h2><p>Разбор прорывов стены и переход к опасной волне. <a href="#lab">Бой 3.0</a></p></section><section class="sheet"><h2>10.0 · Бой с траекториями</h2><p>Включите «Бой 2.0» на <a href="#lab">экране боя</a>. Доступны снаряды, пробивание, переходы цепи, взрывы и периодический урон. Геометрия и скорости экспериментальные. В <a href="#analysis">анализе</a> доступны серии до 10 000 боёв на вариант. Для сравнения с записями используйте <a href="#calibrate">сверку</a>.</p><p><a href="#en">English skill atlas</a> · Все 23 ветки с кратким описанием эффектов и указанием источников.</p></section>
 <section class="sheet"><h2>Изменения в игре</h2><p>Только опубликованные исправления из источников атласа. Номер версии игры не установлен.</p>
 ${Object.entries(catalog.sources)
@@ -691,8 +694,8 @@ function route() {
   current = next;
   window.scrollTo(0, 0);
   pages[active]();
-  if (!Object.hasOwn(Toolkit.pages, active))
-    main.insertAdjacentHTML("afterbegin", Toolkit.menu(active));
+  $("#tools").innerHTML = Toolkit.menu(active);
+  $("#sourcesBar").replaceChildren();
   $("#correction").href =
     "https://github.com/konovar68/doodle-lab-site/issues/new?body=" +
     encodeURIComponent(
@@ -701,6 +704,68 @@ function route() {
         (active === "skill" ? " " + t.ru + " / " + (id || "") : "") +
         "\nЧто исправить\n\nВерсия игры и источник (можно прикрепить скриншот)\n",
     );
+  if (active !== "en") {
+    const label = [
+      "lab",
+      "growth",
+      "hero",
+      "advisor",
+      "analysis",
+      "calibrate",
+      "stages",
+      "mission",
+      "workshop",
+      "jewels",
+      "buildpath",
+      "calc",
+    ].includes(active)
+      ? "model"
+      : ["profiles", "scan", "inventory"].includes(active)
+        ? "personal"
+        : [
+              "community",
+              "bestiary",
+              "library",
+              "pupils",
+              "equipment",
+              "gems",
+              "economy",
+              "upgrade",
+            ].includes(active)
+          ? "community"
+          : null;
+    const hint = {
+      model:
+        "Результаты зависят от параметров симуляции. Вероятность победы в игре не установлена.",
+      personal:
+        "Изображения обрабатываются на устройстве. Проверьте числа перед применением.",
+      community:
+        "Учитывайте версию игры и дату источника. Прогнозы получены на модели Doodle Lab.",
+    };
+    const names = {
+      model: "Экспериментальная модель",
+      personal: "Личные данные",
+      community: "Материалы игроков и расчёты",
+    };
+    const intro = label
+      ? `<span class="badge ${label}">${names[label]}</span> · ${hint[label]}`
+      : "Сведения приведены по источникам разной точности.";
+    $("#sourcesBar").insertAdjacentHTML(
+      "beforeend",
+      `<details class="proof"><summary>Источники и точность</summary><p>${intro}</p>
+    <div class="tokens">${[
+      ["screen", "Снимок игры"],
+      ["video", "Видео"],
+      ["community", "Сообщество"],
+      ["model", "Расчёт"],
+      ["unclear", "Требует проверки"],
+      ["unknown", "Нет точных данных"],
+    ]
+      .map(([k, t]) => `<span class="badge ${k}">${t}</span>`)
+      .join("")}</div>
+    <a href="#updates">Источники и история исправлений</a> · <a href="#community">Предложить скриншот</a></details>`,
+    );
+  }
   document.title = $("h1").textContent + " · Doodle Lab";
 }
 document.addEventListener("keydown", (e) => {

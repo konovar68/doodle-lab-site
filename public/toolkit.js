@@ -12,18 +12,31 @@ const Toolkit = (() => {
   function menu(active) {
     if (active === "en")
       return '<div class="tokens"><a href="#atlas">RU · Атлас</a><a href="#en">EN · Skill atlas</a></div>';
+    const tools = {
+      profiles: pages.profiles,
+      scan: ["Импорт"],
+      economy: pages.economy,
+      buildpath: pages.buildpath,
+      jewels: pages.jewels,
+      workshop: pages.workshop,
+      mission: pages.mission,
+      bestiary: ["Бестиарий"],
+      calibrate: ["Сверка"],
+      library: pages.library,
+      community: pages.community,
+      en: pages.en,
+    };
     return `<nav class="toolnav" aria-label="Инструменты">${Object.entries(
-      pages,
+      tools,
     )
       .map(
         ([k, [name]]) =>
           `<a href="#${k}" ${active === k ? 'aria-current="page"' : ""}>${name}</a>`,
       )
-      .join("")}<a href="#bestiary">Бестиарий</a></nav>`;
+      .join("")}</nav>`;
   }
   function show(k, key, card) {
-    main.innerHTML =
-      menu(k) + '<section class="studio" id="workbench"></section>';
+    main.innerHTML = '<section class="studio" id="workbench"></section>';
     pages[k][1]($("#workbench"), Lab.context(), +key, +card);
   }
   const tree = (i) => Sim.trees[i - 1];

@@ -641,3 +641,48 @@ assert.equal(week.balance.books, 4);
 assert.equal(week.log.find((x) => x.id === "s1").day, 5);
 assert.equal(journey.agenda(rookie, { s1: 2 }, {}, {}, 30).deficit.shards, 150);
 assert.throws(() => journey.agenda(rookie, { s16: 31 }, {}, {}, 30));
+
+const draft = journey.draft(records[0].c, records[0]);
+assert(!draft.body.includes(records[0].source));
+const issue = {
+  title: "[DL15] example",
+  body: draft.body,
+  number: 4,
+  reactions: { "+1": 9, "-1": 1 },
+};
+const post = journey.readPost(issue);
+assert.deepEqual(post.build, records[0].c);
+assert.equal(post.observation.wall, records[0].wall);
+assert.equal(
+  journey.readPost({
+    ...issue,
+    body: draft.body.replace("DL15-RESULT ", "DL15-RESULT X"),
+  }),
+  null,
+);
+assert.equal(
+  journey.readPost({
+    ...issue,
+    body: draft.body.replace("konovar68.", "example."),
+  }),
+  null,
+);
+assert.equal(journey.readPost({ ...issue, pull_request: {} }), null);
+assert.equal(journey.ranked([post], post.build.stage, "", true).length, 1);
+assert.equal(journey.ranked([post], post.build.stage + 1, "", false).length, 0);
+assert.equal(
+  journey.ranked([{ ...post, id: 99, down: 55 }, post], 0, "", false)[0].id,
+  4,
+);
+console.log(
+  "Profiles, inventory, battle data, calendar and GitHub imports passed",
+);
+assert.deepEqual(journey.results("Time 00:59\nУбито 20\nСтена 67,5%"), {
+  wall: 67.5,
+  kills: 20,
+  seconds: 59,
+});
+assert.deepEqual(
+  journey.results("Время 00:60\nУбито 10\nУбито 15\nСтена 102%"),
+  {},
+);

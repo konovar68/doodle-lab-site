@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 14.0</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 15.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -1222,6 +1222,9 @@ const Lab = (() => {
     <p>Пробитие уменьшает положительное сопротивление до нуля. Обход иммунитета влияет только на контроль. У босса длительность умножается на указанный процент, ноль отключает контроль. Срез ХМ и сопротивление перемножаются. Итог округляется до ближайшего целого. Щит поглощает попадание целиком.</p></details></section>
     <section class="sheet"><h2>Сверить бой</h2><p>Сначала настройте <a href="#lab">этап</a> и <a href="#hero">героя</a> по записи. Сейчас этап ${c.stage} · ${c.waves} волн · seed ${c.seed}. Первая карта выбирается автоматически.</p>
     <div class="stat">Прогноз<b>${Math.round((100 * demo.wall) / demo.maxWall)}% стены · ${demo.kills} уб. · ${demo.tick / 10} с</b></div>
+    <details id="scanReport"><summary>Распознать итог боя</summary>
+    <p>Одна строка на показатель. Например, «Стена 75%», «Убито 108», «Время 02:45». Повторы с разными значениями будут пропущены.</p>
+    ${scanBox()}<button id="analyzeReport">Заполнить пустые поля</button><p id="scanNote" role="status"></p></details>
     <form id="record">
     <label>Ссылка или уникальный код боя<input name="source" required maxlength="180"></label>
     <div class="fields"><label>Версия игры<input name="version" required maxlength="40"></label><label>Дата боя<input type="date" name="date" required></label>
@@ -1234,7 +1237,7 @@ const Lab = (() => {
     <div><section class="sheet"><h2>Бои из прохождений</h2>
     <label>Этап и навыки<select id="reference">${Sim.samples.map((v) => `<option value="${v.stage}">ХМ ${v.stage} · ${tree(v.skills[0]).ru} и ещё ${v.skills.length - 1}</option>`).join("")}</select></label>
     <div id="reference-result" aria-live="polite"></div></section>
-    <section class="sheet"><h2>Журнал · ${rows.length}/30</h2>
+    <section class="sheet"><h2>Журнал · ${rows.length}/30</h2><a href="#community">Поделиться прохождением →</a>
     <p>Для подбора коэффициента нужны минимум два боя и ещё один для проверки. Последняя добавленная запись остаётся контрольной.</p>
     ${btn("fit", "Подобрать урон", "btn")}<div id="validation" role="status"></div>
     <small>Ошибка — среднее из абсолютной разницы долей HP и относительных ошибок по времени и убийствам. Для нуля убийств делитель равен 1. Меньше — лучше. Подбор от 60 до 140% с шагом 10 и уточнением вокруг лучшего значения с шагом 1.</small>
@@ -1247,6 +1250,7 @@ const Lab = (() => {
         const r = Sim.observation(v);
         return `<details><summary>${esc(v.source)} · ${loss(r.loss)}</summary><small>${esc(v.version)} · ${esc(v.date)} · этап ${v.c.stage} · урон ${v.c.scale}%</small>
       <p>Запись · ${v.wall}% стены · ${v.kills} уб. · ${v.seconds} с</p><p>Модель · ${r.wall.toFixed(1)}% стены · ${r.kills} уб. · ${r.seconds} с</p>
+      <p>Отклонение модели · ${(r.wall - v.wall).toFixed(1)} п. п. стены · ${r.kills - v.kills} убито · ${(r.seconds - v.seconds).toFixed(1)} с</p>
       ${btn("restore" + index, "Повторить")} ${btn("forget" + index, "Удалить")}</details>`;
       })
       .join("")}
@@ -1264,6 +1268,18 @@ const Lab = (() => {
         $("#message").scrollIntoView();
       }
     }
+    $("#analyzeReport").onclick = () => {
+      let count = 0;
+      for (const [k, v] of Object.entries(Journey.results($("#scan").value))) {
+        const f = $("#record").elements.namedItem(k);
+        if (!f.value) {
+          f.value = v;
+          count++;
+        }
+      }
+      $("#scanNote").textContent =
+        `Заполнено полей · ${count}. Сверьте значения с игрой, укажите версию, дату и источник.`;
+    };
     $("#record").onsubmit = (e) => {
       e.preventDefault();
       const v = Object.fromEntries(new FormData(e.target));

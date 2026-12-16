@@ -2,6 +2,7 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
+import re
 import shutil
 import threading
 from playwright.sync_api import sync_playwright, expect
@@ -264,7 +265,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-14.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-15.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -663,6 +664,27 @@ def check_journey(page, base):
     page.click('#roi')
     expect(page.locator('#yields article').first).to_contain_text('DPS',timeout=20000)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.goto(base+'#community')
+    expect(page.locator('#draftPost')).to_have_value(re.compile('.*#hero/',re.S))
+    assert page.get_attribute('#sendPost','href').startswith('https://github.com/konovar68/doodle-lab-site/issues/new?')
+    example=page.evaluate("""() => Journey.draft(Lab.context().c,{date:'2024-06-05',version:'<img src=x>',wall:10,kills:50,seconds:40}).body""")
+    page.route('https://api.github.com/**',lambda route:route.fulfill(json=[dict(title='[DL15] тест',number=91,body=example,comments=5,user=dict(login='<b>!!!</b>'),reactions={'+1':3})]))
+    page.click('#loadBoard')
+    expect(page.locator('#board')).to_contain_text('3 голосов')
+    expect(page.locator('#board img')).to_have_count(0)
+    page.check('#realOnly')
+    page.click('[data-journal]')
+    expect(page.locator('#board')).to_contain_text('Запись добавлена')
+    page.fill('#rankStage','99')
+    expect(page.locator('#board article')).to_have_count(0)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.goto(base+'#calibrate')
+    page.click('#scanReport summary')
+    page.fill('#scan','Стена 72%\nУбито 120\nTime 03:04')
+    page.click('#analyzeReport')
+    expect(page.locator('#record [name=seconds]')).to_have_value('184')
+    expect(page.locator('#record [name=wall]')).to_have_value('72')
+    expect(page.locator('#record [name=kills]')).to_have_value('120')
     # JOURNEY
     page.close()
 

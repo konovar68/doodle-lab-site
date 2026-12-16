@@ -2058,3 +2058,19 @@ footer > div + div {
 #trend small{font-size:12px;background:transparent;color:#ced5eb}
 #trend button{background:#303958;color:#fff;border-color:#485478;font-size:12px}
 #trend #perSec{color:#c9b8ff}#trend #held{color:#67efca}
+.proof{margin:14px 0;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface,white);font-size:14px}
+.proof summary{cursor:pointer;font-weight:800}
+.proof p{padding:10px 0}
+.badge.screen{background:#d6fae8;color:#105e44}
+.badge.video{background:#dcecff;color:#144e93}
+.badge.community,.badge.scheme{background:#fff0bd;color:#705312}
+.badge.model{background:#ffe5cf;color:#983f10}
+.badge.alias,.badge.stage,.badge.unclear{background:#ffe1e7;color:#9e1d3d}
+.badge.name,.badge.unknown,.badge.personal{background:#ececf4;color:#4b4d61}
+#workbench .sheet select{width:100%;min-width:0}
+#workbench .sheet a.btn{display:inline-flex;white-space:normal;max-width:100%}
+#workbench .sheet .switcher{flex-wrap:wrap}
+#workbench .sheet .switcher button{flex-shrink:1}
+#workbench h1{overflow-wrap:anywhere}
+#tools .toolnav{margin-bottom:0}
+@media(max-width:600px){#tools .toolnav{grid-template-columns:repeat(3,minmax(0,1fr))}}

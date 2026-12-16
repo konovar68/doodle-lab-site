@@ -2,7 +2,8 @@
 // Imports are projected onto known fields before reaching either storage or HTML.
 const Journey = (() => {
   const pages = {
-    economy: ["Развитие", economy],
+    community: ["Сообщество", community],
+    economy: ["Календарь", economy],
     jewels: ["Подбор камней", jewels],
     profiles: ["Профили", profiles],
   };
@@ -571,6 +572,308 @@ const Journey = (() => {
           .join("") || "Нет шагов для этого ресурса в текущем билде.";
     };
   }
+
+  const forum = "https://github.com/konovar68/doodle-lab-site/issues";
+  const site = "https://konovar68.github.io/doodle-lab-site/";
+  function draft(c, battle) {
+    const code = Planner.encode(c);
+    const label =
+      (c.hm ? "ХМ" : "Этап") +
+      " " +
+      c.stage +
+      " · " +
+      c.skills.map(title).join(", ");
+    const metric = battle
+      ? {
+          date: battle.date,
+          version: battle.version,
+          wall: battle.wall,
+          kills: battle.kills,
+          seconds: battle.seconds,
+        }
+      : null;
+    const body = `${label}
+
+${site}#hero/${code}
+
+${
+  metric
+    ? `Итог из журнала · стена ${metric.wall}% · убито ${metric.kills} · ${metric.seconds} с
+DL15-RESULT ${JSON.stringify(metric)}
+`
+    : ""
+}
+Добавьте описание и при желании приложите скриншот без личных данных. Сохраните ссылку на билд и строку результата.`;
+    return {
+      body,
+      url:
+        forum +
+        "/new?title=" +
+        encodeURIComponent("[DL15] " + label) +
+        "&body=" +
+        encodeURIComponent(body),
+    };
+  }
+  function readPost(x) {
+    if (
+      !x ||
+      !Number.isSafeInteger(x.number) ||
+      x.number < 1 ||
+      x.pull_request ||
+      typeof x.body !== "string" ||
+      !x.title?.startsWith?.("[DL15]")
+    )
+      return null;
+    const lines = x.body.split(/\r?\n/);
+    const prefix = site + "#hero/";
+    const code = lines
+      .find((l) => l.startsWith(prefix))
+      ?.slice(prefix.length)
+      .trim();
+    if (!code || !/^[a-zA-Z0-9_-]+$/.test(code)) return null;
+    const build = Planner.decode(code);
+    if (!build || Planner.encode(build) !== code) return null;
+    const href = forum + "/" + x.number;
+    let observation = null;
+    const raw = lines.find((l) => l.startsWith("DL15-RESULT "));
+    if (raw) {
+      try {
+        const data = JSON.parse(raw.slice(12));
+        if (
+          typeof data.date !== "string" ||
+          new Date(data.date).toISOString().slice(0, 10) !== data.date
+        )
+          return null;
+        [observation] = Sim.records([{ ...data, c: build, source: href }]);
+      } catch {
+        return null;
+      }
+    }
+    const int = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0);
+    return {
+      id: x.number,
+      href,
+      author: String(x.user?.login || "Игрок").slice(0, 50),
+      build,
+      code,
+      observation,
+      comments: int(x.comments),
+      up: int(x.reactions?.["+1"]),
+      down: int(x.reactions?.["-1"]),
+      reviewed:
+        Array.isArray(x.labels) &&
+        x.labels.some((l) => l?.name === "dl-reviewed"),
+    };
+  }
+  function ranked(posts, stage, mode, only) {
+    return posts
+      .filter(
+        (x) =>
+          (!stage || x.build.stage === stage) &&
+          (mode === "" || +mode === +x.build.hm) &&
+          (!only || x.observation),
+      )
+      .sort(
+        (a, b) =>
+          b.up - b.down - (a.up - a.down) ||
+          b.comments - a.comments ||
+          b.id - a.id,
+      );
+  }
+  function community(root, { c, read, save, esc, onStop }) {
+    const offline = document.documentElement.hasAttribute("data-offline");
+    const q = (id) => root.querySelector("#" + id);
+    let records = [];
+    try {
+      records = Sim.records(read("records", []));
+    } catch {}
+    const list = read("builds", []);
+    const all = [
+      ["Текущий", c],
+      ...(Array.isArray(list) ? list : [])
+        .filter((v) => v?.c && typeof v.name === "string")
+        .slice(0, 12)
+        .map((v) => [v.name, Sim.config(v.c)]),
+      ...records.map((v, i) => [
+        "Бой " + (i + 1) + " · " + v.date + " · этап " + v.c.stage,
+        v.c,
+        v,
+      ]),
+    ];
+    root.innerHTML =
+      heading(
+        "Сообщество Doodle Lab",
+        "Билды и прохождения игроков. Рейтинг зависит от голосов сообщества. Прогнозы симулятора приводятся отдельно.",
+      ) +
+      `
+ <div class="tokens"><a href="#library">Билды из источников</a><a href="#calibrate">Журнал боёв</a><a href="#updates">История изменений</a><a href="${forum}">Обсуждения GitHub ↗</a></div>
+ <div class="labgrid"><section class="sheet"><h2>Поделиться</h2>
+ <label>Билд или запись боя<select id="choosePost">${all.map(([name], i) => `<option value="${i}">${esc(name)}</option>`).join("")}</select></label>
+ <div id="previewPost"></div>
+ <p>Публикации видны всем. В ссылке есть уровни, экипировка, ученики, настройки боя и модели. В запись также входят дата, версия и итог. Название профиля, код источника и баланс не передаются.</p>
+ <details><summary>Посмотреть текст</summary><textarea rows="7" readonly id="draftPost"></textarea></details>
+ <a class="btn" rel="noreferrer" id="sendPost">Открыть черновик в GitHub ↗</a>
+ <p>Проверьте текст, при желании прикрепите снимок игры и опубликуйте через свой аккаунт. Не прикладывайте код резервной копии. Для оценки используйте 👍 или 👎 у первой записи в обсуждении.</p>
+ <a id="evidencePost" href="${forum}/new?title=${encodeURIComponent("Проверка данных по скриншоту")}&body=${encodeURIComponent("Навык или противник, этап и режим\n\nНаблюдаемое значение и порядок выбора\n\nВерсия и дата игры\n\nПриложите снимок без персональных данных.")}" rel="noreferrer">Предложить исправление со скриншотом ↗</a>
+ </section><section class="sheet"><h2>Рейтинг билдов</h2>
+ <div class="fields"><label>Этап<input type="number" id="rankStage" min="1" max="100" placeholder="Все"></label><label>Режим<select id="rankMode"><option value="">Все</option><option value="0">Обычный</option><option value="1">ХМ</option></select></label></div>
+ <label class="inline"><input type="checkbox" id="realOnly">Только с результатом боя</label>
+ <p>Сортировка по разности голосов, затем по числу комментариев. Учитываются загруженные открытые публикации. Проверяйте версию и доказательства по ссылке.</p>
+ ${offline ? `<a href="${site}#community">Открыть свежий рейтинг в браузере ↗</a>` : `<button class="btn" id="loadBoard">Загрузить из GitHub</button><button id="older" hidden>Ещё</button>`}
+ <p role="status" id="sync"></p><div id="board"></div></section></div>
+ <section class="sheet"><h2>Прохождения из открытых источников</h2><p>Две записи с итогами. Полная экипировка неизвестна, они не участвуют в подборе коэффициента урона.</p>
+ ${Sim.samples.map((v) => `<article class="entry"><h3>ХМ ${v.stage} · ${v.seconds} с</h3><p>${v.skills.map(title).join(" · ")}</p><a href="https://www.reddit.com/r/Doodle_Magic/comments/${v.post}/">Видео · ${v.date} ↗</a></article>`).join("")}
+ <a href="#calibrate">Сравнить с моделью →</a></section>`;
+    function preview() {
+      const [, build, row] = all[+q("choosePost").value],
+        d = draft(build, row);
+      q("previewPost").innerHTML =
+        `<h3>${build.hm ? "ХМ" : "Этап"} ${build.stage}</h3><p>${build.skills.map(title).join(" · ")}</p><a href="#hero/${Planner.encode(build)}">Проверить настройки</a>`;
+      q("draftPost").value = d.body;
+      q("sendPost").href = d.url;
+    }
+    q("choosePost").onchange = preview;
+    preview();
+    if (offline) return;
+    let cursor = 1,
+      posts = [],
+      controller;
+    onStop(() => controller?.abort());
+    function display() {
+      const board = q("board");
+      if (!q("rankStage").checkValidity()) {
+        board.textContent = "Этап от 1 до 100";
+        return;
+      }
+      const visible = ranked(
+        posts,
+        +q("rankStage").value,
+        q("rankMode").value,
+        q("realOnly").checked,
+      );
+      board.innerHTML =
+        visible
+          .map((x, i) => {
+            const b = x.build,
+              v = x.observation,
+              sim = v && Sim.observation(v);
+            return `<article class="entry"><small>№${i + 1} · ${esc(x.author)} · ${x.reviewed ? "Проверено редактором" : "Сообщение игрока"}</small>
+ <h3>${b.hm ? "ХМ" : "Этап"} ${b.stage} · ${x.up - x.down} голосов</h3><p>${b.skills.map(title).join(" · ")}</p>
+ ${
+   v
+     ? `<p>Игра · ${esc(v.version)} · ${esc(v.date)}<br>${v.wall}% стены · ${v.kills} убито · ${v.seconds} с</p>
+ <p>Модель · ${sim.wall.toFixed(1)}% стены · ${sim.kills} убито · ${sim.seconds.toFixed(1)} с</p>
+ <p>Разница · ${(sim.wall - v.wall).toFixed(1)} п. п. · ${sim.kills - v.kills} убито · ${(sim.seconds - v.seconds).toFixed(1)} с</p>
+ <button data-journal="${x.id}">Добавить в журнал сверки</button><small role="status"></small>`
+     : ""
+ }
+ <p><a href="#hero/${x.code}">Сравнить билд</a></p><a href="${x.href}" rel="noreferrer">Оценить и обсудить · ${x.comments} ↗</a></article>`;
+          })
+          .join("") ||
+        "Пока нет публикаций с такими параметрами. Примеры прохождений есть ниже.";
+    }
+    for (const id of ["rankStage", "rankMode", "realOnly"])
+      q(id).oninput = display;
+    q("board").onclick = (e) => {
+      const b = e.target.closest("[data-journal]");
+      if (!b) return;
+      const item = posts.find((x) => x.id === +b.dataset.journal);
+      try {
+        const next = Sim.records([
+          ...Sim.records(read("records", [])),
+          item.observation,
+        ]);
+        if (!save("records", next)) throw Error("Недостаточно места");
+        b.nextElementSibling.textContent =
+          "Запись добавлена. Проверьте источник перед калибровкой.";
+        b.disabled = true;
+      } catch (error) {
+        b.nextElementSibling.textContent = error.message;
+      }
+    };
+    async function sync(page) {
+      const load = q("loadBoard"),
+        more = q("older"),
+        status = q("sync");
+      load.disabled = more.disabled = true;
+      controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 15000);
+      status.textContent = "Загружаем открытые публикации…";
+      try {
+        const response = await fetch(
+          "https://api.github.com/repos/konovar68/doodle-lab-site/issues?state=open&per_page=30&page=" +
+            page,
+          {
+            signal: controller.signal,
+            credentials: "omit",
+            referrerPolicy: "no-referrer",
+            cache: "no-store",
+          },
+        );
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (!Array.isArray(data) || !root.isConnected) return;
+        const indexed = new Map(
+          (page === 1 ? [] : posts).map((p) => [p.id, p]),
+        );
+        for (const item of data) {
+          const p = readPost(item);
+          if (p) indexed.set(p.id, p);
+        }
+        posts = [...indexed.values()];
+        cursor = page + 1;
+        more.hidden = data.length < 30;
+        status.textContent = "Загружено билдов · " + posts.length;
+        display();
+      } catch {
+        status.textContent =
+          "GitHub не ответил или временно ограничил запросы. Откройте обсуждения по ссылке выше.";
+      } finally {
+        clearTimeout(t);
+        load.disabled = more.disabled = false;
+      }
+    }
+    q("loadBoard").onclick = () => sync(1);
+    q("older").onclick = () => sync(cursor);
+  }
   // MODULES
-  return { pages, clean, spare, agenda, milestones };
+  function results(text) {
+    const found = {};
+    const note = (k, v) => {
+      found[k] = k in found && found[k] !== v ? null : v;
+    };
+    for (const line of text.slice(0, 6000).split(/\r?\n/)) {
+      const t = line.trim().toLowerCase().replace(",", ".");
+      const wall = t.match(
+        /^(?:стена|здоровье стены|wall|rampart)(?: hp)?[ :]+(\d{1,3}(?:\.\d)?)\s*%$/,
+      );
+      const kills = t.match(
+        /^(?:убито|убийства|kills|enemies killed)[ :]+(\d{1,6})$/,
+      );
+      const sec = t.match(
+        /^(?:время|длительность|time|duration)[ :]+(\d{1,5}(?:\.\d)?)\s*(?:с|сек|s)?$/,
+      );
+      const mins = t.match(
+        /^(?:время|длительность|time|duration)[ :]+(\d{1,3}):([0-5]\d)$/,
+      );
+      if (wall && +wall[1] <= 100) note("wall", +wall[1]);
+      if (kills && +kills[1] <= 100000) note("kills", +kills[1]);
+      const seconds = mins ? 60 * +mins[1] + +mins[2] : sec ? +sec[1] : 0;
+      if (seconds > 0 && seconds <= 36000) note("seconds", seconds);
+    }
+    return Object.fromEntries(
+      Object.entries(found).filter(([, v]) => v !== null),
+    );
+  }
+  return {
+    pages,
+    clean,
+    spare,
+    agenda,
+    milestones,
+    readPost,
+    ranked,
+    draft,
+    results,
+  };
 })();
