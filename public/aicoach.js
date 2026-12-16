@@ -196,7 +196,7 @@ const AICoach = (() => {
   function show(root, { c, esc, read, save, onStop, scanBox, gemName }) {
     root.innerHTML =
       heading(
-        "Doodle AI Coach",
+        "Doodle AI Coach 3.0",
         "Проверьте бой или составьте план для аккаунта. Видео остаётся на устройстве.",
       ) +
       `<div class="labgrid coach"><section class="sheet">
@@ -2150,7 +2150,7 @@ const AICoach = (() => {
         r.priorities = null;
         r.robust = null;
         r.complete = null;
-        r.waste = r.regret = null;
+        r.chance = r.waste = r.regret = null;
         r.trialKey = key;
       }
       $("Review").insertAdjacentHTML(
@@ -2217,7 +2217,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 79.0 · " + title,
+      "Doodle AI Coach 80.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2264,6 +2264,20 @@ const AICoach = (() => {
       ...auditNotes(r),
       ...damageLines(r),
       ...causes(r).map((x) => x.text),
+      ...(r.diagnosis && r.read ? ["Совет тренера", briefing(r).text] : []),
+      ...(r.chance?.text || []),
+      ...(r.waste
+        ? [
+            "Промахи модели · " +
+              r.waste.misses +
+              " · иммунитет " +
+              r.waste.immune,
+            ...r.waste.rows.map(
+              (x) =>
+                spell(x.id) + " · избыток " + x.over + " · блок " + x.blocked,
+            ),
+          ]
+        : []),
       "План на следующие бои",
       ...practice(r),
       ...(r.rating?.text || []),
@@ -2340,7 +2354,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 79.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 80.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2356,7 +2370,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-79.0.txt",
+            "Doodle-Coach-80.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -3604,6 +3618,25 @@ const AICoach = (() => {
   function localAdvice(r, input) {
     const d = r.diagnosis,
       q = input.toLowerCase();
+    if (/шанс|вероятност|chance/.test(q))
+      return (
+        r.chance?.text.join("\n") ||
+        "Откройте «48 боёв» в инструментах тренера."
+      );
+    if (/перерасход|промах|избыток|overkill/.test(q))
+      return r.waste
+        ? "В симуляции промахов · " +
+            r.waste.misses +
+            " · иммунных попаданий · " +
+            r.waste.immune +
+            " · избыточный урон · " +
+            r.waste.rows.reduce((v, x) => v + x.over, 0)
+        : "Откройте «Потери урона» и запустите расчёт.";
+    if (
+      /какую карту|альтернатив|развилк|пропуск/.test(q) &&
+      r.regret?.rows?.length
+    )
+      return briefing(r).text;
     if (/приоритет|мой план|развит|priority|my plan/.test(q))
       return (
         r.priorities?.text.join("\n") || "Откройте «Мой план» и укажите цель."
@@ -4953,6 +4986,7 @@ const AICoach = (() => {
       ["Damage", "Урон", r.damage?.length],
       ["Field", "Карта поля"],
       ["Flags", "По времени"],
+      ["Panelchance", "48 боёв"],
       ["Panelregret", "Развилки"],
       ["Panelwaste", "Потери урона"],
       ["Risks", "Враги"],
@@ -6463,7 +6497,10 @@ const AICoach = (() => {
                 .trim()
                 .slice(0, 80);
               raw.push(text || "—");
-              fields[i].value = identify(text) || nearCard(text) || "";
+              fields[i].value =
+                identify(text, Sim.available(env.c, [], true)) ||
+                nearCard(text) ||
+                "";
             }
             msg.textContent = raw.join(" · ");
           } catch {
@@ -6489,6 +6526,10 @@ const AICoach = (() => {
           )
         ) {
           out.textContent = "Проверьте порядок и номера улучшений.";
+          return;
+        }
+        if (!fields.some((s) => s.value)) {
+          out.textContent = "Выберите хотя бы одну карту.";
           return;
         }
         const rows = evaluateHand(
@@ -6882,6 +6923,7 @@ const AICoach = (() => {
         changed?.();
         draw();
         env.syncTools?.();
+        $("Hand")?.querySelector("[data-ranking]")?.replaceChildren();
       };
       draw();
     },
@@ -7542,6 +7584,219 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { publicEntry, validVictory, victoryStats });
+
+  function wilson(wins, n) {
+    if (
+      !Number.isInteger(n) ||
+      n < 1 ||
+      !Number.isInteger(wins) ||
+      wins < 0 ||
+      wins > n
+    )
+      return null;
+    const z = 1.96,
+      p = wins / n,
+      d = 1 + (z * z) / n;
+    const center = (p + (z * z) / (2 * n)) / d,
+      half = (z * Math.sqrt((p * (1 - p) + (z * z) / (4 * n)) / n)) / d;
+    return [Math.max(0, center - half), Math.min(1, center + half)].map((x) =>
+      Math.round(x * 100),
+    );
+  }
+  function memory(history, c) {
+    const rows = (Array.isArray(history) ? history : [])
+      .map((x) => x?.data)
+      .filter(
+        (x) =>
+          validRecord(x) && !x.demo && x.stage === c.stage && x.hm === c.hm,
+      );
+    const decided = rows.filter((x) => x.result);
+    return {
+      n: rows.length,
+      decided: decided.length,
+      wins: decided.filter((x) => x.result === 1).length,
+      repeated: recurring(rows)[0],
+    };
+  }
+  async function personalForecast(env, c, check) {
+    const history = env.read("coachHistory", []),
+      h = memory(history, c);
+    const adjust = calibrate(history, c, env.identity);
+    const base = Sim.config({ ...c, trial: 0, arena: null });
+    const batches = [];
+    for (let i = 0; i < 4; i++) {
+      if (!(await check("Серия " + (i + 1) + " / 4"))) return;
+      batches.push(
+        Planner.evaluate(
+          { ...base, seed: 1 + ((base.seed - 1 + 12 * i) % 99999999) },
+          12,
+        ),
+      );
+    }
+    const wins = batches.reduce((n, x) => n + x.wins, 0),
+      range = wilson(wins, 48),
+      rate = Math.round((wins * 100) / 48);
+    const text = [
+      (c.hm ? "ХМ " : "Этап ") +
+        c.stage +
+        " · " +
+        wins +
+        " из 48 побед в симуляторе · " +
+        rate +
+        "%",
+      "Интервал Уилсона 95% для доли в модели · " +
+        range.join("–") +
+        "%. Он не учитывает ошибки правил игры и распознавания.",
+      "Личные исходы на этапе · побед " + h.wins + " из " + h.decided,
+      ...(h.repeated
+        ? [h.repeated.name + " · повторов " + h.repeated.count]
+        : []),
+      checkBias(adjust),
+      ...(adjust.apply
+        ? [
+            "Для стандартной серии из 12 боёв с поправкой · " +
+              Math.round(bounded(batches[0].wins / 12 + adjust.bias) * 100) +
+              "%",
+          ]
+        : []),
+      rate < 50
+        ? "Сначала проверьте бесплатные замены и состав противников."
+        : "Проверьте этот набор в следующем бою и сохраните исход.",
+    ];
+    return { wins, range, rate, batches: batches.map((x) => x.wins), text };
+  }
+  function forecastView(result, esc) {
+    return (
+      `<div class="aiForecast"><div style="--pct:${result.rate}%"><strong>${result.rate}%</strong></div><div><b>Победы в модели</b><br>${result.wins} из 48 · четыре серии<br><span>${result.batches.join(" / ")} из 12</span></div></div>` +
+      lines(result.text.slice(1).map(esc))
+    );
+  }
+  function briefing(r) {
+    const flags = decisionFlags(r),
+      history = memory(r.read("coachHistory", []), r.diagnosis.config);
+    const missing = r.offers.filter((o) => !o.confirmed).length;
+    const suggest = r.regret?.rows?.find((x) => x.alt && x.delta > 0);
+    const point =
+      flags.find((x) => x.kind === "Риск потери урона") ||
+      flags.find((x) => x.kind === "Потеря HP");
+    let focus =
+        "Проверьте расчёт на стандартных волнах и сохраните результат следующего боя.",
+      dest = "Panelchance";
+    if (!stageOf(r) || stageOf(r) > 100) {
+      focus = "Сверьте номер этапа. Для расчёта нужен этап от 1 до 100.";
+      dest = "Review";
+    } else if (missing || r.diagnosis.problems.length) {
+      focus = missing
+        ? "Осталось подтвердить карт · " + missing
+        : r.diagnosis.problems[0];
+      dest = "Cards";
+    } else if (suggest) {
+      focus =
+        stamp(suggest.at) +
+        " · вместо «" +
+        label(suggest.original) +
+        "» проверьте «" +
+        label(suggest.alt) +
+        "». В модели на " +
+        suggest.delta +
+        " побед больше из 12.";
+      dest = "Panelregret";
+    } else if (point) {
+      focus = stamp(point.at) + " · " + point.action;
+      dest = "Flags";
+    } else if (history.repeated) {
+      focus =
+        history.repeated.name +
+        " · встречалось в " +
+        history.repeated.count +
+        " сохранённых боях. Сопоставьте с этим боем.";
+      dest = "Archive";
+    }
+    return { text: focus, dest };
+  }
+  stages.push({
+    setup(env) {
+      const { $ } = env;
+      const panel = accountTool(
+        env,
+        "Odds",
+        "Прогноз по профилю",
+        "<p>48 боёв на стандартных волнах этапа с выбором улучшений симулятором. Для личной поправки нужны проверенные исходы. Вероятность победы в игре неизвестна.</p>",
+        "Проверить шансы",
+        (_, check) => personalForecast(env, env.c, check),
+        (x, out) => (out.innerHTML = forecastView(x, env.esc)),
+      );
+      $("Account").after(panel);
+      const nav = $("Dashboard").previousElementSibling;
+      const shortcuts = document.createElement("div");
+      shortcuts.className = "aiCompass";
+      $("Dashboard").prepend(shortcuts);
+      const show = () => {
+        const c = env.c,
+          stat = memory(env.read("coachHistory", []), c);
+        shortcuts.innerHTML = `<div><small>ПЕРСОНАЛЬНЫЙ ПЛАН</small><h3>${c.hm ? "ХМ" : "Этап"} ${c.stage} · ${Sim.bonuses(c).attack} ATK</h3>
+     <p>${stat.decided ? "Побед по вашим отчётам · " + stat.wins + " из " + stat.decided : "Сохраните исход боя для личной статистики."}</p></div>
+     <div class="aiCompassGrid">${[
+       ["TwinBook", "Копия"],
+       ["Workshop", "Этап и ХМ"],
+       ["Odds", "Прогноз"],
+       ["Economy", "Расходы"],
+       ["Duo", "Ученики"],
+       ["WinBook", "Победы"],
+     ]
+       .map(([id, t]) => `<button data-open="${id}">${t}</button>`)
+       .join("")}</div>`;
+      };
+      shortcuts.onclick = (e) => {
+        const target = $(e.target.dataset.open);
+        if (!target) return;
+        target.open = true;
+        target.scrollIntoView({ block: "start" });
+      };
+      const prev = env.syncTools;
+      env.syncTools = () => {
+        prev?.();
+        show();
+      };
+      nav.addEventListener("click", show);
+      show();
+    },
+    render(r) {
+      const { $ } = r;
+      analysisPanel(
+        r,
+        "chance",
+        "Прогноз по профилю",
+        "48 симуляций на стандартных волнах указанного этапа, с навыками из разбора и последующими случайными улучшениями. Фактический маршрут здесь не фиксируется. Реальный шанс победы неизвестен.",
+        "Проверить шансы",
+        (c, check) => personalForecast(r, c, check),
+        (x) => forecastView(x, r.esc),
+      );
+      $("Hub").insertAdjacentHTML(
+        "afterend",
+        '<div id="aiBrief" class="aiBrief"></div>',
+      );
+      const display = () => {
+        const next = briefing(r);
+        $("Brief").innerHTML =
+          `<small>СОВЕТ ТРЕНЕРА</small><p>${r.esc(next.text)}</p><button>Подробнее →</button>`;
+        $("Brief").querySelector("button").onclick = () => {
+          const el = $(next.dest);
+          if (!el) return;
+          for (let n = el; n; n = n.parentElement)
+            if (n.tagName === "DETAILS") n.open = true;
+          el.scrollIntoView({ block: "start" });
+        };
+      };
+      const refresh = r.refreshReport;
+      r.refreshReport = () => {
+        refresh();
+        display();
+      };
+      display();
+    },
+  });
+  Object.assign(api, { wilson, memory, personalForecast, briefing });
 
   return api;
 })();

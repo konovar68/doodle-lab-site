@@ -760,3 +760,18 @@ assert.equal(A.matchup(6, 15), "Слабость");
     null,
   );
 }
+{
+  assert.deepEqual(A.wilson(0, 48), [0, 7]);
+  assert.deepEqual(A.wilson(48, 48), [93, 100]);
+  assert.equal(A.wilson(50, 48), null);
+  const c = Sim.config();
+  assert.equal(A.memory([], c).decided, 0);
+  const input = {
+    read: () => [],
+    diagnosis: { config: c, threats: [], problems: [] },
+    offers: [],
+    summary: { clean: [] },
+  };
+  assert.equal(A.briefing(input).dest, "Review");
+  assert.equal(A.briefing({ ...input, manualStage: 22 }).dest, "Panelchance");
+}

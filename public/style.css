@@ -2316,3 +2316,23 @@ body:has(.startPanel) .quickbar{display:none}
   .coach #aiJump button{margin:0;font-size:13px}
 }
 .aiHeat{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;border-bottom:5px solid #927460;padding-bottom:5px}.coach .aiHeat button{min-width:0;padding:5px 0;min-height:39px;font-variant-numeric:tabular-nums;color:#11243b;border:0;border-radius:6px}#aiField article{border-top:1px solid #94a3b855;padding:12px 0}
+
+/* Personal coach and forecast */
+.aiCompass,.aiBrief{border-radius:16px;padding:16px;margin:12px 0;background:linear-gradient(125deg,#2c205a,#5140be);color:#fff}
+#workbench .coach :is(.aiCompass,.aiBrief) :is(small,h3,p){color:inherit;margin:5px 0;background:transparent}
+#workbench .coach :is(.aiCompass,.aiBrief) small{letter-spacing:.08em;font-size:11px;color:#b8f5e7;font-weight:800}
+.aiCompassGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+#workbench .coach :is(.aiCompass,.aiBrief) button{font-size:13px;border:1px solid #ffffff3d;background:#ffffff1a;color:white;border-radius:10px;padding:7px 4px;min-height:44px;margin:0}
+#workbench .coach .aiBrief button{padding:7px 16px}
+#workbench .coach :is(.aiCompass,.aiBrief) button:hover{background:#ffffff33}
+.aiForecast{display:flex;align-items:center;gap:12px;margin:14px 0;flex-wrap:wrap;font-size:14px;font-variant-numeric:tabular-nums}
+.aiForecast>div:first-child{width:90px;aspect-ratio:1;display:grid;place-items:center;background:conic-gradient(#148f82 var(--pct),var(--tint) 0);border-radius:50%}
+.aiForecast strong{display:grid;place-items:center;width:76px;height:76px;border-radius:50%;background:var(--paper);font-size:22px}
+#aiDashboard>details,#aiHand,#aiFlags,#aiField{border-top:1px solid var(--border);padding:12px 0;scroll-margin-top:68px}
+#aiDashboard>details>summary,#aiHand>summary{color:var(--purple);font-weight:750}
+#aiHand input,#aiDashboard input:not([type=checkbox]){width:100%;max-width:100%}
+#workbench .coach input[type=file]{font-size:13px;overflow:hidden;padding:7px}
+#aiHand select,#aiDashboard select,#aiField select{max-width:100%;min-width:0}
+#aiPost pre{font:13px/1.5 monospace;max-height:14em;overflow:auto}
+#aiDashboard article{border-top:1px solid var(--border)}
+@media(max-width:365px){.aiCompassGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
