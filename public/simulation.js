@@ -1,4 +1,4 @@
-// Doodle Lab 10.5 • independent experimental model, 2026-12-16.
+// Doodle Lab 11.0 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -304,12 +304,59 @@ const Sim = (() => {
       "17.12.2024",
       { immune: ["PUSH"] },
     ]),
+    [
+      "Дух воды",
+      "Water Spirit",
+      "Уязвимость",
+      "По наблюдению на этапе 14 уязвим к огню и молнии. Величина неизвестна. В расчёте нет дополнительного множителя.",
+      [],
+      [3, 15, 1],
+      "18bgf65/comment/kc5wc7f",
+      "06.12.2023",
+    ],
+    [
+      "Огненный элементаль",
+      "Fire Elemental",
+      "Заморозка",
+      "Игрок отмечает сопротивление огню, уязвимость ко льду и иммунитет к заморозке и горению. Модель учитывает только два иммунитета.",
+      [],
+      [10],
+      "18bgf65/comment/kc5wc7f",
+      "06.12.2023",
+      { immune: ["FREEZE"] },
+    ],
+    [
+      "Летающая стая",
+      "Flying group",
+      "Земля",
+      "Сводный профиль летающих целей этапа 14. По сообщению игрока, наземные атаки не достигают стаи. Не переносите это на всех летающих врагов.",
+      [4, 5, 12],
+      [9, 14, 3],
+      "18bgf65/comment/kc5wc7f",
+      "06.12.2023",
+    ],
+    [
+      "Лиса",
+      "Fox",
+      "Нет данных",
+      "Игрок сообщает о лисах на первом этапе ХМ. Данных о защите нет. Бой использует нейтральную цель.",
+      [],
+      [],
+      "1bpho19/comment/kwzwn21",
+      "28.03.2024",
+    ],
   ];
   // Stable one-based IDs in shares and records. Zero keeps the original lab waves.
   function traits(id) {
     const row = monsters[id - 1];
     return row
-      ? { name: row[0], blocked: row[4], immune: [], ...row[8] }
+      ? {
+          name: row[0],
+          blocked: row[4],
+          immune: [],
+          burnProof: [1, 6, 9, 10, 17].includes(id),
+          ...row[8],
+        }
       : null;
   }
   function traitResistance(profile, id) {
@@ -1146,7 +1193,7 @@ const Sim = (() => {
         }
         if (
           c.spatial &&
-          c.trial !== 9 &&
+          !profile?.burnProof &&
           ((p.i === 15 && !p.pupil && (c.levels[15] ?? c.level) >= 21) ||
             p.burn)
         ) {

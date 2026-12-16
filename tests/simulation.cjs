@@ -354,7 +354,7 @@ assert(
 );
 const trialRun = (trial, id, patch = {}) =>
   Sim.run({ trial, hm: true, skills: [id], limit: 0, ...patch });
-for (let trial = 1; trial <= 15; trial++) {
+for (let trial = 1; trial <= Sim.monsters.length; trial++) {
   const cfg = Sim.config({ trial });
   assert.deepEqual(Plan.decode(Plan.encode(cfg)), cfg);
   assert(Plan.trialInfo(trial));
@@ -603,3 +603,7 @@ assert.equal(
   )[0].free,
   2,
 );
+for (const trial of [1, 6, 9, 10, 17])
+  assert.equal(Sim.run({ ...physical, skills: [15], trial }).events.burn, 0);
+assert.equal(trialRun(18, 5).damage, 0);
+assert.equal(Sim.traitResistance(Sim.traits(16), 15), 0);

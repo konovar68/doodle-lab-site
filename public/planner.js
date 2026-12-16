@@ -152,20 +152,23 @@ const Planner = (() => {
       PUSH: "отбрасывание",
       STUN: "оглушение и паралич",
     };
-    return [
-      profile.blocked.length
-        ? "Блокирует урон · " +
-          profile.blocked.map((k) => Sim.trees[k - 1].ru).join(", ")
-        : "",
-      profile.immune.length
-        ? "Не действует · " + profile.immune.map((x) => modes[x]).join(", ")
-        : "",
-      profile.weak ? "Огонь ×2" : "",
-      profile.dodge ? "Уклонение 75%" : "",
-      profile.rage ? "Ярость · 6 с, скорость ×2 по допущению модели" : "",
-    ]
-      .filter(Boolean)
-      .join(". ");
+    return (
+      [
+        profile.blocked.length
+          ? "Блокирует урон · " +
+            profile.blocked.map((k) => Sim.trees[k - 1].ru).join(", ")
+          : "",
+        profile.immune.length
+          ? "Не действует · " + profile.immune.map((x) => modes[x]).join(", ")
+          : "",
+        profile.burnProof ? "Иммунитет к горению" : "",
+        profile.weak ? "Огонь ×2" : "",
+        profile.dodge ? "Уклонение 75%" : "",
+        profile.rage ? "Ярость · 6 с, скорость ×2 по допущению модели" : "",
+      ]
+        .filter(Boolean)
+        .join(". ") || "Нейтральная защита до уточнения чисел"
+    );
   }
   const conflicts = (m, skills) => skills.filter((id) => m[4].includes(id));
 
@@ -704,7 +707,8 @@ const Planner = (() => {
     if (tab === "bestiary") {
       show(`<section class="sheet"><div class="sub"><h2>Противники · ${monsters.length}</h2><a href="#enemies">Профили симулятора →</a></div>
  <p>Иллюстрации Doodle Lab. Встречи отмечены по сообщениям игроков, список неполный. Рекомендации камней учитывают школу атаки.</p><p>Выберите противника для пробного боя. Все цели получат его свойства поверх нейтрального профиля. Иммунитеты ХМ определены по школе базового навыка. Здоровье, скорость и состав волн остаются учебными. Призывы, коррозия стены и дальность не моделируются. Версия игры неизвестна.</p>
- <div class="fields"><label>Этап<select id="sighting"><option value="">Все встречи</option>${[...new Set(Creatures.sightings.map(([stage, , , , hm]) => (hm ? "ХМ " : "Обычный ") + stage))].map((s) => `<option>${s}</option>`).join("")}</select></label><label>Поиск<input type="search" id="monster" placeholder="Например, голем"></label>
+ <p>Роль в списке условная. Она служит фильтром и не меняет параметры волны.</p><details><summary>Таблица встреч</summary>${Creatures.sightings.map(([stage, ids, url, date, hm]) => `<p><a href="#mission/${stage}/${hm ? 1 : 0}">${hm ? "ХМ" : "Этап"} ${stage}</a> · ${ids.map((id) => monsters[id - 1][0]).join(", ")} · ${source(url, date)}</p>`).join("")}</details>
+ <div class="fields"><label>Роль<select id="enemyRole"><option value="">Все</option><option>Обычный</option><option>Элита</option><option>Босс</option><option>Не уточнено</option></select></label><label>Этап<select id="sighting"><option value="">Все встречи</option>${[...new Set(Creatures.sightings.map(([stage, , , , hm]) => (hm ? "ХМ " : "Обычный ") + stage))].map((s) => `<option>${s}</option>`).join("")}</select></label><label>Поиск<input type="search" id="monster" placeholder="Например, голем"></label>
  ${select(
    "trait",
    "Особенность",
@@ -719,6 +723,8 @@ const Planner = (() => {
               const [name, en, trait, info, block, good, id, date] = m,
                 risks = conflicts(m, c.skills);
               if (
+                ($("#enemyRole").value &&
+                  $("#enemyRole").value !== Creatures.role(i + 1)) ||
                 ($("#sighting").value &&
                   !Creatures.sightings.some(
                     ([stage, ids, , , hm]) =>
@@ -738,16 +744,48 @@ const Planner = (() => {
                 ids
                   .map((k) => `<a href="#skill/${k}">${tree(k).ru}</a>`)
                   .join(" · ");
-              return `<article class="sheet"><small>${en} · ${trait}</small><h2>${name}</h2><p>${info}</p>${Creatures.dossier(i + 1, c.skills)}
+              return `<article class="sheet"><small>${Creatures.role(i + 1)} · ${en} · ${trait}</small><h2>${name}</h2><p>${info}</p>${Creatures.dossier(i + 1, c.skills)}
  ${risks.length ? `<p><b>Под риском</b> · ${links(risks)}</p>` : "<p>Для выбранных атак нет известного запрета на урон.</p>"}
  ${good.length ? `<p>Рекомендуют · ${links(good)}</p>` : ""}
  <details><summary>Что учитывается в бою</summary><p>${trialInfo(i + 1)}</p></details>
  <small>${source(id, (id.includes("comment") ? "Сообщение игрока" : "Monster Handbook") + " · " + date)}</small>
+ <details data-match="${i + 1}"><summary>Рейтинг навыков в модели</summary><div></div></details>
  <button data-trial="${i + 1}">Проверить в бою →</button></article>`;
             })
             .join("") || "<p>Совпадений нет.</p>";
         Creatures.mount();
       };
+      $("#enemyRole").onchange = filter;
+      $("#beasts").addEventListener(
+        "toggle",
+        async (e) => {
+          const el = e.target,
+            id = +el.dataset.match;
+          if (!id || !el.open) return;
+          const out = el.querySelector("div");
+          if (out.textContent) return;
+          const rows = [];
+          for (const t of Sim.trees.slice(0, c.hm ? 23 : 15)) {
+            if (!el.isConnected) return;
+            out.textContent = "Проверяем · " + t.ru;
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            const test = Sim.config({
+              ...c,
+              trial: id,
+              skills: [t.source],
+              pupils: [],
+            });
+            rows.push({ ...evaluate(test, 5), name: t.ru });
+          }
+          out.innerHTML =
+            `<p>Этап ${c.stage} · 5 общих сценариев, по одному навыку без учеников, с вашим снаряжением. Неизвестные множители пропущены.</p>` +
+            rows
+              .sort(compare)
+              .map((r, j) => `<p><b>${j + 1}. ${r.name}</b><br>${score(r)}</p>`)
+              .join("");
+        },
+        true,
+      );
       $("#sighting").onchange = filter;
       $("#beasts").onclick = (e) => {
         const el = e.target.closest("[data-trial]");

@@ -2,6 +2,8 @@
 // Sightings are reports of a particular encounter, never an exhaustive spawn table.
 const Creatures = (() => {
   const sightings = [
+    [14, [16, 17, 18], "18bgf65/comment/kc5wc7f", "06.12.23"],
+    [1, [19], "1bpho19/comment/kwzwn21", "28.03.24", true],
     [35, [5], "1be13u1/comment/kur5fcj", "13.03.24"],
     [35, [4], "1d52jdf/comment/l6o2e2q", "01.06.24"],
     [41, [5], "19f7u7x/comment/kjhuqkf", "25.01.24"],
@@ -30,6 +32,10 @@ const Creatures = (() => {
       "#99b9ff",
       "#f9d548",
       "#cd87ff",
+      "#4fcbfb",
+      "#ffa641",
+      "#c9b0ff",
+      "#f19759",
     ];
   function paint(g, id, x, y, size, phase = 0) {
     const color = colors[id - 1] || colors[0],
@@ -74,9 +80,9 @@ const Creatures = (() => {
             `M16 ${45 + k * 5} L${29 + k * 5} ${23 + k * 14} L${38 + k * 3} ${34 + k * 16 + step * side}`,
             null,
           );
-      } else if (id === 2 || id === 14) {
+      } else if (id === 2 || id === 14 || id === 18) {
         path(`M16 45 Q28 23 48 ${22 + step * 2} L42 58 Q32 51 24 72 L14 56Z`);
-      } else if (![9, 11, 13, 15].includes(id)) {
+      } else if (![9, 11, 13, 15, 16, 17, 19].includes(id)) {
         oval(14, 79 + side * step, 10, 7, dark);
         if (id !== 5) path("M18 45 L35 35 L45 56 L40 70 L26 68Z");
       }
@@ -99,8 +105,14 @@ const Creatures = (() => {
       "M14 79 L24 31 Q47 7 77 16 L72 28 L86 79 L64 73 L50 87 L36 73Z",
       "M23 21 L43 33 L59 33 L82 15 L73 50 L76 63 L50 81 L24 63 L27 50Z",
       "M13 68 Q21 24 47 29 L64 9 L63 30 Q80 34 87 69 Q86 87 50 80 Q14 87 13 68Z",
+      "M50 5 Q46 19 29 38 Q4 76 48 85 Q94 80 74 40 Q53 13 50 5Z",
+      "M18 45 L27 10 L43 31 L61 6 L69 35 L80 23 L84 57 L68 81 L29 78Z",
+      "M21 45 L29 22 L44 38 L58 38 L75 21 L77 59 L50 84 L24 61Z",
+      "M18 13 L43 34 L57 34 L82 13 L77 48 L89 57 L51 85 L11 57 L23 47Z",
     ];
     path(body[id - 1]);
+    if (id === 16) oval(39, 37, 5, 7, "#daffff", false);
+    if (id === 19) path("M30 63 L50 69 L70 63 L51 83Z", "#fff7d9");
     path("M28 53 Q49 40 72 53 L67 64 L34 64Z", dark);
     for (const u of [40, 60]) oval(u, 55, 4, 5, "#fcffda", false);
     if ([1, 3, 4, 5, 6, 9, 14].includes(id))
@@ -155,9 +167,18 @@ const Creatures = (() => {
       : [...new Set([...skills, 15, 3, 5, 7])]
           .filter((k) => !m[4].includes(k))
           .slice(0, 3);
-    return `<canvas width="200" height="200" class="portrait" data-beast="${id}" role="img" aria-label="Образ Doodle Lab · ${m[0]}"></canvas><div class="matrix">${controls.map(([key, label]) => `<span>${label}</span><b>${trait.immune.includes(key) ? (id >= 13 ? "Под вопросом" : "Иммунитет") : id === 9 && key === "STUN" ? "Действует" : "Нет данных"}</b>`).join("")}</div>
+    return `<canvas width="200" height="200" class="portrait" data-beast="${id}" role="img" aria-label="Образ Doodle Lab · ${m[0]}"></canvas><div class="matrix">${controls.map(([key, label]) => `<span>${label}</span><b>${trait.immune.includes(key) ? (id >= 13 && id <= 15 ? "Под вопросом" : "Иммунитет") : id === 9 && key === "STUN" ? "Действует" : "Нет данных"}</b>`).join("")}</div>
  <p>Замечен · ${places.join(" · ") || "этап неизвестен"}</p><p>Для пробы · ${pool.map((j) => `<a href="#skill/${j}">${Sim.trees[j - 1].ru}</a>`).join(" · ")}</p>
  <p>Самоцветы под эти навыки · ${gemHints(id, pool)}</p>`;
   }
-  return { dossier, mount, paint, sightings, gemHints };
+  // Categories for grouping practice fights, not a confirmed in-game roster.
+  const role = (id) =>
+    [1, 6, 9, 13, 14, 15].includes(id)
+      ? "Босс"
+      : [8, 10].includes(id)
+        ? "Элита"
+        : id === 19
+          ? "Не уточнено"
+          : "Обычный";
+  return { role, dossier, mount, paint, sightings, gemHints };
 })();

@@ -512,7 +512,7 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="files/DoodleLab-${suffix.endsWith(".apk") ? "10.0" : "10.5"}-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="files/DoodleLab-${suffix.endsWith(".apk") ? "10.0" : "11.0"}-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
