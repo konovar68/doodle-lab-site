@@ -1,4 +1,4 @@
-// Doodle Lab 5.1 • independent experimental model, 2026-12-16.
+// Doodle Lab 6.1 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -151,6 +151,168 @@ const Sim = (() => {
     "arc",
     "ice",
   ];
+  // Listed skill IDs refer only to base attacks. Cards can change damage type.
+  const monsters = [
+    [
+      "Стихийный гигант",
+      "Elemental Giant",
+      "Стихии",
+      "Невосприимчив к стихийному урону и эффектам. В руководстве рекомендуют физический урон и оглушение.",
+      [1, 3, 6, 8, 10, 13, 15, 17, 19, 20, 23],
+      [5, 4],
+      "1cn0ujw",
+      "08.05.2024",
+    ],
+    [
+      "Летучая мышь",
+      "Bat",
+      "Земля",
+      "Летает над наземными атаками. Граната и бревно не попадают.",
+      [4, 12],
+      [],
+      "18kxn62/comment/kdu9ka4",
+      "18.12.2023",
+    ],
+    [
+      "Земляной голем",
+      "Earth Golem",
+      "Молния",
+      "Иммунитет к электричеству. Проверьте долю молний в билде.",
+      [1, 3, 6, 8, 20],
+      [],
+      "18kxn62/comment/kdu9ka4",
+      "18.12.2023",
+    ],
+    [
+      "Ледяной голем",
+      "Ice Golem",
+      "Лёд",
+      "Игрок сообщает об иммунитете к ледяному урону.",
+      [10, 13, 23],
+      [],
+      "1adupc8/comment/kocgzz2",
+      "31.01.2024",
+    ],
+    [
+      "Ледяная кукла",
+      "Ice Puppet",
+      "Лёд",
+      "Игроки на этапе 35 сообщают об иммунитете ко льду и рекомендуют гранату.",
+      [10, 13, 23],
+      [4],
+      "1be13u1/comment/kur5fcj",
+      "13.03.2024",
+    ],
+    [
+      "Кристальный рыцарь",
+      "Crystal Knight",
+      "Лёд",
+      "Босс атакует издалека. Невосприимчив ко льду, наземным атакам, оглушению и параличу. Получает на 100% больше урона огнём.",
+      [10, 13, 4, 12, 23],
+      [15, 2, 7],
+      "1c65zym",
+      "17.04.2024",
+      { immune: ["STUN"], weak: "fire" },
+    ],
+    [
+      "Паучок",
+      "Spiderling",
+      "Стена",
+      "Уклоняется с вероятностью 75%. Не даёт опыта. После удара погибает и снижает максимум здоровья стены. Размер потери неизвестен.",
+      [],
+      [1, 3],
+      "1c65zym",
+      "17.04.2024",
+      { dodge: 75 },
+    ],
+    [
+      "Большой паук",
+      "Big Spider",
+      "Отбрасывание",
+      "Движется медленно, выводит паучков и не поддаётся отбрасыванию. Сосредоточьте атаки на нём, пока он не заполнил поле.",
+      [],
+      [1, 3, 13, 7],
+      "1c65zym",
+      "17.04.2024",
+      { immune: ["PUSH"] },
+    ],
+    [
+      "Повелитель огня",
+      "Fire Lord",
+      "Стихии",
+      "Атакует стену с расстояния. Иммунитет к огню, льду, поджогу и заморозке. Оглушение и паралич действуют.",
+      [10, 13, 15, 17, 19, 23],
+      [5, 4, 3, 2, 14],
+      "1cbudaz",
+      "24.04.2024",
+      { immune: ["FREEZE"] },
+    ],
+    [
+      "Скелет-берсерк",
+      "Skeleton Berserker",
+      "Ярость",
+      "При падении здоровья ниже 10% на 6 секунд ускоряется и становится неуязвимым для урона и ослаблений. Иммунитет к оглушению и параличу. В заголовке упомянут иммунитет к заморозке, но в описании рекомендована Морозная вспышка. Модель допускает заморозку вне ярости.",
+      [],
+      [13, 1, 7],
+      "1cbudaz",
+      "24.04.2024",
+      { immune: ["STUN"], rage: true },
+    ],
+    [
+      "Огненный дух",
+      "Flame Spirit",
+      "Заморозка",
+      "Быстро движется. Игрок сообщает, что заморозка не действует. Иммунитет к урону льдом не подтверждён.",
+      [],
+      [],
+      "1b5rhvf/comment/kt7t3wl",
+      "03.03.2024",
+      { immune: ["FREEZE"] },
+    ],
+    [
+      "Скелет",
+      "Skeleton",
+      "Оглушение",
+      "По наблюдению игрока, оглушение не останавливает обычных скелетов.",
+      [],
+      [],
+      "1d52jdf/comment/l6o87lt",
+      "01.06.2024",
+      { immune: ["STUN"] },
+    ],
+    ...[
+      ["Жнец", "Reaper"],
+      ["Электрический демон", "Electric Devil"],
+      ["Демоническая слизь", "Demon Slime"],
+    ].map(([ru, en]) => [
+      ru,
+      en,
+      "Отбрасывание",
+      "В Бездне игрок не заметил отбрасывания от атак двух ледяных учеников. Перенос этого наблюдения на все источники отбрасывания — гипотеза модели.",
+      [],
+      [],
+      "1fzhl6a/comment/m2jpjxo",
+      "17.12.2024",
+      { immune: ["PUSH"] },
+    ]),
+  ];
+  // Stable one-based IDs in shares and records. Zero keeps the original lab waves.
+  function traits(id) {
+    const row = monsters[id - 1];
+    return row
+      ? { name: row[0], blocked: row[4], immune: [], ...row[8] }
+      : null;
+  }
+  function traitResistance(profile, id) {
+    return profile.blocked.includes(id)
+      ? 100
+      : profile.weak === schools[id]
+        ? -100
+        : 0;
+  }
+  function rageStarts(profile, hp, max, used) {
+    return !!profile?.rage && !used && hp > 0 && hp * 10 < max;
+  }
   const trees = [...catalog.trees, ...catalog.hard];
   const integer = (n, min, max, fallback = min) =>
     Number.isInteger(n) && n >= min && n <= max ? n : fallback;
@@ -268,6 +430,7 @@ const Sim = (() => {
           return n && n !== integer(obj.level, 1, 40, 13) ? [[i, n]] : [];
         }),
       ),
+      trial: integer(obj.trial, 0, monsters.length),
       target: integer(obj.target, -1, 4, -1),
     };
   }
@@ -466,6 +629,8 @@ const Sim = (() => {
   }
   function run(input, options = {}) {
     const c = config(input),
+      profile = traits(c.trial),
+      evade = rng(c.seed ^ 0x6acd),
       encounter = rng(c.seed),
       random = rng(c.seed ^ 0x54321),
       gemRoll = rng(c.seed ^ 0x3fa4b),
@@ -481,6 +646,14 @@ const Sim = (() => {
       trail = [],
       history = [];
     const b = bonuses(c);
+    const events = {
+      dodges: 0,
+      immune: 0,
+      protected: 0,
+      rages: 0,
+      denied: 0,
+      bonus: 0,
+    };
     let wall = b.hp,
       maxWall = wall,
       tick = 0,
@@ -535,10 +708,14 @@ const Sim = (() => {
     function spawn(boss) {
       const type = boss
           ? 5
-          : c.target < 0
-            ? Math.floor(encounter() * 5)
-            : c.target,
-        e = catalog.enemies[type];
+          : profile
+            ? 0
+            : c.target < 0
+              ? Math.floor(encounter() * 5)
+              : c.target,
+        e = profile
+          ? { ...catalog.enemies[type], immune: profile.immune, shields: 0 }
+          : catalog.enemies[type];
       const hp = Math.round(
         (((90 + c.stage * 29 + wave * 23) * e.hp) / 100) *
           (boss ? 3 : 1) *
@@ -579,7 +756,17 @@ const Sim = (() => {
           if (m.hp <= 0) continue;
           if (count >= limit) break;
           const first = count++ === 0;
-          const resist = resistance(m.e, p.i);
+          if (profile?.dodge && evade() * 100 < profile.dodge) {
+            events.dodges++;
+            continue;
+          }
+          if (tick < m.rageUntil) {
+            events.protected++;
+            continue;
+          }
+          const resist = profile
+            ? traitResistance(profile, p.i)
+            : resistance(m.e, p.i);
           const raw =
             ((p.hit * (p.power + (first ? p.first : p.splash))) / 100) *
             (p.scale || 1) *
@@ -613,6 +800,12 @@ const Sim = (() => {
               resist > 0 && b.ignore && random() < b.ignore / 100,
             ),
           );
+          if (profile && resist === 100 && !potential && raw >= 1)
+            events.immune++;
+          if (profile && resist < 0)
+            events.bonus +=
+              Math.min(m.hp, potential) -
+              Math.min(m.hp, mitigate(raw, c.reduction, 0));
           const dealt = m.shield ? 0 : Math.min(m.hp, potential);
           if (m.shield) m.shield--;
           stat.blocked +=
@@ -634,6 +827,12 @@ const Sim = (() => {
             continue;
           }
           if (!dealt) continue;
+          if (rageStarts(profile, m.hp, m.max, m.rageUntil)) {
+            m.rageUntil = tick + 60;
+            m.slow = m.stop = m.vulnerable = 0;
+            events.rages++;
+            continue;
+          }
           if (p.vulnerable) m.vulnerable = tick + p.vulnerable;
           if (
             control &&
@@ -656,7 +855,7 @@ const Sim = (() => {
               );
               m.stop = Math.max(m.stop, tick + length);
               stat.control++;
-            }
+            } else events.denied++;
           }
           if (random() > p.chance) continue;
           for (const mode of ["FREEZE", "STUN", "SLOW", "PUSH"]) {
@@ -665,8 +864,10 @@ const Sim = (() => {
               !p.deep &&
               m.e.immune.includes(mode) &&
               (!c.bypass || random() >= c.bypass / 100)
-            )
+            ) {
+              events.denied++;
               continue;
+            }
             const len = Math.max(
               1,
               Math.round(
@@ -700,7 +901,9 @@ const Sim = (() => {
         for (const m of mobs)
           if (m.hp > 0) {
             if (tick < m.stop) stopped++;
-            else m.y += m.speed * (tick < m.slow ? 0.35 : 1);
+            else
+              m.y +=
+                m.speed * (tick < m.rageUntil ? 2 : tick < m.slow ? 0.35 : 1);
             if (m.y >= 1) {
               wall = Math.max(
                 0,
@@ -751,6 +954,7 @@ const Sim = (() => {
       stats,
       stopped,
       escaped,
+      events,
       won: wave > c.waves,
       offers,
       chosen,
@@ -760,6 +964,10 @@ const Sim = (() => {
     };
   }
   return {
+    monsters,
+    traits,
+    traitResistance,
+    rageStarts,
     slots,
     ranks,
     gems,

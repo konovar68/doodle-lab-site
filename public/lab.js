@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 6.0</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 6.1</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -70,7 +70,8 @@ const Lab = (() => {
     return `<section class="sheet"><div class="sub"><h2>Сценарий</h2><a href="#stages">Подобрать билд →</a><label class="inline"><input id="hm" type="checkbox" ${c.hm ? "checked" : ""}> ХМ</label></div>
  <div class="fields">${num("stage", "Этап · 1–20", 1, 20)}${num("waves", "Волны · 2–12", 2, 12)}
  ${num("level", "Ур. навыков", 1, 40)}${num("seed", "Seed", 1, 99999999)}
- ${select("target", "Враги", [[-1, "Смешанные"], ...Sim.names.slice(0, 5).map((v, i) => [i, v])])}
+ ${select("trial", "Бестиарий", [[0, "Учебные профили"], ...Sim.monsters.map((m, i) => [i + 1, m[0]])])}
+ ${c.trial ? `<small>${Planner.trialInfo(c.trial)}. Все цели, включая босса, получают эти свойства. <a href="#bestiary">Источники →</a></small>` : select("target", "Враги", [[-1, "Смешанные"], ...Sim.names.slice(0, 5).map((v, i) => [i, v])])}
  ${c.hm ? num("slots", "Навыки · 1–5", 1, 5) + num("reduction", "Срез урона, %", 0, 85) + num("limit", "Лимит карт", 0, 11) : ""}</div>
  <small><a href="#advisor">Уровни по навыкам →</a> ${Object.keys(c.levels).length ? "Изменение общего уровня сбросит индивидуальные." : ""}</small><div class="sub"><h2>Навыки · ${c.skills.length}/${c.slots}</h2></div>
  <div class="spells">${skillList()
@@ -270,6 +271,7 @@ const Lab = (() => {
   }
   function report(r) {
     return `<section class="sheet"><h2>${r.offers.length ? "Промежуточный итог" : r.won ? "Победа" : "Стена пала"} · ${(r.tick / 10).toFixed(1)} с</h2><p>${r.kills} уничтожено · ${r.escaped} прорвалось · ${r.damage} урона</p>
+ ${c.trial ? `<div class="trial"><h3>${Sim.traits(c.trial).name}</h3><div class="stat">Уклонения <b>${r.events.dodges}</b></div><div class="stat">Удары без урона из-за иммунитета <b>${r.events.immune}</b></div><div class="stat">Контроль отклонён <b>${r.events.denied}</b></div><div class="stat">Дополнительный урон от уязвимости <b>${r.events.bonus}</b></div>${r.events.rages ? `<p>Ярость · ${r.events.rages} раз, отражено ударов · ${r.events.protected}</p>` : ""}</div>` : ""}
  <div class="scroll"><table><thead><tr><th>Навык</th><th>Урон</th><th>DPS</th><th>Убито</th><th>Контроль</th><th>Отражено</th><th>Атак</th></tr></thead><tbody>${Object.entries(
    r.stats,
  )
@@ -296,7 +298,7 @@ const Lab = (() => {
     const match = shared && Planner.versus(c, shared);
     shell(
       "hero",
-      `${code ? `<section class="sheet">${shared ? `<h2>Билд по ссылке</h2><p>Этап ${shared.stage} · ${shared.skills.map((i) => tree(i).ru).join(" + ")}</p>${match ? `<p>Одинаковые условия отправителя · ${shared.hm ? "ХМ" : "Обычный"} · ${shared.waves} волн</p><p>Мой · ${Planner.score(match[0])}</p><p>По ссылке · ${Planner.score(match[1])}</p>` : "Текущий билд не проходит ограничения отправителя."}${btn("use", "Применить", "btn")}` : "Ссылка повреждена."}</section>` : ""}
+      `${code ? `<section class="sheet">${shared ? `<h2>Билд по ссылке</h2>${shared.trial ? Sim.traits(shared.trial).name : ""}<p>Этап ${shared.stage} · ${shared.skills.map((i) => tree(i).ru).join(" + ")}</p>${match ? `<p>Одинаковые условия отправителя · ${shared.hm ? "ХМ" : "Обычный"} · ${shared.waves} волн</p><p>Мой · ${Planner.score(match[0])}</p><p>По ссылке · ${Planner.score(match[1])}</p>` : "Текущий билд не проходит ограничения отправителя."}${btn("use", "Применить", "btn")}` : "Ссылка повреждена."}</section>` : ""}
     <div class="labgrid"><div>
     <section class="sheet"><div class="sub"><h2>Маг и стена</h2><a href="#lab">К бою →</a></div>
     <div class="fields">${num("attack", "Базовая атака", 1, 100000)}${num("crit", "Крит. шанс, %", 0, 100)}${num("rampart", "Ур. стены · 1–100", 1, 100)}${num("guard", "Броня · 0–50", 0, 50)}</div>
@@ -473,6 +475,7 @@ const Lab = (() => {
             bypass: c.bypass,
             bossControl: c.bossControl,
             limit: c.limit,
+            trial: c.trial,
             target: c.target,
           },
         ]);
@@ -976,6 +979,7 @@ const Lab = (() => {
         (e) =>
           (e.onclick = () => {
             change({
+              trial: 0,
               target: +e.dataset.act.slice(6),
               skills: [i, ...c.skills],
             });

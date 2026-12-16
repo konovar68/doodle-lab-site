@@ -343,3 +343,30 @@ assert(
     (x) => x.cost.shards,
   ),
 );
+const trialRun = (trial, id, patch = {}) =>
+  Sim.run({ trial, hm: true, skills: [id], limit: 0, ...patch });
+for (let trial = 1; trial <= 15; trial++) {
+  const cfg = Sim.config({ trial });
+  assert.deepEqual(Plan.decode(Plan.encode(cfg)), cfg);
+  assert(Plan.trialInfo(trial));
+}
+assert.equal(Sim.config({ trial: 99 }).trial, 0);
+assert.equal(trialRun(9, 17).damage, 0);
+assert(trialRun(9, 17, { pierce: 100 }).damage > 0);
+assert.equal(trialRun(6, 23).damage, 0);
+assert(trialRun(6, 15).events.bonus > 0);
+assert.equal(Sim.traitResistance(Sim.traits(6), 15), -100);
+assert.equal(Sim.traits(7).dodge, 75);
+assert(trialRun(7, 10).events.dodges > 0);
+assert.deepEqual(trialRun(7, 10), trialRun(7, 10));
+assert(trialRun(8, 2).events.denied > 0);
+assert.equal(trialRun(8, 2).stats[2].control, 0);
+assert(trialRun(11, 13).damage > 0);
+assert.equal(trialRun(11, 13).stats[13].control, 0);
+assert(trialRun(11, 13, { bypass: 100 }).stats[13].control > 0);
+const berserker = Sim.traits(10);
+assert(!Sim.rageStarts(berserker, 10, 100, false));
+assert(!Sim.rageStarts(berserker, 0, 100, false));
+assert(!Sim.rageStarts(berserker, 9, 100, true));
+assert(Sim.rageStarts(berserker, 9, 100, false));
+assert(trialRun(10, 10).events.protected > 0);

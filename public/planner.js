@@ -140,79 +140,30 @@ const Planner = (() => {
     return { results: beam.sort(compare).slice(0, 3), trials };
   }
 
-  // Listed skill IDs refer only to base attacks. Cards can change damage type.
-  const monsters = [
-    [
-      "Стихийный гигант",
-      "Elemental Giant",
-      "Стихии",
-      "Невосприимчив к стихийному урону и эффектам. В руководстве рекомендуют физический урон и оглушение.",
-      [1, 2, 3, 6, 7, 8, 10, 13, 15],
-      [5, 4],
-      "1cn0ujw",
-      "08.05.2024",
-    ],
-    [
-      "Летучая мышь",
-      "Bat",
-      "Земля",
-      "Летает над наземными атаками. Граната и бревно не попадают.",
-      [4, 12],
-      [],
-      "18kxn62/comment/kdu9ka4",
-      "18.12.2023",
-    ],
-    [
-      "Земляной голем",
-      "Earth Golem",
-      "Молния",
-      "Иммунитет к электричеству. Проверьте долю молний в билде.",
-      [1, 3, 6, 8],
-      [],
-      "18kxn62/comment/kdu9ka4",
-      "18.12.2023",
-    ],
-    [
-      "Ледяной голем",
-      "Ice Golem",
-      "Лёд",
-      "Игрок сообщает об иммунитете к ледяному урону.",
-      [10, 13],
-      [],
-      "1adupc8/comment/kocgzz2",
-      "31.01.2024",
-    ],
-    [
-      "Ледяная кукла",
-      "Ice Puppet",
-      "Лёд",
-      "Игроки на этапе 35 сообщают об иммунитете ко льду и рекомендуют гранату.",
-      [10, 13],
-      [4],
-      "1be13u1/comment/kur5fcj",
-      "13.03.2024",
-    ],
-    [
-      "Кристальный рыцарь",
-      "Crystal Knight",
-      "Лёд",
-      "Босс атакует издалека. По сообщению игрока, невосприимчив ко льду, наземным атакам, оглушению и параличу. Получает на 100% больше урона огнём.",
-      [10, 13, 4, 12],
-      [15],
-      "1ojws1d/comment/nm6d31d",
-      "30.10.2025",
-    ],
-    [
-      "Паучок",
-      "Spiderling",
-      "Стена",
-      "При контакте снижает максимальное здоровье стены. Игрок рекомендует быстро убивать крупных пауков.",
-      [],
-      [],
-      "1ehf78g/comment/lg020ed",
-      "01.08.2024",
-    ],
-  ];
+  const monsters = Sim.monsters;
+  function trialInfo(id) {
+    const profile = Sim.traits(id);
+    if (!profile) return "";
+    const modes = {
+      FREEZE: "заморозка",
+      PUSH: "отбрасывание",
+      STUN: "оглушение и паралич",
+    };
+    return [
+      profile.blocked.length
+        ? "Блокирует урон · " +
+          profile.blocked.map((k) => Sim.trees[k - 1].ru).join(", ")
+        : "",
+      profile.immune.length
+        ? "Не действует · " + profile.immune.map((x) => modes[x]).join(", ")
+        : "",
+      profile.weak ? "Огонь ×2" : "",
+      profile.dodge ? "Уклонение 75%" : "",
+      profile.rage ? "Ярость · 6 с, скорость ×2 по допущению модели" : "",
+    ]
+      .filter(Boolean)
+      .join(". ");
+  }
   const conflicts = (m, skills) => skills.filter((id) => m[4].includes(id));
 
   async function search(c, pool, size, step) {
@@ -334,6 +285,7 @@ const Planner = (() => {
       c.pupils.map((p) => [p.skill, p.level, p.talents]),
       c.levels,
       fields.map((k) => c[k]),
+      ...(c.trial ? [c.trial] : []),
     ];
     return btoa(JSON.stringify(data))
       .replaceAll("+", "-")
@@ -361,6 +313,7 @@ const Planner = (() => {
       const result = Sim.config({
         ...Object.fromEntries(fields.map((k, i) => [k, values[i]])),
         hm: !!hm,
+        trial: v[7],
         levels,
         skills,
         gear: gear.map(([level, gem, rank]) => ({ level, gem, rank })),
@@ -691,7 +644,7 @@ const Planner = (() => {
 
     if (tab === "bestiary") {
       show(`<section class="sheet"><div class="sub"><h2>Противники · ${monsters.length}</h2><a href="#enemies">Профили симулятора →</a></div>
- <p>Проверка базовых атак текущего билда по сообщениям сообщества. Преобразования карт, ХМ и обход иммунитета не проверяются. Версия игры неизвестна.</p>
+ <p>Выберите противника для пробного боя. Все цели получат его свойства поверх нейтрального профиля. Иммунитеты ХМ определены по школе базового навыка. Здоровье, скорость и состав волн остаются учебными. Призывы, коррозия стены и дальность не моделируются. Версия игры неизвестна.</p>
  <div class="fields"><label>Поиск<input type="search" id="monster" placeholder="Например, голем"></label>
  ${select(
    "trait",
@@ -720,11 +673,20 @@ const Planner = (() => {
                   .map((k) => `<a href="#skill/${k}">${tree(k).ru}</a>`)
                   .join(" · ");
               return `<article class="sheet"><small>${en} · ${trait}</small><h2>${name}</h2><p>${info}</p>
- ${risks.length ? `<p><b>Под риском</b> · ${links(risks)}</p>` : "<p>Известных конфликтов с билдом нет.</p>"}
+ ${risks.length ? `<p><b>Под риском</b> · ${links(risks)}</p>` : "<p>Для выбранных атак нет известного запрета на урон.</p>"}
  ${good.length ? `<p>Рекомендуют · ${links(good)}</p>` : ""}
- <small>${source(id, (i ? "Сообщение игрока" : "Monster Handbook") + " · " + date)}</small></article>`;
+ <details><summary>Что учитывается в бою</summary><p>${trialInfo(i + 1)}</p></details>
+ <small>${source(id, (id.includes("comment") ? "Сообщение игрока" : "Monster Handbook") + " · " + date)}</small>
+ <button data-trial="${i + 1}">Проверить в бою →</button></article>`;
             })
             .join("") || "<p>Совпадений нет.</p>";
+      };
+      $("#beasts").onclick = (e) => {
+        const el = e.target.closest("[data-trial]");
+        if (el) {
+          change({ trial: +el.dataset.trial });
+          location.hash = "lab";
+        }
       };
       $("#monster").oninput =
         $("#risk").onchange =
@@ -747,12 +709,12 @@ const Planner = (() => {
  )}${num("stage", "Этап", 1, 20)}
  ${num("waves", "Волн", 2, 12)}${num("size", "Навыков в билде", 1, 5, c.skills.length)}
  ${select("target", "Профиль", [[-1, "Смешанные"], ...Sim.names.slice(0, 5).map((s, i) => [i, s])])}
- ${select("foe", "Исключить по иммунитету", [[-1, "Без исключений"], ...monsters.map((m, i) => [i, m[0]])], -1)}
+ ${select("foe", "Противник", [[-1, "По профилю"], ...monsters.map((m, i) => [i, m[0]])], c.trial - 1)}
  </div><div class="fields" id="caps">${num("reduction", "Срез ХМ, %", 0, 85, c.hm ? c.reduction : 20)}${num("limit", "Лимит карт ХМ", 0, 11, c.hm ? c.limit : 4)}</div>
  <p id="banned"></p>
  <details><summary>Доступные навыки</summary><p>Снимите отметки с недоступных навыков.</p>${Sim.trees.map((t) => `<label class="inline"><input type="checkbox" checked value="${t.source}" data-allow>${t.ru}</label>`).join("")}</details>
  ${btn("search", "Подобрать билд", "btn")}
- </section><section class="sheet"><h2>Сравнение</h2><div id="result" aria-live="polite"></div><small>Проверяем 3 одинаковых seed для каждого варианта. На каждом шаге оставляем 6 лучших по победам, остатку стены, убийствам и скорости. Иммунитет из бестиария исключает известные конфликты из поиска по базовым навыкам. Профиль волн задаётся отдельно.</small></section></div>`);
+ </section><section class="sheet"><h2>Сравнение</h2><div id="result" aria-live="polite"></div><small>Проверяем 3 одинаковых seed для каждого варианта. На каждом шаге оставляем 6 лучших по победам, остатку стены, убийствам и скорости. Иммунитет из бестиария исключает известные конфликты из поиска по базовым навыкам. При выборе противника его свойства заменяют защиту учебных профилей для всех целей.</small></section></div>`);
       const panel = $("#result");
       let generation = 0;
       const display = () => {
@@ -760,6 +722,7 @@ const Planner = (() => {
         panel.textContent = "Выберите параметры и запустите поиск.";
         const hm = +field("hm").value;
         $("#caps").style.display = hm ? "" : "none";
+        field("target").disabled = +field("foe").value >= 0;
         const exclude = monsters[+field("foe").value]?.[4] || [];
         $("#banned").textContent = exclude.length
           ? "Исключены · " + exclude.map((k) => tree(k).ru).join(", ")
@@ -774,7 +737,7 @@ const Planner = (() => {
       display();
       action("search", async (e) => {
         const hm = !!+field("hm").value;
-        const base = { ...c, hm };
+        const base = { ...c, hm, trial: +field("foe").value + 1 };
         for (const k of [
           "stage",
           "waves",
@@ -869,7 +832,7 @@ const Planner = (() => {
         Object.entries(v)
           .map(([k, n]) => units[k] + " " + formatCost(n))
           .join(" · ");
-      show(`<section class="sheet overview"><small>ПЛАН РАЗВИТИЯ · ${c.hm ? "ХМ" : "ОБЫЧНЫЙ"} · ЭТАП ${c.stage}</small><h2>Что улучшить дальше?</h2>
+      show(`<section class="sheet overview"><small>${c.trial ? monsters[c.trial - 1][0] + " · " : ""}ПЛАН РАЗВИТИЯ · ${c.hm ? "ХМ" : "ОБЫЧНЫЙ"} · ЭТАП ${c.stage}</small><h2>Что улучшить дальше?</h2>
  <div class="myspells">${c.skills.map((i) => `<a href="#skill/${i}">${drawing(i)}${tree(i).ru} · ${c.levels[i] ?? c.level}</a>`).join("")}</div>
  <div class="switcher"><a href="#hero">Мой герой и QR</a><a href="#lab">Условия боя</a><a href="#inventory">Самоцветы · ${inventory.reduce((a, x) => a + x.qty, 0)}</a></div>
  ${isCurrent ? btn("undo", "Отменить последний шаг") : ""}</section>
@@ -1066,6 +1029,7 @@ const Planner = (() => {
   }
   return {
     monsters,
+    trialInfo,
     conflicts,
     search,
     scan,
