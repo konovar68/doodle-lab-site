@@ -527,11 +527,11 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-50.0-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-60.0-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 50.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 60.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
@@ -604,6 +604,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>60.0 · Тренер по видео</h2><p><a href="#aicoach">Загрузите бой</a>, сверьте этап, карты и урон. Сравните синхронные повторы и оцените покупки до траты ресурсов. Личная модель работает на устройстве по проверенным отчётам. <a href="#archive/wins">Победы сообщества</a> · <a href="#profiles">Перенос профиля по QR</a>.</p></section>
     <section class="sheet"><h2>50.0 · План тренировок</h2><p><a href="#aicoach">Разобрать запись</a> и задать вопрос по своему бою. Выберите отрывок, сверьте этап, режим и карты, затем сравните сборки.</p><p>41–45 · Итоги и режим с экрана, личные примеры мобов, импорт сборки, маршрут карт и защита противников.</p><p>46–49 · Повторы, сравнение пропущенных карт, подбор до 200 сборок и история побед по этапам.</p></section>
     <section class="sheet"><h2>40.1 · Видео боя</h2><p>В <a href="#aicoach">AI Coach</a> можно запустить пример, прочитать этап с видео, выбрать последние секунды боя и исправить замеры HP.</p></section>
     <section class="sheet"><h2>40.0 · Doodle AI Coach</h2><p><a href="#aicoach">Разобрать видео</a> на устройстве. Проверьте шкалу стены, волны, карты и предположения о мобах. Сравните замены на 12 боях и сохраните личный отчёт.</p></section>
@@ -712,7 +713,7 @@ function route() {
     ["home", "Главная", "search"],
     ["campaign", "Этапы", "atlas"],
     ["lab", "Бой", "lab"],
-    ["coach", "Карты", "bookmark"],
+    ["aicoach", "Тренер", "video"],
     ["profiles", "Профиль", "gems"],
   ]
     .map(

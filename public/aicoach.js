@@ -1116,6 +1116,15 @@ const AICoach = (() => {
         const selector = block.querySelector("select");
         const detail = document.createElement("div");
         selector.closest("label").after(detail);
+        const check = document.createElement("label");
+        check.textContent =
+          "Эффект на экране · уточните текст и подтвердите карту";
+        const input = document.createElement("input");
+        input.maxLength = 320;
+        input.value = o.edited ?? o.body ?? "";
+        input.setAttribute("data-effect", "");
+        check.append(input);
+        detail.before(check);
         const explain = () => {
           const key = selector.value;
           const card = key && !key.startsWith("s") ? Sim.card(key) : null;
@@ -1128,7 +1137,13 @@ const AICoach = (() => {
                   ? "Название и анимация совпали."
                   : "Похожее название. Сверьте кадр."
                 : "",
-              o.body ? "Текст с экрана · " + esc(o.body) : "",
+              o.body ? "Распознано · " + esc(o.body) : "",
+              ...(card
+                ? auditEffect(input.value, card.detail || card.effect).map(
+                    (t) =>
+                      `<strong>Сверьте кадр. ${esc(t)}</strong> · <a href="#archive/${key.replace(".", "/")}">Проверить источники</a>`,
+                  )
+                : []),
               card
                 ? "Справочник · " +
                   esc(card.detail || card.effect || "Эффект уточняется")
@@ -1141,6 +1156,7 @@ const AICoach = (() => {
             ].filter(Boolean),
           );
         };
+        input.oninput = explain;
         selector.onchange = explain;
         explain();
         block.querySelector("[data-ok]").onclick = () => {
@@ -1152,6 +1168,7 @@ const AICoach = (() => {
             delete o.pickedAt;
             offers.sort((a, b) => a.at - b.at);
           }
+          o.edited = input.value.trim();
           o.key = block.querySelector("select").value;
           o.confirmed = !!o.key;
           o.open = false;
@@ -2080,7 +2097,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 59.0 · " + title,
+      "Doodle AI Coach 60.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2107,8 +2124,16 @@ const AICoach = (() => {
         : ["Сравнение замен не запускалось."]),
       "",
       ...offers
-        .filter((o) => o.confirmed && o.body)
-        .map((o) => stamp(o.at) + " · OCR выбранной позиции · " + o.body),
+        .filter((o) => o.confirmed && (o.edited ?? o.body))
+        .map(
+          (o) =>
+            stamp(o.at) +
+            (o.edited != null && o.edited !== o.body
+              ? " · Текст игрока · "
+              : " · OCR выбранной позиции · ") +
+            (o.edited ?? o.body),
+        ),
+      ...auditNotes(r),
       ...damageLines(r),
       ...causes(r).map((x) => x.text),
       "План на следующие бои",
@@ -2182,19 +2207,11 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 59.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 60.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
-      $("Jump").onclick = (e) => {
-        const target = e.target.dataset.go;
-        if (target) {
-          const el = $(target);
-          if (target === "Search" && el) el.open = true;
-          if (target === "Wall") $("HealthEdit").open = true;
-          (el.closest("section") || el).scrollIntoView({ block: "start" });
-        }
-      };
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
+        if ($("Hub")) r.syncHub?.();
         const result = personal(r);
         $("Title").textContent = result.title;
         if ($("Tasks")) $("Tasks").innerHTML = taskList(r);
@@ -2205,7 +2222,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-59.0.txt",
+            "Doodle-Coach-60.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -3352,6 +3369,31 @@ const AICoach = (() => {
   function localAdvice(r, input) {
     const d = r.diagnosis,
       q = input.toLowerCase();
+    if (/покуп|купить|монет|бюджет|buy|budget|coin/.test(q))
+      return (
+        r.purchases?.text.join("\n") ||
+        "Откройте «Покупки» в инструментах тренера и рассчитайте план по своему запасу ресурсов."
+      );
+    if (/ученик|самоцвет|экипир|pupil|gem|gear/.test(q))
+      return (
+        r.kit?.text.join("\n") ||
+        "Заполните инвентарь и список учеников, затем запустите подбор в «Экипировке»."
+      );
+    if (/прогноз|оценк|forecast|rating/.test(q))
+      return (
+        r.rating?.text.join("\n") ||
+        "Проверьте этап и запустите «Прогноз» в инструментах тренера."
+      );
+    if (/повтор|replay/.test(q))
+      return (
+        r.replay?.text.join("\n") ||
+        "Откройте «Два повтора» и сравните исходный порядок с заменой карты."
+      );
+    if (/урон|дол[ияю]|damage/.test(q) && !/карт|card/.test(q))
+      return (
+        damageLines(r).join("\n") ||
+        "Откройте «Урон» и проверьте строки итоговой таблицы."
+      );
     if (/карт|выбор|прокач|card|pick/.test(q))
       return [
         ...d.problems,
@@ -3411,7 +3453,7 @@ const AICoach = (() => {
         `<section class="sheet" id="aiPlan"><h2>План на следующие бои</h2><ol class="aiSteps" id="aiTasks">${taskList(r)}</ol>
       <details id="aiChat"><summary>Задать вопрос тренеру</summary>
       <p>Подсказки по отчёту работают на устройстве. Задайте вопрос о картах, мобах, потерях или подборе.</p>
-      <div class="tokens">${["Почему потерял HP?", "Какие иммунитеты?", "Что поменять в сборке?", "Какой порядок карт?"].map((q) => `<button data-question="${q}">${q}</button>`).join("")}</div>
+      <div class="tokens">${["Почему потерял HP?", "Какие иммунитеты?", "Что поменять в сборке?", "Какой порядок карт?", "Кто нанёс урон?", "Что купить?", "Какой прогноз?"].map((q) => `<button data-question="${q}">${q}</button>`).join("")}</div>
       <form id="aiAsk"><label>Вопрос по этому бою<input id="aiQuestion" required maxlength="350" autocomplete="off"></label>
       <label id="aiModelChoice" hidden><input type="checkbox" id="aiModel"> Использовать локальную языковую модель браузера. Ответ может содержать ошибки.</label>
       <small id="aiAvailability">Подсказки по правилам. Русскоязычная модель браузера недоступна.</small>
@@ -4552,6 +4594,127 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { learn, localFit, grade, forecastStages });
-  // MORE
+
+  // Compare only a single unambiguous value for the same stat and unit.
+  function auditEffect(text, reference) {
+    const metrics = [
+      ["Снаряды", /снаряд|пул[июя]|projectiles?|bullets?/i, ""],
+      ["Пробивание", /пробива|pierc|penetrat/i, ""],
+      ["Урон", /урон|damage|dmg/i, "%"],
+      ["Отбрасывание", /отброс|отбрасыва|knockback/i, "%"],
+      ["Заморозка", /замороз|замораж|freez/i, "с"],
+    ];
+    function extract(raw) {
+      const out = new Map();
+      for (const phrase of (raw || "")
+        .replace(/(\d),(\d)/g, "$1.$2")
+        .replace(/−/g, "-")
+        .split(/[,;·\n]|[.!?](?=\s|$)/)) {
+        const stats = metrics.filter(([, re]) => re.test(phrase));
+        const values = [
+          ...phrase.matchAll(
+            /([+-]?\s*\d+(?:\.\d+)?)\s*(%|(?:сек(?:унд[уы]?)?|с|seconds?|sec|s)(?![a-zа-я]))?/gi,
+          ),
+        ];
+        if (
+          stats.length !== 1 ||
+          !values.length ||
+          new Set(
+            values.map((m) => Number(m[1].replace(/\s/g, "")) + String(m[2])),
+          ).size !== 1 ||
+          /уров|level|lvl|[–—]|\d\s*-\s*\d/i.test(phrase)
+        )
+          continue;
+        const [name, , unit] = stats[0],
+          [, num, suffix] = values[0];
+        if ((suffix && suffix !== "%" ? "с" : suffix || "") !== unit) continue;
+        const value = Number(num.replace(/\s/g, "")) + unit;
+        out.set(name, out.has(name) && out.get(name) !== value ? null : value);
+      }
+      return out;
+    }
+    const a = extract(text),
+      b = extract(reference);
+    return [...a]
+      .filter(([name, v]) => v && b.get(name) && v !== b.get(name))
+      .map(
+        ([name, v]) =>
+          name + " · на экране " + v + ", в справочнике " + b.get(name),
+      );
+  }
+  function auditNotes(r) {
+    return r.offers
+      .filter((o) => o.confirmed && o.key && !o.key.startsWith("s"))
+      .flatMap((o) => {
+        const card = Sim.card(o.key);
+        return auditEffect(
+          o.edited ?? o.body,
+          card?.detail || card?.effect,
+        ).map(
+          (t) => stamp(o.at) + " · " + label(o.key) + " · проверить · " + t,
+        );
+      });
+  }
+  function hub(r) {
+    const { $ } = r,
+      pending = r.offers.filter((o) => !o.confirmed).length,
+      doubts = auditNotes(r).length;
+    const next = !stageOf(r)
+      ? ["Review", "Уточните этап"]
+      : pending
+        ? ["Cards", "Подтвердите карты · " + pending]
+        : doubts
+          ? ["Cards", "Сверьте расхождения · " + doubts]
+          : !r.outcome
+            ? ["Review", "Укажите исход боя"]
+            : !r.rating && $("Panelrating")
+              ? ["Panelrating", "Оцените сборку"]
+              : ["Plan", "Откройте план тренировок"];
+    const actions = [
+      ["Panelrating", "Прогноз", r.rating],
+      ["Damage", "Урон", r.damage?.length],
+      ["Risks", "Враги"],
+      ["Replay", "Два повтора", r.replay],
+      ["Panelkit", "Экипировка", r.kit],
+      ["Panelpurchases", "Покупки", r.purchases],
+      ["Learning", "Обучение"],
+      ["Community", "Победы"],
+      ["Archive", "Отчёты"],
+      ["Chat", "Спросить"],
+    ];
+    const open = $("Hub").querySelector("details")?.open;
+    $("Hub").innerHTML =
+      `<button class="aiNext" data-go="${next[0]}"><small>Следующий шаг</small>${next[1]} →</button><details ${open ? "open" : ""}><summary>Инструменты тренера</summary><div class="aiTools">${actions
+        .filter(([id]) => $(id))
+        .map(
+          ([id, title, done]) =>
+            `<button data-go="${id}">${done ? "✓ " : ""}${title}</button>`,
+        )
+        .join("")}</div></details>`;
+  }
+  stages.push({
+    render(r) {
+      const { $ } = r;
+      $("Jump").insertAdjacentHTML("beforebegin", '<div id="aiHub"></div>');
+      $("Hub").onclick = $("Jump").onclick = (e) => {
+        const target = e.target.closest("[data-go]")?.dataset.go;
+        if (!target) return;
+        const el = $(target);
+        if (!el) return;
+        if (target === "Wall") $("HealthEdit").open = true;
+        for (let node = el; node; node = node.parentElement)
+          if (node.tagName === "DETAILS") node.open = true;
+        const dest =
+          el.tagName === "DETAILS" ? el.querySelector("summary") : el;
+        if (!dest.hasAttribute("tabindex")) dest.tabIndex = -1;
+        dest.focus({ preventScroll: true });
+        dest.scrollIntoView({ block: "start" });
+      };
+      r.syncHub = () => hub(r);
+      r.syncHub();
+    },
+  });
+  Object.assign(api, { auditEffect });
+
   return api;
 })();

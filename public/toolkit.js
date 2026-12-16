@@ -26,6 +26,7 @@ const Toolkit = (() => {
             ["profiles", "Профиль", "gems"],
             ["solver", "Стратегия", "lab"],
             ["heat", "Разбор", "calc"],
+            ["coach", "Карты", "bookmark"],
             ["aicoach", "Видео", "video"],
           ];
     return `<div class="shortcuts">${items.map(([k, t, i]) => `<a href="#${k}" aria-current="${active === k ? "page" : "false"}">${icon(i, 17)}${t}</a>`).join("")}</div>`;

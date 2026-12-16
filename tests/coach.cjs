@@ -406,3 +406,17 @@ assert.equal(A.matchesDigits("55", new Uint8Array(64), 8), true);
   assert.equal(A.learn(rows.slice(0, 7), Sim.config()).w, undefined);
   assert.equal(A.grade({ wins: 6, count: 12, wall: 0.5 }).score, 50);
 }
+{
+  const icicle = Sim.card("10.6").detail;
+  assert.equal(A.auditEffect("+2 projectiles", icicle).length, 1);
+  assert.deepEqual(A.auditEffect("Снаряды +1", icicle), []);
+  assert.equal(A.auditEffect("DMG +40%", Sim.card("10.1").detail).length, 1);
+  assert.deepEqual(A.auditEffect("DMG +40%, DMG +20%", "Урон +30%"), []);
+  assert.deepEqual(A.auditEffect("Freeze +0.3s", "Заморозка +0,3 с"), []);
+  assert.deepEqual(A.auditEffect("Level 3 projectile", icicle), []);
+  assert.deepEqual(A.auditEffect("Knockback +200%", "Урон +20%"), []);
+  assert.equal(
+    A.localAdvice({ rating: { text: ["15/100"] } }, "Прогноз"),
+    "15/100",
+  );
+}

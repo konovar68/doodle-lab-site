@@ -362,6 +362,7 @@ const Locale = (() => {
     "План":"Plan",
     "Разбор потерь":"Damage review"
   });
+  Object.assign(terms, {"Тренер":"Coach","Следующий шаг":"Next step","Инструменты тренера":"Coach tools","Два повтора":"Compare replays","Экипировка":"Gear","Урон":"Damage","Прогноз":"Forecast","Враги":"Enemies","Покупки":"Budget","Обучение":"Training","Победы":"Wins","Отчёты":"Reports","Спросить":"Ask","Сверьте кадр":"Check the frame","Уточните этап":"Check the stage","Укажите исход боя":"Set battle outcome","Оцените сборку":"Rate build","Откройте план тренировок":"See practice plan"});
   const ru = /[А-Яа-яЁё]/;
   function translate(s) {
     if (!s || !ru.test(s)) return s;
