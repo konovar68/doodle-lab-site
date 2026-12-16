@@ -42,6 +42,18 @@ const Journey = (() => {
         Planner.stock(p.inventory).map((x) => [x.id, x.qty]),
       ),
       paths,
+      daily: Planner.budget(p.daily),
+      goals: Object.fromEntries(
+        milestones(Sim.config(p.c))
+          .filter(
+            (m) =>
+              Number.isInteger(p.goals?.[m.id]) &&
+              p.goals[m.id] >= 0 &&
+              p.goals[m.id] <= m.max,
+          )
+          .map((m) => [m.id, p.goals[m.id]]),
+      ),
+      roster: Ultimate.roster(p.roster),
     };
   }
   function profiles(root, { c, change, read, save, esc }) {
@@ -65,9 +77,12 @@ const Journey = (() => {
         inventory: read("inventory", {}),
         wallet: read("wallet", {}),
         paths: read("paths", []),
+        daily: read("daily", {}),
+        goals: read("goals", {}),
+        roster: read("roster", []),
         allowed: read("allowed", null),
       });
-    const header = `<h1>Профили магов</h1><p>Профиль хранит настройки боя, снаряжение, запас камней, пути учеников и бюджет на этом устройстве. После изменений сохраните новый снимок.</p>
+    const header = `<h1>Профили магов</h1><p><a href="#vault">Защищённая копия и перенос</a> · Профиль хранит школу, календарь, настройки боя, снаряжение, запас камней, пути учеников и бюджет на этом устройстве. После изменений сохраните новый снимок.</p>
  <div class="tokens"><a href="#hero">Вещи и стена</a><a href="#pupils">Ученики</a><a href="#scan">Со скриншота</a><a href="#inventory">Камни</a><a href="#advisor">Бюджет</a></div>`;
     const stat = (p) =>
       `${p.c.hm ? "ХМ" : "Этап"} ${p.c.stage} · атака ${fmt(p.c.attack)} · стена ${p.c.rampart} · ${fmt(p.wallet.coins)} монет`;
@@ -130,7 +145,15 @@ const Journey = (() => {
       );
     function apply(p) {
       const prev = snapshot("До загрузки", c);
-      const keys = ["inventory", "wallet", "paths", "allowed"];
+      const keys = [
+        "inventory",
+        "wallet",
+        "paths",
+        "allowed",
+        "daily",
+        "goals",
+        "roster",
+      ];
       if (
         !save("lastPerson", prev) ||
         !keys.every((k) => save(k, p[k])) ||
@@ -717,7 +740,7 @@ DL15-RESULT ${JSON.stringify(metric)}
  <a id="evidencePost" href="${forum}/new?title=${encodeURIComponent("Проверка данных по скриншоту")}&body=${encodeURIComponent("Навык или противник, этап и режим\n\nНаблюдаемое значение и порядок выбора\n\nВерсия и дата игры\n\nПриложите снимок без персональных данных.")}" rel="noreferrer">Предложить исправление со скриншотом ↗</a>
  </section><section class="sheet"><h2>Рейтинг билдов</h2>
  <div class="fields"><label>Этап<input type="number" id="rankStage" min="1" max="100" placeholder="Все"></label><label>Режим<select id="rankMode"><option value="">Все</option><option value="0">Обычный</option><option value="1">ХМ</option></select></label></div>
- <label class="inline"><input type="checkbox" id="realOnly">Только с результатом боя</label>
+ <label>Автор GitHub<input id="filterAuthor" type="search" maxlength="50"></label><label class="inline"><input type="checkbox" id="realOnly">Только с результатом боя</label>
  <p>Сортировка по разности голосов, затем по числу комментариев. Учитываются загруженные открытые публикации. Проверяйте версию и доказательства по ссылке.</p>
  ${offline ? `<a href="${site}#community">Открыть свежий рейтинг в браузере ↗</a>` : `<button class="btn" id="loadBoard">Загрузить из GitHub</button><button id="older" hidden>Ещё</button>`}
  <p role="status" id="sync"></p><div id="board"></div></section></div>
@@ -750,6 +773,10 @@ DL15-RESULT ${JSON.stringify(metric)}
         +q("rankStage").value,
         q("rankMode").value,
         q("realOnly").checked,
+      ).filter((x) =>
+        x.author
+          .toLowerCase()
+          .includes(q("filterAuthor").value.trim().toLowerCase()),
       );
       board.innerHTML =
         visible
@@ -757,7 +784,7 @@ DL15-RESULT ${JSON.stringify(metric)}
             const b = x.build,
               v = x.observation,
               sim = v && Sim.observation(v);
-            return `<article class="entry"><small>№${i + 1} · ${esc(x.author)} · ${x.reviewed ? "Проверено редактором" : "Сообщение игрока"}</small>
+            return `<article class="entry"><small>№${i + 1} · ${/^[a-zA-Z0-9-]+$/.test(x.author) ? `<a href="https://github.com/${x.author}" rel="noreferrer">${esc(x.author)}</a>` : esc(x.author)} · ${x.reviewed ? "Проверено редактором" : "Сообщение игрока"}</small>
  <h3>${b.hm ? "ХМ" : "Этап"} ${b.stage} · ${x.up - x.down} голосов</h3><p>${b.skills.map(title).join(" · ")}</p>
  ${
    v
@@ -772,7 +799,7 @@ DL15-RESULT ${JSON.stringify(metric)}
           .join("") ||
         "Пока нет публикаций с такими параметрами. Примеры прохождений есть ниже.";
     }
-    for (const id of ["rankStage", "rankMode", "realOnly"])
+    for (const id of ["rankStage", "rankMode", "realOnly", "filterAuthor"])
       q(id).oninput = display;
     q("board").onclick = (e) => {
       const b = e.target.closest("[data-journal]");

@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 19.5</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 20.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -1226,7 +1226,7 @@ const Lab = (() => {
       loss = (v) => (v * 100).toFixed(1) + "%";
     shell(
       "calibrate",
-      `<div class="labgrid"><div><section class="sheet"><div class="sub"><h2>Параметры модели</h2><a href="#lab">К бою →</a></div>
+      `<div class="labgrid"><div><section class="sheet"><div class="sub"><h2>Параметры модели</h2><a href="#validation">Сверить серию боёв</a><a href="#lab">К бою →</a></div>
     <div class="fields">${num("scale", "Урон · 50–200%", 50, 200)}${select(
       "stack",
       "Бонусы камней",

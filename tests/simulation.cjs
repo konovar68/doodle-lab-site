@@ -558,7 +558,15 @@ console.log(
   "Spatial impacts, chain range, repeated seeds, burn and 23 spell profiles passed",
 );
 const journey = Function(
-  ["catalog", "gemdata", "simulation", "upgrades", "planner", "journey"]
+  [
+    "catalog",
+    "gemdata",
+    "simulation",
+    "upgrades",
+    "planner",
+    "journey",
+    "ultimate",
+  ]
     .map((x) => fs.readFileSync("public/" + x + ".js", "utf8"))
     .join("\n") + "\nreturn Journey",
 )();
@@ -813,3 +821,37 @@ U.searchPlan(
     ),
   );
 });
+
+assert.throws(() => U.endpoint("http://server/name"));
+assert.throws(() => U.endpoint("https://person:pass@example.org/file"));
+assert.equal(
+  U.endpoint("https://example.org/dav/mage.dl"),
+  "https://example.org/dav/mage.dl",
+);
+
+const evidence = [1, 2, 3].map((i) => ({
+  date: "2024-12-0" + i,
+  version: "v1",
+  source: "sample" + i,
+  c: bossScenario,
+  ...(({ wall, kills, seconds }) => ({ wall, kills, seconds }))(
+    Sim.observation({ c: bossScenario, wall: 0, kills: 0, seconds: 1 }),
+  ),
+}));
+assert.equal(
+  U.groups([...evidence, { ...evidence[0], source: "other", version: "v2" }])
+    .length,
+  2,
+);
+assert.deepEqual(U.deviation(evidence), { wall: 0, kills: 0, seconds: 0 });
+assert.equal(Sim.fit(evidence).source, "sample3");
+assert.equal(
+  journey.clean({
+    schema: 1,
+    name: "А",
+    c: bossScenario,
+    roster: school,
+    goals: { s1: 23, bad: 12 },
+  }).roster.length,
+  3,
+);

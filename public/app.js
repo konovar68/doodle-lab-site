@@ -512,11 +512,11 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-${suffix.endsWith(".apk") ? "15.0" : "19.5"}-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-20.0-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 15.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 20.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
@@ -589,6 +589,8 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>20.0 · Моя лаборатория</h2><p><a href="#home">Главная</a> и поиск, <a href="#solver">стратегия</a>, <a href="#vault">защищённые копии</a>, <a href="#validation">сверка серий</a>. По умолчанию ничего не отправляется на личный сервер.</p>
+    <p>18.0–18.5 · Марафон, боссы, отмена карты и <a href="#heat">карты боя</a>.</p><p>17.0–17.5 · <a href="#arena">Волны</a>, Бездна, стена и сопротивления. Механики экспериментальные.</p><p>15.5–16.5 · <a href="#audit">Проверка условий</a>, ячейки камней и школа учеников.</p></section>
     <section class="sheet"><h2>15.0 · Сообщество</h2><p><a href="#community">Публикации и голосование</a> через GitHub. <a href="#calibrate">Сверка</a> принимает текст или скриншот с результатом.</p>
     <p>14.0 · <a href="#economy">Календарь</a> на неделю и месяц. 13.0 · <a href="#mission">Рекомендации</a> с контролем бюджета.</p></section>
     <section class="sheet"><h2>10.1–11.0 · Маг и противники</h2><a href="#profiles">Профили</a> · <a href="#jewels">Проверка камней</a> · <a href="#bestiary">19 профилей противников</a></section>

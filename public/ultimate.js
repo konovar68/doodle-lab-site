@@ -911,8 +911,8 @@ const Ultimate = (() => {
     [
       "К бою",
       "Battle",
-      "lab Бой|arena Волны|solver Стратегия|heat Разбор|mission Прохождение|walls Стена|analysis Сравнение|stages Подбор|calibrate Сверка",
-      "Battle|Waves|Strategy|Heatmap|Stage guide|Barrier|Compare|Build finder|Calibration",
+      "lab Бой|arena Волны|solver Стратегия|heat Разбор|mission Прохождение|walls Стена|analysis Сравнение|stages Подбор|calibrate Сверка|validation Серии боёв",
+      "Battle|Waves|Strategy|Heatmap|Stage guide|Barrier|Compare|Build finder|Calibration|Validation",
     ],
     [
       "Справочник",
@@ -923,8 +923,8 @@ const Ultimate = (() => {
     [
       "Мой маг",
       "My wizard",
-      "profiles Профили|hero Герой|scan Импорт|gems Самоцветы|inventory Инвентарь|jewels Подбор камней|sockets Ячейки|school Школа|pupils Ученики",
-      "Profiles|Hero|Import|Gems|Inventory|Gem finder|Sockets|School|Pupils",
+      "profiles Профили|vault Копии|hero Герой|scan Импорт|gems Самоцветы|inventory Инвентарь|jewels Подбор камней|sockets Ячейки|school Школа|pupils Ученики",
+      "Profiles|Backups|Hero|Import|Gems|Inventory|Gem finder|Sockets|School|Pupils",
     ],
     [
       "Ресурсы",
@@ -977,7 +977,7 @@ const Ultimate = (() => {
         items
           .map(
             ([path, ru, eng]) =>
-              `<a href="#${path}">${esc(word(ru, eng))}<span>↗</span></a>`,
+              `<a href="#${path}">${esc(word(ru, eng))}<span aria-hidden="true">›</span></a>`,
           )
           .join("");
       const stats = Sim.bonuses(c);
@@ -1005,6 +1005,315 @@ const Ultimate = (() => {
               )
               .join("");
       })();
+    },
+  ];
+
+  const pack = (a) =>
+    btoa(Array.from(new Uint8Array(a), (v) => String.fromCharCode(v)).join(""));
+  const unpack = (s) => Uint8Array.from(atob(s), (x) => x.charCodeAt(0));
+  async function keyFor(phrase, salt) {
+    if (phrase.length < 12) throw Error();
+    const base = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(phrase),
+      "PBKDF2",
+      false,
+      ["deriveKey"],
+    );
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" },
+      base,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"],
+    );
+  }
+  async function seal(p, phrase) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)),
+      iv = crypto.getRandomValues(new Uint8Array(12));
+    const cipher = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      await keyFor(phrase, salt),
+      new TextEncoder().encode(JSON.stringify(Journey.clean(p))),
+    );
+    return ["DL20", pack(salt), pack(iv), pack(cipher)].join(".");
+  }
+  async function openCopy(code, phrase) {
+    if (code.length > 96000) throw Error();
+    const parts = code.trim().split(".");
+    if (parts.length !== 4 || parts[0] !== "DL20") throw Error();
+    const [salt, iv, cipher] = parts.slice(1).map(unpack);
+    if (salt.length !== 16 || iv.length !== 12) throw Error();
+    const data = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv },
+      await keyFor(phrase, salt),
+      cipher,
+    );
+    return Journey.clean(JSON.parse(new TextDecoder().decode(data)));
+  }
+  function endpoint(address) {
+    const url = new URL(address);
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      url.pathname.endsWith("/")
+    )
+      throw Error();
+    return url.href;
+  }
+  api.endpoint = endpoint;
+  pages.vault = [
+    "Защищённые копии",
+    (root, { read, c, save, onStop }) => {
+      const online = !document.documentElement.hasAttribute("data-offline");
+      const q = draw(
+        root,
+        "vault",
+        "Защищённая копия",
+        "Билд, инвентарь, ученики, пути и календарь текущего мага. Журнал и остальные профили не включены. Восстановление добавит отдельный профиль.",
+        `<div class="labgrid">
+    <section class="sheet"><h2>Код для переноса</h2>
+    <label>Имя копии<input id="copyName" maxlength="40" value="Мой маг"></label>
+    <label>Пароль копии<input type="password" id="phrase" autocomplete="new-password" maxlength="256"></label><small>Минимум 12 символов. Сохраните пароль отдельно. Восстановить его нельзя. Шифрование AES-GCM выполняется на устройстве.</small>
+    <button id="seal">Зашифровать профиль</button>
+    <label>Зашифрованный текст<textarea id="encrypted" rows="4" maxlength="96000" spellcheck="false"></textarea></label>
+    <button id="clip">Копировать код</button> <button id="unseal">Добавить из кода</button>
+    <p id="vaultNote" role="status"></p><a href="#profiles">К профилям</a></section>
+    <section class="sheet"><h2>Личный сервер</h2>${
+      online
+        ? `<p>Для ручной синхронизации нужен свой HTTPS WebDAV с CORS, GET, PUT и поддержкой ETag. Укажите полный адрес файла на доверенном сервере. Используйте отдельный пароль приложения.</p>
+    <label>Адрес файла<input id="dest" type="url" placeholder="https://example.org/dav/mage.dl"></label>
+    <label>Логин<input id="userDav" autocomplete="off"></label>
+    <label>Пароль приложения<input id="authDav" type="password" autocomplete="off"></label>
+    <small>Доступы не сохраняются приложением. Загрузка добавляет профиль. Запись отправляет активного мага и создаёт файл, если его нет. Для обновления сначала загрузите файл на этой странице. При изменении файла сервер должен отклонить запись.</small>
+    <button id="pull">Загрузить с сервера</button> <button id="push">Записать на сервер</button><p id="remoteNote" role="status"></p>`
+        : "В автономной версии используйте код для переноса. Ручная синхронизация доступна на сайте."
+    }</section></div>`,
+      );
+      const ctrl = new AbortController();
+      onStop(() => ctrl.abort());
+      let last = null;
+      const add = (p) => {
+        const list = read("people", []);
+        if (
+          !Array.isArray(list) ||
+          list.length >= 25 ||
+          !save("people", [p, ...list])
+        )
+          throw Error();
+        return "Добавлен профиль «" + p.name + "»";
+      };
+      const snapshot = () =>
+        Journey.clean({
+          schema: 1,
+          name: q("copyName").value,
+          c,
+          ...Object.fromEntries(
+            [
+              "inventory",
+              "roster",
+              "paths",
+              "daily",
+              "wallet",
+              "allowed",
+              "goals",
+            ].map((k) => [k, read(k, null)]),
+          ),
+        });
+      const bind = (id, fn, remote = false) => {
+        const b = q(id);
+        if (!b) return;
+        b.onclick = async () => {
+          const note = q(remote ? "remoteNote" : "vaultNote");
+          note.textContent = "Подготовка…";
+          root
+            .querySelectorAll("button,input,textarea")
+            .forEach((el) => (el.disabled = true));
+          try {
+            if (!globalThis.crypto?.subtle) {
+              note.textContent = "Шифрование недоступно в этом браузере.";
+              return;
+            }
+            note.textContent = await fn(q("phrase").value);
+          } catch {
+            note.textContent = remote
+              ? "Синхронизация не выполнена. Проверьте адрес, пароли, CORS, версию файла и место для профиля."
+              : "Проверьте имя, пароль, код и свободное место в профилях.";
+          } finally {
+            root
+              .querySelectorAll("button,input,textarea")
+              .forEach((el) => (el.disabled = false));
+          }
+        };
+      };
+      bind("seal", async (pass) => {
+        q("encrypted").value = await seal(snapshot(), pass);
+        return "Код готов";
+      });
+      bind("clip", async () => {
+        if (!q("encrypted").value) return "Сначала подготовьте код";
+        try {
+          await navigator.clipboard.writeText(q("encrypted").value);
+          return "Скопировано";
+        } catch {
+          return "Выделите и скопируйте код вручную";
+        }
+      });
+      bind("unseal", async (pass) =>
+        add(await openCopy(q("encrypted").value, pass)),
+      );
+      for (const action of ["push", "pull"])
+        bind(
+          action,
+          async (pass) => {
+            const url = endpoint(q("dest").value),
+              user = q("userDav").value,
+              auth = q("authDav").value;
+            if (
+              !user ||
+              user.includes(":") ||
+              !auth ||
+              auth === pass ||
+              pass.length < 12
+            )
+              throw Error();
+            const write = action === "push",
+              headers = {
+                Authorization:
+                  "Basic " + pack(new TextEncoder().encode(user + ":" + auth)),
+              };
+            if (write) {
+              if (last?.url === url && last.user === user && last.tag)
+                headers["If-Match"] = last.tag;
+              else headers["If-None-Match"] = "*";
+            }
+            const res = await fetch(url, {
+              headers,
+              method: write ? "PUT" : "GET",
+              body: write ? await seal(snapshot(), pass) : undefined,
+              signal: ctrl.signal,
+              credentials: "omit",
+              referrerPolicy: "no-referrer",
+              redirect: "error",
+              cache: "no-store",
+            });
+            if (res.status === 412)
+              return "Файл уже существует или изменился. Загрузите копию и сравните профили.";
+            if (
+              !res.ok ||
+              (!write && Number(res.headers.get("content-length")) > 96000)
+            )
+              throw Error();
+            const tag = res.headers.get("etag");
+            const result = write
+              ? "Копия отправлена"
+              : add(await openCopy(await res.text(), pass));
+            last = { url, user, tag: /^"[^"]+"$/.test(tag) ? tag : null };
+            return result;
+          },
+          true,
+        );
+    },
+  ];
+
+  function groups(raw) {
+    const map = new Map();
+    for (const v of Sim.records(raw)) {
+      const key = JSON.stringify([
+        v.version,
+        v.c.hm,
+        v.c.spatial,
+        v.c.arena?.mode ?? -1,
+        v.c.stack,
+      ]);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(v);
+    }
+    return [...map.values()].map((g) =>
+      g.sort((a, b) => a.date.localeCompare(b.date)),
+    );
+  }
+  function deviation(rows, scale) {
+    const dif = { wall: 0, kills: 0, seconds: 0 };
+    for (const v of rows) {
+      const o = Sim.observation(v, scale);
+      for (const k of Object.keys(dif))
+        dif[k] += Math.abs(o[k] - v[k]) / rows.length;
+    }
+    return dif;
+  }
+  api.groups = groups;
+  api.deviation = deviation;
+  pages.validation = [
+    "Серии боёв",
+    (root, { read, change, c, esc }) => {
+      let series = [];
+      try {
+        series = groups(read("records", []));
+      } catch {}
+      const q = draw(
+        root,
+        "validation",
+        "Сверка серий боёв",
+        "Выберите сопоставимые записи, которые вы сверили с игрой. В итогах показано среднее абсолютное отклонение от ваших измерений. Оно не означает вероятность победы.",
+        `<div class="tokens"><a href="#calibrate">Записать бой</a><a href="#community">Данные игроков</a></div>
+    <div id="series">${
+      series
+        .map((rows, i) => {
+          const s = rows[0].c;
+          return `<section class="sheet"><h2>${esc(rows[0].version)} · ${s.hm ? "ХМ" : "Обычный"} · ${s.spatial ? "Траектории" : "Классика"}</h2><p>${modes[s.arena?.mode] || "Стандартные волны"} · бонусы ${s.stack ? "умножаются" : "складываются"}</p>
+      ${rows.map((v, j) => `<label class="inline"><input type="checkbox" data-row="${i}" value="${j}">${v.date} · этап ${v.c.stage} · ${esc(v.source)} · ${v.wall}% / ${v.kills} / ${v.seconds} с</label>`).join("")}
+      <p>При трёх и более отмеченных боях подбираем множитель по всем, кроме последнего по дате. Последний используем только для проверки. При одинаковой дате важен порядок добавления.</p><button id="review${i}">Посчитать отклонение</button><div id="delta${i}"></div></section>`;
+        })
+        .join("") ||
+      "Пока нет записей. Сохраните результат реального боя в журнале."
+    }</div>`,
+      );
+      series.forEach((rows, i) => {
+        const out = q("delta" + i),
+          checks = [...root.querySelectorAll(`[data-row="${i}"]`)];
+        for (const el of checks) el.onchange = () => out.replaceChildren();
+        q("review" + i).onclick = () => {
+          const chosen = checks
+            .filter((el) => el.checked)
+            .map((el) => rows[el.value]);
+          if (!chosen.length) {
+            out.textContent = "Отметьте проверенные записи.";
+            return;
+          }
+          const fmt = (d) =>
+            `стена ${d.wall.toFixed(1)} п. п. · убийства ${d.kills.toFixed(1)} · время ${d.seconds.toFixed(1)} с`;
+          out.innerHTML = `<p>Записей · ${chosen.length}. Сохранённые настройки · ${fmt(deviation(chosen))}</p>`;
+          if (chosen.length < 3) return;
+          const fit = Sim.fit(chosen),
+            last = chosen.at(-1),
+            s = last.c;
+          const compatible =
+            c.hm === s.hm &&
+            c.spatial === s.spatial &&
+            c.arena?.mode === s.arena?.mode &&
+            c.stack === s.stack;
+          out.innerHTML += `<p>Контроль · ${esc(fit.source)}</p><p>Базовые 100% · ${fmt(deviation([last], 100))}</p><p>Подбор ${fit.scale}% · ${fmt(deviation([last], fit.scale))}</p>
+        <small>Сравниваем среднее отклонение по стене, убийствам и времени относительно масштаба каждого показателя. Один контрольный бой не гарантирует точность.</small>`;
+          if (fit.after < fit.before && compatible) {
+            const b = document.createElement("button");
+            b.textContent = "Применить к активному магу";
+            b.onclick = () => {
+              change({ scale: fit.scale });
+              location.hash = "calibrate";
+            };
+            out.append(b);
+          } else
+            out.append(
+              compatible
+                ? "Нет улучшения на контрольном бою."
+                : "Настройки текущего режима отличаются.",
+            );
+        };
+      });
     },
   ];
   // MORE

@@ -2112,3 +2112,8 @@ footer > div + div {
   .shortcuts a{flex-direction:column;justify-content:center;font-size:12px;gap:3px;min-height:50px}
   .launchGrid section{padding:16px}
 }
+#workbench .startPanel p{color:#e7e5ff}
+#workbench .startPanel .tokens a{background:#393457;color:#fff}
+#workbench .startPanel .tokens a.btn{background:#9df5d9;color:#13162c}
+#workbench label.findAll{display:flex;align-items:center}
+.launchGrid a span{font-size:21px;line-height:1}

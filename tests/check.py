@@ -265,7 +265,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-19.5-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-20.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -724,6 +724,40 @@ def check_journey(page, base):
     page.goto(base+'#home/1')
     page.fill('#global','Ice Pick')
     expect(page.locator('#launchpad a[href="#en/10/5"]')).to_be_visible()
+    page.goto(base+'#vault')
+    page.fill('#phrase','test-only-passphrase')
+    page.click('#seal')
+    expect(page.locator('#vaultNote')).to_have_text('Код готов')
+    blob=page.input_value('#encrypted')
+    assert blob.startswith('DL20.') and 'Мой маг' not in blob
+    page.fill('#encrypted',blob[:-5]+'xxyyz')
+    page.click('#unseal')
+    expect(page.locator('#vaultNote')).to_contain_text('Проверьте')
+    page.fill('#encrypted',blob)
+    page.click('#unseal')
+    expect(page.locator('#vaultNote')).to_contain_text('Добавлен')
+    page.evaluate("""() => {
+        const original=window.fetch
+        window.requests=[]
+        window.fetch=(url,options)=>{
+            if(url!=='https://dav.invalid/doodle.lab')return original(url,options)
+            requests.push(options)
+            const data=requests[0].body
+            return Promise.resolve(new Response(data,{status:requests.length>2?412:200,headers:{ETag:'"rev1"'}}))
+        }
+    }""")
+    page.fill('#dest','https://dav.invalid/doodle.lab')
+    page.fill('#userDav','sample')
+    page.fill('#authDav','separate-test-key')
+    page.click('#push')
+    expect(page.locator('#remoteNote')).to_contain_text('отправлена')
+    page.click('#pull')
+    expect(page.locator('#remoteNote')).to_contain_text('Добавлен')
+    page.click('#push')
+    expect(page.locator('#remoteNote')).to_contain_text('изменился')
+    assert page.evaluate("""requests[0].headers['If-None-Match']==='*' && requests[2].headers['If-Match']==='"rev1"'""")
+    page.goto(base+'#validation')
+    expect(page.locator('#series')).to_be_visible()
     # ULTIMATE
     page.close()
 
