@@ -438,3 +438,33 @@ const volleyPulse = Sim.params(16, crescent, ["16.9", "16.6"]);
 assert.equal(volleyPulse.targets, Sim.params(16, crescent, []).targets);
 assert.equal(volleyPulse.repeat, 2);
 assert.equal(volleyPulse.projectiles, 4);
+
+// Both skills strike the same surviving enemy. Only subsequent pulse hits gain damage.
+function openingHits(initial) {
+  const scenario = {
+    skills: [11, 15],
+    seed: 15,
+    attack: 30,
+    stage: 30,
+    target: 0,
+  };
+  const { frames } = Sim.run(scenario, {
+    initial,
+    capture: true,
+    manual: true,
+  });
+  return frames.flatMap((f) => f.fx).slice(0, 5);
+}
+const baseHits = openingHits();
+const rayHits = openingHits("11.3");
+assert.deepEqual(
+  rayHits.map((h) => h.i),
+  [11, 15, 11, 11, 15],
+);
+assert.deepEqual(
+  rayHits.filter((h) => h.i === 15),
+  baseHits.filter((h) => h.i === 15),
+);
+assert.equal(rayHits[0].dealt, baseHits[0].dealt);
+assert(rayHits[2].dealt > baseHits[2].dealt);
+console.log("Crescent projectile count and pulse-only damage bonus passed");
