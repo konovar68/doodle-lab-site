@@ -488,6 +488,19 @@ def check(page, base):
     page.fill('#buildname','<img src=x onerror=alert()>')
     page.click('[data-act=save]')
     expect(page.locator('[data-load] img')).to_have_count(0)
+    # A saved 9.0 build predates spatial simulation. Restore its original mode.
+    page.evaluate("""() => {
+        const saved = JSON.parse(localStorage.getItem('lab.builds'))
+        delete saved[0].c.spatial
+        localStorage.setItem('lab.builds', JSON.stringify(saved))
+    }""")
+    page.goto(base+'#lab')
+    page.check('#spatial')
+    page.goto(base+'#hero')
+    page.click('[data-load="0"]')
+    page.goto(base+'#lab')
+    expect(page.locator('#spatial')).not_to_be_checked()
+    page.goto(base+'#hero')
     page.click('[data-act=share]')
     link=page.input_value('#output input')
     page.goto(base+'#'+link.split('#')[1])

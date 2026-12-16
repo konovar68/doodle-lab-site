@@ -457,7 +457,7 @@ const Lab = (() => {
       "[data-load]",
       (el) =>
         (el.onclick = () => {
-          change(list[+el.dataset.load].c);
+          change(Sim.config(list[+el.dataset.load].c));
           hero();
         }),
     );
