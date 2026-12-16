@@ -50,3 +50,21 @@ assert.deepEqual(A.region(-2, 230, 30, 100, 200, 0.1236, 3), {
 assert.equal(A.region(2, 2, 7, 30, 30, 0, 99), null);
 
 assert.deepEqual(A.detect(new Uint8Array(240 * 480).fill(210), 480), []);
+
+const traj = [0, 0.5, 1].map((at) => ({
+  at,
+  objects: [
+    { foe: 3, x: 50, y: 320 + at * 30 },
+    { foe: 12, x: 75, y: 90 },
+  ],
+}));
+const paths = A.follow(traj, 500);
+assert.equal(paths.length, 2);
+assert.ok(paths[0].close && paths[0].advance === 6 && paths[1].still);
+assert.equal(
+  A.follow([traj[0], { at: 0.2, menu: true }, ...traj.slice(1)], 500).length,
+  0,
+);
+const red = new Uint8Array(240 * 480 * 4);
+for (let i = 0; i < red.length; i += 4) red[i] = 255;
+assert.ok(A.flash(red, { x: 40, y: 40 }));

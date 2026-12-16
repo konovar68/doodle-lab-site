@@ -40,3 +40,5 @@ with sync_playwright() as pw:
 
     page.click("#aiInspect")
     page.wait_for_selector("#aiOverlay:visible")
+
+    assert "Движение" in page.inner_text("#aiResult")

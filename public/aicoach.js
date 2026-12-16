@@ -80,8 +80,10 @@ const AICoach = (() => {
     const $ = (id) => root.querySelector("#ai" + id),
       v = $("Player"),
       prior = $("Result").innerHTML;
-    let url, job;
+    let url, job, report;
     const stop = () => {
+      report?.abort();
+      report = null;
       job?.abort();
       job = null;
       $("Go").disabled = !v.videoWidth;
@@ -89,6 +91,7 @@ const AICoach = (() => {
       v.controls = true;
     };
     onStop(() => {
+      report?.abort();
       job?.abort();
       v.pause();
       v.removeAttribute("src");
@@ -163,6 +166,7 @@ const AICoach = (() => {
           const sample = { at, bar };
           samples.push(sample);
           for (const m of stages) m.frame?.(run, sample, p, i);
+          if (sample.menu) sample.bar = null;
           $("Progress").value = (i + 1) / n;
           info("Кадр " + (i + 1) + " / " + n);
         }
@@ -208,7 +212,12 @@ const AICoach = (() => {
           );
         }
       } finally {
-        if (!signal.aborted) stop();
+        if (!signal.aborted) {
+          const completed = job;
+          job = null;
+          stop();
+          report = completed;
+        }
       }
     };
     $("Result").onclick = (e) => {
@@ -849,6 +858,8 @@ const AICoach = (() => {
           data[j] * 0.299 + data[j + 1] * 0.587 + data[j + 2] * 0.114,
         );
       s.objects = detect(gray, height);
+      const previous = r.samples.at(-2);
+      for (const o of previous?.objects || []) o.flash = flash(data, o);
     },
     render(r) {
       const { $, samples } = r;
@@ -897,6 +908,91 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { detect, classify });
+  function flash(data, o) {
+    let n = 0,
+      total = 0;
+    for (let y = o.y - 7; y <= o.y + 7; y += 2)
+      for (let x = o.x - 7; x <= o.x + 7; x += 2) {
+        const i = 4 * (y * 240 + x);
+        if (data[i] > 150 && data[i + 1] < 65 && data[i + 2] < 65) n++;
+        total++;
+      }
+    return n >= total * 0.24;
+  }
+  // Greedy nearest-neighbour matching with one observation per track per sample.
+  function follow(samples, height) {
+    const all = [];
+    let active = [];
+    for (const s of samples) {
+      const next = [];
+      for (const obj of s.objects || []) {
+        let nearest = null,
+          dist = Infinity;
+        for (const t of active) {
+          const last = t.path.at(-1),
+            dt = s.at - last.at;
+          if (t.foe !== obj.foe || dt <= 0 || dt > 1.25) continue;
+          const d = Math.hypot(last.x - obj.x, last.y - obj.y);
+          if (d < dist && d <= 6 + dt * 28) {
+            dist = d;
+            nearest = t;
+          }
+        }
+        if (!nearest) {
+          nearest = { foe: obj.foe, path: [] };
+          all.push(nearest);
+        } else active.splice(active.indexOf(nearest), 1);
+        nearest.path.push({ ...obj, at: s.at });
+        next.push(nearest);
+      }
+      active = next;
+    }
+    return all
+      .filter((t) => t.path.length >= 3)
+      .map((t) => {
+        const p = t.path,
+          a = p[0],
+          b = p.at(-1),
+          dt = b.at - a.at;
+        const advance = Math.round(((b.y - a.y) * 100) / height);
+        const still =
+          dt >= 1 && p.every((q) => Math.hypot(q.x - a.x, q.y - a.y) <= 5);
+        return {
+          ...t,
+          at: a.at,
+          end: b.at,
+          advance,
+          still,
+          hit: p.find((q) => q.flash)?.at,
+          close: p.some((q) => q.y >= height * 0.69),
+        };
+      })
+      .sort((a, b) => b.path.length - a.path.length);
+  }
+  stages.push({
+    finish(r) {
+      r.tracks = follow(r.samples, r.height);
+    },
+    render(r) {
+      if (!r.detect) return;
+      const tracks = r.tracks;
+      r.$("Result").insertAdjacentHTML(
+        "beforeend",
+        `<section class="sheet"><h2>Движение · ${tracks.length}</h2><p>От трёх кадров подряд. Путь указан в процентах высоты экрана. Остановка может быть паузой, красная вспышка — эффектом навыка. По ним нельзя измерить точный урон или длительность контроля.</p>${
+          tracks.length
+            ? tracks
+                .slice(0, 8)
+                .map(
+                  (t) =>
+                    `<div><button data-seek="${t.at}">${stamp(t.at)}–${stamp(t.end)} · ${Sim.monsters[t.foe - 1][0]}</button><p>${t.still ? "Без движения" : t.advance + "% ↓"}${t.close ? " · у стены" : ""}</p>${t.hit !== undefined ? `<button data-seek="${t.hit}">Возможное попадание</button>` : ""}</div>`,
+                )
+                .join("")
+            : "Нет устойчивых совпадений. Попробуйте фрагмент до 90 секунд."
+        }</section>`,
+      );
+    },
+  });
+  Object.assign(api, { follow, flash });
   // MORE
   return api;
 })();
