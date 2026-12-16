@@ -686,3 +686,29 @@ assert.deepEqual(
   journey.results("Время 00:60\nУбито 10\nУбито 15\nСтена 102%"),
   {},
 );
+
+const U = Function(
+  [
+    "catalog",
+    "gemdata",
+    "simulation",
+    "upgrades",
+    "planner",
+    "journey",
+    "ultimate",
+  ]
+    .map((x) => fs.readFileSync("public/" + x + ".js", "utf8"))
+    .join("\n") + "\nreturn Ultimate;",
+)();
+let visited = 0;
+for (const t of Sim.trees)
+  for (const n of t.nodes) {
+    const a = U.inspect(t, n);
+    for (const k of n.excludes) assert(t.nodes[k - 1].excludes.includes(n.id));
+    for (const k of n.blockedAfter || [])
+      assert(!t.nodes[k - 1].blockedAfter?.includes(n.id));
+    if (n.linkedNode) assert(Sim.card(n.linkedNode.join(".")));
+    if (t.source === 10 && [5, 6].includes(n.id)) assert(a.ordered);
+    visited++;
+  }
+console.log("Inspected", visited, "nodes in", Sim.trees.length, "trees");

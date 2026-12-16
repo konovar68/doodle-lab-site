@@ -265,7 +265,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-15.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-15.5-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -686,6 +686,13 @@ def check_journey(page, base):
     expect(page.locator('#record [name=wall]')).to_have_value('72')
     expect(page.locator('#record [name=kills]')).to_have_value('120')
     # JOURNEY
+    page.goto(base+'#audit')
+    page.select_option('#auditTree','10')
+    page.select_option('#why','1')
+    expect(page.locator('#auditRows article')).to_have_count(2)
+    expect(page.locator('#auditRows')).to_contain_text('Взять до карты')
+    # ULTIMATE
+    # ULTIMATE
     page.close()
 
 with sync_playwright() as pw:

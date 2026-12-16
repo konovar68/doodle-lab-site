@@ -3,6 +3,7 @@
 const Toolkit = (() => {
   const pages = {
     ...Journey.pages,
+    ...Ultimate.pages,
     buildpath: ["Конструктор", buildpath],
     mission: ["Прохождение", guide],
     library: ["Билды", library],
@@ -13,6 +14,7 @@ const Toolkit = (() => {
     if (active === "en")
       return '<div class="tokens"><a href="#atlas">RU · Атлас</a><a href="#en">EN · Skill atlas</a></div>';
     const tools = {
+      ...Ultimate.pages,
       profiles: pages.profiles,
       scan: ["Импорт"],
       economy: pages.economy,
