@@ -1,7 +1,10 @@
 // Snapshots include a complete simulation, resource balances and pupil paths.
 // Imports are projected onto known fields before reaching either storage or HTML.
 const Journey = (() => {
-  const pages = { profiles: ["Профили", profiles] };
+  const pages = {
+    jewels: ["Подбор камней", jewels],
+    profiles: ["Профили", profiles],
+  };
   const title = (i) => Sim.trees[i - 1].ru,
     fmt = (n) => n.toLocaleString("ru-RU"),
     level = (c, i) => c.levels[i] ?? c.level;
@@ -188,6 +191,153 @@ const Journey = (() => {
     };
     draw();
   }
+
+  function spare(c, items) {
+    const used = Planner.equipped(c.gear);
+    return items.map((x) => ({
+      ...x,
+      free: Math.max(0, x.qty - (used[x.id] || 0)),
+    }));
+  }
+  function gemLabel(g) {
+    return g.gem
+      ? GemBook.items[g.gem].name +
+          " " +
+          GemBook.value(GemBook.items[g.gem], g.rank) +
+          " · " +
+          Sim.ranks[g.rank]
+      : "Пусто";
+  }
+  function jewels(root, { c, change, read, save, onStop }) {
+    const items = Planner.stock(read("inventory", {})),
+      pool = spare(c, items);
+    const missing = Object.entries(Planner.equipped(c.gear)).some(
+      ([id, n]) => !items.some((g) => g.id === +id && g.qty >= n),
+    );
+    root.innerHTML =
+      heading(
+        "Подбор самоцветов",
+        "Сравните комплект и отдельные замены. Введите общее число камней, включая надетые.",
+      ) +
+      `<div class="tokens"><a href="#inventory">Изменить инвентарь</a><a href="#workshop">Проверить сочетания</a><a href="#lab">Условия боя</a></div>
+ <div class="labgrid"><section class="sheet"><h2>${c.hm ? "ХМ" : "Обычный режим"} · ${c.trial ? Sim.traits(c.trial).name : "Все волны"}</h2><p>${c.skills.map(title).join(" · ")}</p>
+ <div class="fields">${field("Этап", "gemStage", c.stage, 1, 100)}${field("Копий на объединение", "copies", 3, 2, 99)}</div>
+ <p>Число копий задаёте вы. Игра может менять правила и результат объединения. Надетые и рекомендованные камни исключены из остатка.</p>
+ <button class="btn" id="appraise" ${missing || !items.length ? "disabled" : ""}>Подобрать и сравнить</button> <button id="haltGems" hidden>Остановить</button>
+ <p role="status" id="gemStatus">${missing ? "Добавьте надетые камни в инвентарь." : !items.length ? "Сначала добавьте камни." : "Поиск по 12 лучшим вариантам на шаге. Итог и отдельные замены проверяются на 10 одинаковых сценариях."}</p>
+ <div id="gemBest"></div></section><section class="sheet"><h2>Проверка запаса</h2><div id="gemFree"></div></section></div><section class="sheet" id="singles" hidden></section>`;
+    const q = (id) => root.querySelector("#" + id);
+    let stopped = false;
+    onStop(() => (stopped = true));
+    const refresh = () => jewels(root, Lab.context());
+    q("haltGems").onclick = () => {
+      stopped = true;
+      refresh();
+    };
+    q("copies").oninput = q("gemStage").oninput = () => {
+      q("singles").hidden = true;
+      q("gemBest").textContent = "";
+      q("gemFree").textContent = "Пересчитайте для новых параметров.";
+    };
+    const list = (gear, keep = new Set()) => {
+      const used = Planner.equipped(gear),
+        worn = Planner.equipped(c.gear);
+      q("gemFree").innerHTML =
+        items
+          .map((x) => {
+            const free = Math.max(
+              0,
+              x.qty - Math.max(worn[x.id] || 0, used[x.id] || 0),
+            );
+            const note = keep.has(x.id)
+              ? "Сохранить для замены"
+              : !free
+                ? "Оставить в комплекте"
+                : free >= +q("copies").value && x.rank < 2
+                  ? "Можно рассмотреть объединение · групп " +
+                    Math.floor(free / +q("copies").value)
+                  : "Сохранить в запасе";
+            return `<article class="entry"><b>${gemLabel(x)}</b><p>Всего ${x.qty} · свободно ${free}</p><small>${note}</small></article>`;
+          })
+          .join("") || "Пусто";
+    };
+    list(c.gear);
+    q("appraise").onclick = async () => {
+      if (!q("gemStage").reportValidity() || !q("copies").reportValidity())
+        return;
+      const build = { ...c, stage: +q("gemStage").value },
+        base = Planner.evaluate(build, 10);
+      for (const id of ["gemStage", "copies", "appraise"])
+        q(id).disabled = true;
+      q("haltGems").hidden = false;
+      const step = async (n) => {
+        q("gemStatus").textContent = "Проверено · " + n;
+        await tick();
+        return !stopped && root.isConnected;
+      };
+      const result = await Planner.optimize(build, items, step);
+      if (!result || stopped) return;
+      const trials = [],
+        keep = new Set();
+      for (const x of pool.filter((x) => x.free)) {
+        for (let i = 0; i < 6; i++) {
+          if (
+            !GemBook.available(x.gem, i, x.rank) ||
+            (c.gear[i].gem === x.gem && c.gear[i].rank === x.rank)
+          )
+            continue;
+          const gear = c.gear.map((g, j) =>
+            j === i ? { level: g.level, gem: x.gem, rank: x.rank } : g,
+          );
+          const test = Planner.evaluate({ ...build, gear }, 10);
+          if (Planner.compare(test, base) < 0) keep.add(x.id);
+          trials.push({ ...test, i, note: Toolkit.diagnose(test.build)[i] });
+          if (
+            trials.length % 3 === 0 &&
+            !(await step(result.trials + trials.length))
+          )
+            return;
+        }
+      }
+      trials.sort(Planner.compare);
+      const best = [
+        base,
+        ...result.results.map((x) => Planner.evaluate(x.build, 10)),
+        ...trials,
+      ].sort(Planner.compare)[0];
+      const delta = (x) =>
+        `Победы ${x.wins - base.wins > 0 ? "+" : ""}${x.wins - base.wins} из 10 · стена ${((x.wall - base.wall) * 100).toFixed(1)} п. п. · убийства ${(x.kills - base.kills).toFixed(1)}`;
+      q("gemStatus").textContent = "Сейчас · " + Planner.score(base);
+      const diff = best.build.gear
+        .map((g, j) =>
+          gemLabel(g) !== gemLabel(c.gear[j])
+            ? `<p>${Sim.slots[j]} · ${gemLabel(c.gear[j])} → <b>${gemLabel(g)}</b></p>`
+            : "",
+        )
+        .join("");
+      q("gemBest").innerHTML =
+        `<h3>${diff ? "Лучший из проверенных" : "Оставить текущий набор"}</h3><p>${Planner.score(best)}</p>${diff}<button data-apply-set="-1">Перенести в бой</button>`;
+      list(best.build.gear, keep);
+      q("singles").hidden = false;
+      q("singles").innerHTML =
+        `<h2>Одна замена · ${trials.length}</h2>` +
+        trials
+          .map(
+            (x, j) =>
+              `<article class="entry"><b>${Sim.slots[x.i]} · ${gemLabel(c.gear[x.i])} → ${gemLabel(x.build.gear[x.i])}</b><p>${delta(x)}</p><small>${x.note}</small><button data-apply-set="${j}">Применить замену</button></article>`,
+          )
+          .join("");
+      for (const b of root.querySelectorAll("[data-apply-set]"))
+        b.onclick = () => {
+          change((trials[+b.dataset.applySet] || best).build);
+          location.hash = "lab";
+        };
+      for (const id of ["gemStage", "copies", "appraise"])
+        q(id).disabled = false;
+      q("haltGems").hidden = true;
+    };
+  }
+
   // MODULES
-  return { pages, clean };
+  return { pages, clean, spare };
 })();

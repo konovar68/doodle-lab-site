@@ -257,7 +257,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-10.1-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-10.5-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -621,6 +621,12 @@ def check_journey(page, base):
     expect(page.locator('[data-restore]')).to_have_count(2)
     page.click('[data-restore="0"]')
     expect(page.locator('[data-skill-level="10"]')).to_have_value('17')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.evaluate("localStorage.setItem('lab.inventory', JSON.stringify({3:4}))")
+    page.goto(base+'#jewels')
+    page.click('#appraise')
+    expect(page.locator('#gemBest')).to_contain_text('Перенести',timeout=30000)
+    expect(page.locator('#singles article').first).to_contain_text('Победы')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     # JOURNEY
     page.close()

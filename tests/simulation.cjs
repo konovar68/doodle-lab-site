@@ -595,3 +595,11 @@ assert.deepEqual(
   Plan.scan("Crit 101%\nArmor 72\nАтака 455\nАтака 182", profile),
   [],
 );
+
+assert.equal(
+  journey.spare(
+    Sim.config({ gear: [{ gem: 1, rank: 0 }] }),
+    Plan.stock({ 3: 3 }),
+  )[0].free,
+  2,
+);
