@@ -675,3 +675,26 @@ assert.equal(A.matchup(6, 15), "Слабость");
   });
   assert.equal(flags[0].at, 12);
 }
+{
+  const c = Sim.config({ skills: [10], waves: 3 });
+  const picks = [
+    { at: 4, key: "10.1" },
+    { at: 8, key: "10.2" },
+  ];
+  const a = A.scenarioRoute(c, picks, [
+    [0, 1],
+    [7, 2],
+  ]);
+  assert.deepEqual(
+    a.schedule.map((row) => row.wave),
+    [1, 2],
+  );
+  assert.deepEqual(A.scenarioRoute(c, picks, [], 0).lost, ["10.2"]);
+  assert.equal(A.scenarioRoute(c, picks, [], 0, "10.5"), null);
+  const delayed = Sim.run(c, {
+    fixed: true,
+    schedule: [{ wave: 2, key: "10.1" }],
+  });
+  assert.deepEqual(delayed.history[0], Sim.run(c, { fixed: true }).history[0]);
+  assert(delayed.chosen.includes("10.1"));
+}

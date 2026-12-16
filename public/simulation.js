@@ -1,4 +1,4 @@
-// Doodle Lab 74.0 • independent experimental model, 2026-12-16.
+// Doodle Lab 75.0 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -1494,6 +1494,15 @@ const Sim = (() => {
       return firstHit;
     }
     for (wave = 1; wave <= c.waves; wave++) {
+      if (options.fixed && Array.isArray(options.schedule)) {
+        for (const step of options.schedule) {
+          if (step.wave !== wave || chosen.length >= c.limit ||
+              !available(c, chosen, true).includes(step.key)) continue;
+          chosen.push(step.key);
+          for (const p of skills)
+            if (!p.pupil) Object.assign(p, params(p.i, c, chosen));
+        }
+      }
       row = c.arena?.rows[wave - 1];
       profile = row ? traits(row[0]) : baseProfile;
       const count =

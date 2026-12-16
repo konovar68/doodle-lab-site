@@ -2097,7 +2097,14 @@ const AICoach = (() => {
     return { best, base };
   }
   function score(result) {
-    return result.wins + "/12 · HP " + Math.round(result.wall * 100) + "%";
+    return (
+      result.wins +
+      "/" +
+      (result.count || 12) +
+      " · HP " +
+      Math.round(result.wall * 100) +
+      "%"
+    );
   }
   function simulationText({ current, better, next }) {
     return [
@@ -2210,7 +2217,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 74.0 · " + title,
+      "Doodle AI Coach 75.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2333,7 +2340,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 74.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 75.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2349,7 +2356,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-74.0.txt",
+            "Doodle-Coach-75.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -4932,6 +4939,7 @@ const AICoach = (() => {
       ["Damage", "Урон", r.damage?.length],
       ["Field", "Карта поля"],
       ["Flags", "По времени"],
+      ["Panelregret", "Развилки"],
       ["Panelwaste", "Потери урона"],
       ["Risks", "Враги"],
       ["Panelrobust", "Подбор по целям", r.robust],
@@ -6599,6 +6607,99 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { lossAudit, decisionFlags });
+
+  function scenarioRoute(c, picks, marks = [], index = -1, replacement = "") {
+    const path = [],
+      lost = [],
+      schedule = [];
+    let last = 1,
+      estimated = 0;
+    for (const [i, p] of picks.entries()) {
+      const wave = marks.filter((m) => m[0] <= p.at).at(-1)?.[1];
+      if (!Number.isInteger(wave) || wave < last || wave > c.waves) estimated++;
+      else last = wave;
+      const key = i === index ? replacement : p.key;
+      if (!key) continue;
+      if (
+        path.length >= c.limit ||
+        !Sim.available(c, path, true).includes(key)
+      ) {
+        if (i === index) return null;
+        lost.push(key);
+        continue;
+      }
+      path.push(key);
+      schedule.push({ key, wave: last });
+    }
+    return { path, lost, schedule, estimated };
+  }
+  async function counterfactual(c, offers, marks, check, count = 12) {
+    if (!offers.length || offers.some((o) => !o.confirmed))
+      return { error: "Подтвердите все карты в меню." };
+    const picks = offers.filter((o) => !o.key.startsWith("s"));
+    const route = scenarioRoute(c, picks, marks);
+    if (route.lost.length || !picks.length)
+      return {
+        error:
+          "Нужен допустимый порядок улучшений. Проверьте начало записи и лимиты.",
+      };
+    const run = (x) =>
+      Planner.evaluate(c, count, { fixed: true, schedule: x.schedule });
+    const base = run(route),
+      rows = [];
+    for (const [i, o] of picks.entries()) {
+      if (!(await check("Сравнение · " + (i + 1) + " / " + picks.length)))
+        return;
+      for (const alt of new Set([
+        "",
+        ...(o.keys || []).filter((k) => k && k !== o.key && !k.startsWith("s")),
+      ])) {
+        const variant = scenarioRoute(c, picks, marks, i, alt);
+        if (!variant) continue;
+        const result = run(variant);
+        rows.push({
+          at: o.at,
+          original: o.key,
+          alt,
+          result,
+          variant,
+          delta: result.wins - base.wins,
+          hp: Math.round((result.wall - base.wall) * 100),
+        });
+      }
+    }
+    rows.sort((a, b) => Planner.compare(a.result, b.result));
+    return { base, route, rows };
+  }
+  function counterView(x) {
+    if (x.error) return x.error;
+    const group = (alt) =>
+      x.rows
+        .filter((r) => !!r.alt === alt)
+        .map(
+          (r) =>
+            `<p><button data-seek="${r.at}">${stamp(r.at)}</button> ${label(r.original)} → ${alt ? label(r.alt) : "пропуск"}<br><b>${score(r.result)}</b> · разница побед ${r.delta > 0 ? "+" : ""}${r.delta} · HP ${r.hp > 0 ? "+" : ""}${r.hp} п. п.${r.variant.lost.length ? "<br>Без зависимых карт · " + r.variant.lost.map(label).join(", ") : ""}</p>`,
+        )
+        .join("") || "Нет доступных вариантов.";
+    return `<p>Записанный путь · ${score(x.base)}</p>
+ <small>Волна без надёжной метки · ${x.route.estimated}. В таких случаях берём последнюю известную волну или первую.</small>
+ <h3>Замены из меню</h3>${group(true)}
+ <h3>Антирейтинг улучшений</h3><small>Сначала лучшие результаты без карты. Если разница отрицательная, удаление ухудшает результат. Одинаковые показатели не доказывают бесполезность.</small>${group(false)}`;
+  }
+  stages.push({
+    render(r) {
+      analysisPanel(
+        r,
+        "regret",
+        "Альтернативное прохождение и антирейтинг",
+        "Сравним замены и пропуски на 12 одинаковых наборах волн. Навыки активны с начала, улучшения применяются в начале отмеченной волны. Сверьте пропущенные предложения по кадру.",
+        "Найти развилки",
+        (c, check) => counterfactual(c, r.offers, r.marks, check),
+        counterView,
+      );
+    },
+  });
+  Object.assign(api, { scenarioRoute, counterfactual });
 
   return api;
 })();
