@@ -461,3 +461,45 @@ assert.equal(A.matchesDigits("55", new Uint8Array(64), 8), true);
     0,
   );
 }
+
+{
+  const play = {
+    start: 0,
+    len: 25,
+    offers: [],
+    summary: {
+      clean: [
+        [1, 98],
+        [2, 88],
+        [3, 80],
+        [4, 78],
+        [22, 10],
+      ],
+    },
+  };
+  assert.equal(A.collapse(play)[0].loss, 18);
+  assert.equal(
+    A.collapse({
+      ...play,
+      summary: {
+        clean: [
+          [1, 98],
+          [2, 40],
+          [3, 98],
+        ],
+      },
+    }).length,
+    0,
+  );
+  assert.deepEqual(
+    A.reel([
+      { from: 4, to: 9 },
+      { from: 1, to: 5 },
+      { from: 10, to: 11 },
+    ]),
+    [
+      { from: 1, to: 9 },
+      { from: 10, to: 11 },
+    ],
+  );
+}

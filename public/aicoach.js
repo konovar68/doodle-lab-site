@@ -2134,7 +2134,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 63.0 · " + title,
+      "Doodle AI Coach 64.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2252,7 +2252,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 63.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 64.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2267,7 +2267,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-63.0.txt",
+            "Doodle-Coach-64.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -2834,9 +2834,22 @@ const AICoach = (() => {
       )
         add(o.at, "Сверьте выбор · " + problems.at(-1));
     }
-    return rows.slice(0, 8).sort((a, b) => a.at - b.at);
+    const peaks = collapse(r);
+    const boss = (r.samples || []).find((s) =>
+      s.objects?.some((o) => o.rank === 3),
+    );
+    if (boss)
+      add(boss.at, "Первое совпадение с образцами босса. Проверьте цель.");
+    return [
+      ...peaks,
+      ...rows.filter(
+        (x) => !peaks.some((y) => x.at === y.at && x.text.startsWith("−")),
+      ),
+    ]
+      .slice(0, 10)
+      .sort((a, b) => a.at - b.at);
   }
-  async function replay(r, item, save) {
+  async function replay(r, item, save, rest = []) {
     r.cancelClip?.();
     const { v, $, signal } = r,
       slot = $("ReplayStatus");
@@ -2893,7 +2906,7 @@ const AICoach = (() => {
         : "Повтор · " + stamp(item.from) + "–" + stamp(item.to);
       if (!save) v.scrollIntoView({ block: "center" });
       await v.play();
-      const check = () => {
+      const check = async () => {
         if (stopped) return;
         if (
           !v.paused &&
@@ -2904,6 +2917,22 @@ const AICoach = (() => {
           return;
         }
         v.pause();
+        if (rest.length) {
+          item = rest.shift();
+          try {
+            if (rec?.state === "recording") rec.pause();
+            await seek(v, item.from, signal);
+            if (stopped) return;
+            await v.play();
+            if (stopped) return;
+            if (rec?.state === "paused") rec.resume();
+            timer = setTimeout(check, 40);
+            return;
+          } catch {
+            cancel();
+            return;
+          }
+        }
         cancelAnimationFrame(frame);
         if (rec?.state === "recording") rec.stop();
         stream?.getTracks().forEach((x) => x.stop());
@@ -2928,6 +2957,13 @@ const AICoach = (() => {
         `<section class="sheet" id="aiMoments"><h2>Ключевые моменты</h2><small>Проверьте гипотезы на записи. Совпадение по времени не доказывает причину.</small>
       ${items.map((x, i) => `<p><button data-seek="${x.at}">${stamp(x.at)}</button> ${x.text}</p><button data-play="${i}">Повтор</button>${save ? `<button data-clip="${i}">Создать клип</button>` : ""}`).join("")}<p id="aiReplayStatus" role="status"></p></section>`,
       );
+      const cuts = reel(items);
+      if (save && cuts.length > 1) {
+        const btn = document.createElement("button");
+        btn.textContent = "Собрать нарезку · " + cuts.length + " фрагм.";
+        btn.onclick = () => replay(r, cuts[0], true, cuts.slice(1));
+        r.$("Moments").append(btn);
+      }
       r.$("Moments").onclick = (e) => {
         const { clip, play } = e.target.dataset;
         if ((clip ?? play) != null)
@@ -4872,5 +4908,85 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { reconstruct });
+
+  function collapse(r) {
+    // Look for a sustained fall instead of attributing every isolated OCR dip to a hit.
+    const clean = r.summary.clean || [],
+      limit = Math.max(1.6, (r.summary.step || 0) * 1.6);
+    let first = null,
+      worst = null;
+    for (let i = 1; i < clean.length; i++) {
+      const [at, hp] = clean[i];
+      if (
+        clean[i + 1] &&
+        clean[i + 1][1] >= hp + 10 &&
+        clean[i + 1][0] - at <= limit
+      )
+        continue;
+      for (let j = i - 1; j >= 0; j--) {
+        const [from, start] = clean[j];
+        if (at - from > 8 || clean[j + 1][0] - from > limit) break;
+        const loss = start - hp;
+        if (loss < 15 || worst?.loss >= loss) continue;
+        worst = { at, from, loss };
+        if (!first) first = worst;
+      }
+    }
+    if (!worst) return [];
+    return [...new Set([first, worst])]
+      .filter((x, i) => !i || x.from >= first.at || x.loss > first.loss + 10)
+      .map(({ at, from, loss }, i) => {
+        const samples = (r.samples || []).filter(
+          (s) => s.at >= from - 2 && s.at <= at,
+        );
+        const crowd = Math.max(
+          0,
+          ...samples.map(
+            (s) =>
+              (s.objects || []).filter((o) => o.y >= 0.65 * r.height).length,
+          ),
+        );
+        const pick = r.offers
+          .filter((o) => o.confirmed && o.at <= from && from - o.at <= 15)
+          .at(-1);
+        const wave = (r.marks || []).filter((m) => m[0] <= at).at(-1)?.[1];
+        const text = [
+          i ? "Максимальный спад" : "Первый резкий спад",
+          stamp(from) + "–" + stamp(at),
+          "−" + Math.round(loss) + " п. п.",
+          wave ? "волна " + wave : "",
+          crowd >= 3
+            ? "До " +
+              crowd +
+              " возможных целей у стены. Проверьте массовый контроль."
+            : "Сверьте шкалу и дальние атаки.",
+          pick
+            ? "Предыдущий выбор · " +
+              label(pick.key) +
+              ". Причинная связь не установлена."
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        return {
+          at,
+          from: Math.max(r.start, from - 2),
+          to: Math.min(r.start + r.len, at + 2),
+          text,
+          loss,
+        };
+      });
+  }
+  function reel(items) {
+    const cuts = [];
+    for (const x of [...items].sort((a, b) => a.from - b.from)) {
+      if (x.to <= x.from) continue;
+      if (cuts.length && cuts.at(-1).to >= x.from)
+        cuts.at(-1).to = Math.max(x.to, cuts.at(-1).to);
+      else cuts.push({ ...x });
+    }
+    return cuts;
+  }
+  Object.assign(api, { collapse, reel });
   return api;
 })();
