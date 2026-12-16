@@ -2,6 +2,7 @@
 // Imports are projected onto known fields before reaching either storage or HTML.
 const Journey = (() => {
   const pages = {
+    economy: ["Развитие", economy],
     jewels: ["Подбор камней", jewels],
     profiles: ["Профили", profiles],
   };
@@ -342,6 +343,234 @@ const Journey = (() => {
     };
   }
 
+  function milestones(c) {
+    return [
+      ...Sim.trees.map(({ source: i, ru }) => ({
+        id: "s" + i,
+        name: (i > 15 ? "ХМ · " : "") + ru,
+        from: level(c, i),
+        max: i > 15 ? 30 : 40,
+        cost: (n) => Planner.magicCost(i > 15, n, n + 1),
+      })),
+      ...c.gear.map((g, i) => ({
+        id: "g" + i,
+        name: Sim.slots[i],
+        from: g.level,
+        max: 200,
+        cost: (n) => {
+          const { coins, prints } = Planner.gearCost(n, n + 1);
+          return { coins, ["bp" + i]: prints };
+        },
+      })),
+      ...c.pupils.map((p, i) => ({
+        id: "p" + i,
+        name: "Ученик " + (i + 1),
+        from: p.level,
+        max: 19,
+        cost: (n) => ({ books: catalog.costs.books[n] }),
+      })),
+      {
+        id: "wall",
+        name: "Стена",
+        from: c.rampart,
+        max: Planner.stones.length,
+        cost: (n) => ({ stones: Planner.stones[n] }),
+      },
+    ];
+  }
+  // Pay each level once, retaining leftover resources for subsequent days.
+  function agenda(c, targets, wallet, daily, days) {
+    const steps = [],
+      totals = Planner.budget({}),
+      balance = Planner.budget(wallet),
+      income = Planner.budget(daily),
+      log = [];
+    for (const m of milestones(c)) {
+      const to = targets[m.id] ?? m.from;
+      if (to === m.from) continue;
+      if (!Number.isInteger(to) || to < m.from || to > m.max)
+        throw Error(m.name);
+      const queue = [];
+      for (let n = m.from; n < to; n++) {
+        const cost = m.cost(n);
+        for (const [k, v] of Object.entries(cost)) totals[k] += v;
+        queue.push({ name: m.name, id: m.id, n: n + 1, cost });
+      }
+      steps.push(queue);
+    }
+    for (let day = 0; day <= days; day++) {
+      if (day) for (const k in balance) balance[k] += income[k];
+      let bought;
+      do {
+        bought = false;
+        for (const queue of steps) {
+          const next = queue[0];
+          if (
+            !next ||
+            Object.entries(next.cost).some(([k, n]) => balance[k] < n)
+          )
+            continue;
+          for (const [k, n] of Object.entries(next.cost)) balance[k] -= n;
+          log.push({ ...queue.shift(), day });
+          bought = true;
+        }
+      } while (bought);
+    }
+    const deficit = Planner.budget({});
+    const start = Planner.budget(wallet);
+    for (const k in totals)
+      deficit[k] = Math.max(0, totals[k] - start[k] - days * income[k]);
+    return { totals, balance, deficit, log, pending: steps.flat().length };
+  }
+  function economy(root, { c, read, save, onStop }) {
+    const q = (id) => root.querySelector("#" + id),
+      units = Planner.units,
+      wallet = Planner.budget(read("wallet")),
+      daily = Planner.budget(read("daily")),
+      prior = read("goals", {}),
+      ms = milestones(c);
+    const prices = (cost) =>
+      Object.entries(cost)
+        .filter(([, n]) => n)
+        .map(([k, n]) => units[k] + " · " + fmt(n))
+        .join(", ") || "0";
+    const target = (m) =>
+      field(
+        m.name + " · " + m.from + " →",
+        "goal" + m.id,
+        Math.min(
+          m.max,
+          Math.max(
+            m.from,
+            Number.isInteger(prior?.[m.id]) ? prior[m.id] : m.from,
+          ),
+        ),
+        m.from,
+        m.max,
+      );
+    root.innerHTML =
+      heading(
+        "План развития",
+        "Задайте цель и средний доход за день. Цены ресурсов взяты из таблиц справочника. Прогноз не расходует запасы.",
+      ) +
+      `<div class="tokens"><a href="#upgrade">Маг и ученики</a><a href="#equipment">Вещи и ХМ</a><a href="#growth">Стена</a><a href="#advisor">Применить один шаг</a></div>
+ <div class="labgrid"><form class="sheet" id="calendar"><h2>Цели по уровням</h2>
+ ${[
+   ["Маг", 0, 15],
+   ["Магия ХМ", 15, 23],
+   ["Снаряжение", 23, 29],
+   ["Ученики и стена", 29, 32],
+ ]
+   .map(
+     ([name, a, b]) =>
+       `<details><summary>${name}</summary><div class="fields">${ms
+         .slice(a, b)
+         .map((m) =>
+           m.from >= m.max
+             ? `<p>${m.name} · достигнут предел таблицы</p>`
+             : target(m),
+         )
+         .join("")}</div></details>`,
+   )
+   .join("")}
+ <h3>Остаток и доход</h3>${Object.entries(units)
+   .map(
+     ([k, v]) =>
+       `<div class="fields">${field(v, "bank" + k, wallet[k])}${field("За день", "day" + k, daily[k])}</div>`,
+   )
+   .join("")}
+ <label>Период<select id="period"><option value="7">Неделя · 7 дней</option><option value="30">Месяц · 30 дней</option></select></label>
+ <button class="btn" id="project">Рассчитать и сохранить</button>
+ <small>Баланс общий с советником. Доход и цели сохраняются на этом устройстве отдельно от снимков. Осколки учитываются общим запасом. Таблицы сообщества, версия игры неизвестна.</small>
+ </form><div><section class="sheet"><h2>Календарь</h2><div id="schedule" role="status">Укажите желаемые уровни.</div></section>
+ <section class="sheet"><h2>Отдача следующего уровня</h2><p>Десять парных боёв для каждого улучшения активного билда. Прирост показываем отдельно для каждого ресурса. Другие затраты всё равно понадобятся.</p>
+ <label>На 1 000 единиц<select id="currency">${Object.entries(units)
+   .map(([k, v]) => `<option value="${k}">${v}</option>`)
+   .join("")}</select></label>
+ <button id="roi">Оценить</button><div id="yields"></div></section></div></div>`;
+    let rev = 0;
+    onStop(() => rev++);
+    const values = (prefix) =>
+      Object.fromEntries(
+        Object.keys(units).map((k) => [k, +q(prefix + k).value]),
+      );
+    q("calendar").oninput = () => {
+      rev++;
+      q("yields").textContent = "";
+      q("schedule").textContent = "Обновите расчёт.";
+    };
+    q("calendar").onsubmit = (e) => {
+      e.preventDefault();
+      const targets = Object.fromEntries(
+          ms
+            .filter((m) => q("goal" + m.id))
+            .map((m) => [m.id, +q("goal" + m.id).value]),
+        ),
+        cash = values("bank"),
+        income = values("day");
+      const result = agenda(c, targets, cash, income, +q("period").value);
+      const saved =
+        save("goals", targets) && save("daily", income) && save("wallet", cash);
+      const days = [...new Set(result.log.map((v) => v.day))];
+      q("schedule").innerHTML =
+        `<h3>${result.log.length} шагов · осталось ${result.pending}</h3>
+ <p>На все цели · ${prices(result.totals)}</p><p>Не хватает к концу срока · ${prices(result.deficit)}</p><p>Останется · ${prices(result.balance)}</p>
+ <small>Сегодня используется остаток. С завтрашнего дня начисляется доход. За проход покупается один доступный уровень каждой цели в порядке списка. Проходы повторяются до исчерпания средств или целей.</small>
+ ${days
+   .map(
+     (day) =>
+       `<article class="entry"><h3>${day ? "День " + day : "Сегодня"}</h3>${result.log
+         .filter((x) => x.day === day)
+         .map(
+           (x) =>
+             `<p>${x.name} → ${x.n}<br><small>${prices(x.cost)}</small></p>`,
+         )
+         .join("")}</article>`,
+   )
+   .join("")}
+ ${saved ? "" : "Не удалось записать настройки."}`;
+    };
+    q("currency").onchange = () => {
+      rev++;
+      q("yields").textContent = "";
+    };
+    q("roi").onclick = async () => {
+      if (!q("calendar").reportValidity()) return;
+      const token = ++rev,
+        cur = q("currency").value,
+        cash = values("bank"),
+        offers = Planner.offers(c, cash),
+        base = Planner.evaluate(c, 10),
+        rank = [];
+      if (c.rampart < Planner.stones.length)
+        offers.push({
+          name: "Стена → " + (c.rampart + 1),
+          cost: { stones: Planner.stones[c.rampart] },
+          build: { ...c, rampart: c.rampart + 1 },
+        });
+      for (const item of offers.filter((x) => x.cost[cur])) {
+        q("yields").textContent = "Расчёт · " + item.name;
+        await tick();
+        if (token !== rev) return;
+        const v = Planner.evaluate(item.build, 10),
+          mult = 1000 / item.cost[cur];
+        rank.push({
+          ...item,
+          dps: (v.dps - base.dps) * mult,
+          wall: 100 * (v.wall - base.wall) * mult,
+          wins: v.wins - base.wins,
+        });
+      }
+      q("yields").innerHTML =
+        rank
+          .sort((a, b) => b.wall - a.wall || b.dps - a.dps)
+          .map(
+            (v) =>
+              `<article class="entry"><b>${v.name}</b><p>${prices(v.cost)}</p><p>На 1 000 · стена ${v.wall.toFixed(2)} п. п. · DPS ${v.dps.toFixed(2)}</p><small>За весь шаг · изменение побед ${v.wins} из 10 · ${Object.entries(v.cost).every(([k, n]) => cash[k] >= n) ? "доступно" : "не хватает ресурсов"}</small></article>`,
+          )
+          .join("") || "Нет шагов для этого ресурса в текущем билде.";
+    };
+  }
   // MODULES
-  return { pages, clean, spare };
+  return { pages, clean, spare, agenda, milestones };
 })();

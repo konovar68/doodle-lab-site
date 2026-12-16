@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 13.0</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 14.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -1110,11 +1110,7 @@ const Lab = (() => {
     update();
   }
   // 2024-01-06. Two sequential costs per row, last cell is the total, not level 34.
-  const stones = [
-    7, 11, 17, 25, 35, 47, 61, 77, 95, 115, 137, 161, 187, 215, 245, 277, 311,
-    347, 385, 425, 467, 511, 557, 605, 655, 707, 761, 817, 875, 935, 997, 1061,
-    1127,
-  ];
+  const stones = Planner.stones;
   const unlocks = [
     "Бревно у стены",
     "Снижение урона по стене",

@@ -424,7 +424,13 @@ const Planner = (() => {
     return [mine, shared].map((x) => evaluate(x, 10));
   }
 
+  const stones = [
+    7, 11, 17, 25, 35, 47, 61, 77, 95, 115, 137, 161, 187, 215, 245, 277, 311,
+    347, 385, 425, 467, 511, 557, 605, 655, 707, 761, 817, 875, 935, 997, 1061,
+    1127,
+  ];
   const units = {
+    stones: "Рунные камни",
     coins: "Монеты",
     books: "Книги",
     shards: "Осколки",
@@ -977,7 +983,7 @@ const Planner = (() => {
  <div class="switcher"><a href="#hero">Мой герой и QR</a><a href="#lab">Условия боя</a><a href="#inventory">Самоцветы · ${inventory.reduce((a, x) => a + x.qty, 0)}</a></div>
  ${isCurrent ? btn("undo", "Отменить последний шаг") : ""}</section>
  <div class="labgrid"><section class="sheet"><h2>Мои ресурсы</h2><p>Введите остаток для сравнения одного следующего шага. Для каждого навыка берём указанное количество доступных осколков.</p>
- <div class="fields">${["coins", "books", "shards"].map((k) => num(k, units[k], 0, 999999999, wallet[k])).join("")}</div>
+ <div class="fields">${["coins", "books", "shards", "stones"].map((k) => num(k, units[k], 0, 999999999, wallet[k])).join("")}</div>
  <details><summary>Чертежи вещей</summary><div class="fields">${Sim.slots.map((s, i) => num("bp" + i, s, 0, 999999999, wallet["bp" + i])).join("")}</div></details>
  <details><summary>Уровни моих навыков</summary><div class="fields">${c.skills.map((i) => num("lvl" + i, tree(i).ru, 1, 40, c.levels[i] ?? c.level)).join("")}</div></details>
  ${btn("advise", "Сравнить улучшения", "btn")}<p id="saved" role="status"></p><small>Ресурсы и уровни сохраняются локально. Применение шага меняет только модель и записанный остаток. Для навыков ХМ 16–23 известны цены до шага 30. <a href="#equipment">Таблицы затрат →</a></small>
@@ -1169,6 +1175,7 @@ const Planner = (() => {
   }
   return {
     units,
+    stones,
     monsters,
     trialInfo,
     conflicts,

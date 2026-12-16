@@ -624,3 +624,20 @@ assert.deepEqual(
     .allowed,
   [10],
 );
+
+const rookie = Sim.config({ level: 1, rampart: 1, pupils: [{ level: 0 }] });
+const week = journey.agenda(
+  rookie,
+  { s1: 2, p0: 1, wall: 2, g0: 1 },
+  { coins: 100, stones: 11, bp0: 1 },
+  { coins: 200, books: 2, shards: 30 },
+  7,
+);
+assert.equal(week.pending, 0);
+assert.equal(week.totals.coins, 1100);
+assert.equal(week.balance.coins, 400);
+assert.equal(week.balance.stones, 0);
+assert.equal(week.balance.books, 4);
+assert.equal(week.log.find((x) => x.id === "s1").day, 5);
+assert.equal(journey.agenda(rookie, { s1: 2 }, {}, {}, 30).deficit.shards, 150);
+assert.throws(() => journey.agenda(rookie, { s16: 31 }, {}, {}, 30));
