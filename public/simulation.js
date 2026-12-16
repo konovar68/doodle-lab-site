@@ -318,6 +318,22 @@ const Sim = (() => {
       return (x >>> 0) / 4294967296;
     };
   }
+  function matchCards(pool, text) {
+    const normalize = (s) =>
+      s
+        .toLowerCase()
+        .replace(/ё/g, "е")
+        .replace(/[^a-zа-я0-9]+/g, " ")
+        .trim();
+    const src = " " + normalize(text) + " ";
+    return pool
+      .filter((id) =>
+        [card(id).ru, card(id).en].some(
+          (label) => label && src.includes(" " + normalize(label) + " "),
+        ),
+      )
+      .slice(0, 3);
+  }
   function run(input, options = {}) {
     const c = config(input),
       encounter = rng(c.seed),
@@ -325,7 +341,10 @@ const Sim = (() => {
       draw = rng(c.seed ^ 0x26ab5c);
     const capture = !!options.capture,
       frames = [],
-      chosen = [],
+      chosen =
+        c.limit && options.initial && available(c, []).includes(options.initial)
+          ? [options.initial]
+          : [],
       decisions = [],
       stats = {},
       trail = [],
@@ -565,6 +584,7 @@ const Sim = (() => {
     config,
     card,
     params,
+    matchCards,
     available,
     run,
     rng,

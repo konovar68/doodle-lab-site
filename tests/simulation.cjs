@@ -40,3 +40,14 @@ const team = Sim.run(equipped);
 assert.equal(team.maxWall, 2100);
 assert(team.stats.p1.damage > 0 && team.stats.p2.damage > 0);
 assert.deepEqual(Sim.config(equipped), equipped);
+assert.deepEqual(
+  Sim.matchCards(
+    Sim.available(Sim.config(c), []),
+    "Piercing Icicle / усиление урона сосульки",
+  ),
+  ["10.1", "10.3"],
+);
+assert.equal(Sim.run(c, { initial: "10.1" }).chosen[0], "10.1");
+assert(
+  !Sim.run({ ...c, hm: true, limit: 0 }, { initial: "10.1" }).chosen.length,
+);

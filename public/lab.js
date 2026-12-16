@@ -39,7 +39,7 @@ const Lab = (() => {
     `<button type="button" class="${cls}" data-act="${action}">${title}</button>`;
   const each = (s, f) => main.querySelectorAll(s).forEach(f);
   const skillList = () => Sim.trees.slice(0, c.hm ? 23 : 15);
-  const tabs = { lab: "Бой", hero: "Герой" };
+  const tabs = { lab: "Бой", hero: "Герой", analysis: "Анализ" };
   function change(v) {
     c = Sim.config({ ...c, ...v });
     save("active", c);
@@ -50,7 +50,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 4.1</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 4.2</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -439,6 +439,226 @@ const Lab = (() => {
           (key === "hp" ? " / −" + values[r] / 100 : "")
       : name;
   }
+  function variants() {
+    const items = [["Текущий", c]];
+    for (const { name, c: v } of builds()) {
+      const other = Sim.config(v);
+      if (
+        other.skills.length <= c.slots &&
+        other.skills.every((i) => i <= (c.hm ? 23 : 15)) &&
+        other.pupils.every((p) => p.skill <= (c.hm ? 23 : 15))
+      )
+        items.push([
+          name,
+          {
+            ...other,
+            hm: c.hm,
+            slots: c.slots,
+            stage: c.stage,
+            waves: c.waves,
+            reduction: c.reduction,
+            limit: c.limit,
+            target: c.target,
+          },
+        ]);
+    }
+    const replace = c.skills.at(-1),
+      alt = [13, 15, 3, 7, 10, 1, 6].find((i) => !c.skills.includes(i));
+    items.push([
+      tree(alt).ru + " вместо " + tree(replace).ru,
+      { ...c, skills: [...c.skills.slice(0, -1), alt] },
+    ]);
+    for (const gem of [2, 11]) {
+      if (c.gear[0].gem === gem) continue;
+      items.push([
+        "Посох · " + gemName(gem, c.gear[0].rank),
+        { ...c, gear: [{ ...c.gear[0], gem }, ...c.gear.slice(1)] },
+      ]);
+    }
+    if (c.level < 40)
+      items.push([
+        "Все навыки +1 · " +
+          formatCost(c.skills.length * catalog.costs.coins[c.level]) +
+          " монет, " +
+          formatCost(c.skills.length * catalog.costs.shards[c.level]) +
+          " оск.",
+        { ...c, level: c.level + 1 },
+      ]);
+    for (const [i, p] of c.pupils.entries())
+      if (p.skill && p.level < 19)
+        items.push([
+          "Ученик " +
+            (i + 1) +
+            " +1 · " +
+            catalog.costs.books[p.level] +
+            " книг",
+          {
+            ...c,
+            pupils: c.pupils.map((v, k) =>
+              k === i ? { ...v, level: v.level + 1 } : v,
+            ),
+          },
+        ]);
+    return items.map(([name, config], id) => ({
+      name,
+      id,
+      config: Sim.config({ ...config, seed: c.seed }),
+      wins: 0,
+      wall: 0,
+      kills: 0,
+      time: 0,
+      escaped: 0,
+      blocked: 0,
+      failures: Array(c.waves).fill(0),
+    }));
+  }
+  function analysis() {
+    const items = variants();
+    shell(
+      "analysis",
+      `<section class="sheet"><div class="sub"><h2>Сравнение билдов</h2><a href="#lab">Изменить бой →</a></div>
+    <p>${c.hm ? "ХМ" : "Обычный"} · этап ${c.stage} · ${c.waves} волн · seed ${c.seed}</p>
+    <p>${c.skills.map((i) => tree(i).ru).join(" + ")} · ур. ${c.level}</p>
+    <div class="fields">${select(
+      "n",
+      "Боёв на вариант",
+      [10, 100, 1000].map((n) => [n, n]),
+      100,
+    )}${select("pair", "Соперник", [[0, "Все варианты"], ...items.slice(1).map((x) => [x.id, x.name])], 0)}</div>
+    <div class="switcher">${btn("compare", "Сравнить", "btn")}${btn("cancel", "Остановить")}</div>
+    <progress id="progress" max="1" value="0"></progress> <small id="status" role="status">Каждая пара получает одинаковые волны. Автовыбор первой карты. Несовместимые билды исключены.</small>
+    <div id="ranking"></div></section>
+    <section class="sheet"><h2>Совет по трём картам</h2><p>Сравните стартовые улучшения для текущих навыков. Оценка с первой волны, без учёта уже взятых карт. В бою подсказка учитывает историю выбора.</p>
+    ${scanBox()}${btn("detect", "Найти карты")}<p id="found" role="status"></p><div id="choices"></div>${btn("suggest", "Оценить", "btn")}<div id="advice"></div></section>`,
+    );
+    const status = $("#status"),
+      start = $("[data-act=compare]"),
+      rank = $("#ranking");
+    const cancel = $("[data-act=cancel]");
+    cancel.hidden = true;
+    start.onclick = () => {
+      const count = +$("[data-option=n]").value,
+        pair = +$("[data-option=pair]").value;
+      const rows = variants().filter((x) => !pair || !x.id || x.id === pair),
+        total = count * rows.length;
+      let j = 0,
+        task;
+      start.disabled = true;
+      cancel.hidden = false;
+      rank.innerHTML = "";
+      each("select[data-option]", (el) => (el.disabled = true));
+      const finish = () => {
+        clearTimeout(task);
+        start.disabled = false;
+        cancel.hidden = true;
+        each("select[data-option]", (el) => (el.disabled = false));
+      };
+      stop = finish;
+      cancel.onclick = () => {
+        finish();
+        status.textContent = "Остановлено";
+      };
+      function batch() {
+        const before = performance.now();
+        do {
+          const row = rows[j % rows.length],
+            seed = 1 + ((c.seed - 1 + Math.floor(j / rows.length)) % 99999999);
+          const r = Sim.run({ ...row.config, seed });
+          row.wins += +r.won;
+          row.kills += r.kills;
+          row.time += r.tick / 10;
+          row.wall += (100 * r.wall) / r.maxWall;
+          row.escaped += r.escaped;
+          row.blocked += Object.values(r.stats).reduce(
+            (a, v) => a + v.blocked,
+            0,
+          );
+          if (!r.won) row.failures[r.wave - 1]++;
+          j++;
+        } while (j < total && performance.now() - before < 25);
+        $("#progress").value = j / total;
+        status.textContent = j + " / " + total + " боёв";
+        if (j < total) {
+          task = setTimeout(batch, 4);
+          return;
+        }
+        finish();
+        const base = rows[0],
+          f = base.failures,
+          peak = Math.max(...f),
+          avg = (x) => (x / count).toFixed(1);
+        rows.sort(
+          (a, b) =>
+            b.wins - a.wins ||
+            b.wall - a.wall ||
+            b.kills - a.kills ||
+            a.time - b.time,
+        );
+        rank.innerHTML = `<h3>Лидер · ${esc(rows[0].name)}</h3><p>По победам, остатку стены, убийствам и времени. Показаны средние по серии. При равенстве остаётся первый вариант.</p>
+        <div class="scroll"><table><tr><th>Билд</th><th>Победы</th><th>Стена</th><th>Убито</th><th>Время</th></tr>${rows.map((x) => `<tr><td>${x.id ? `<button data-apply="${x.id}">${esc(x.name)} →</button>` : "Текущий"}</td><td>${avg(x.wins * 100)}%</td><td>${avg(x.wall)}%</td><td>${avg(x.kills)}</td><td>${avg(x.time)} с</td></tr>`).join("")}</table></div>
+        <p>Текущий билд · ${peak ? "чаще всего стена падает на волне " + (f.indexOf(peak) + 1) + " (" + peak + " раз)." : "без поражений."} В среднем ${avg(base.escaped)} прорыва за бой. Щиты и защита поглотили в среднем ${avg(base.blocked)} урона. ${peak ? (base.blocked > 0 ? "Проверьте сопротивления и смену школы в разделе «Противники»." : "Проверьте заморозку и запас HP стены.") : ""}</p>
+        <small>Нажмите на вариант, чтобы перенести его в бой. Оценка ограничена проверенными вариантами и выбранными волнами.</small>`;
+        each(
+          "[data-apply]",
+          (e) =>
+            (e.onclick = () => {
+              change(items[+e.dataset.apply].config);
+              location.hash = "lab";
+            }),
+        );
+      }
+      batch();
+    };
+    const pool = c.limit ? Sim.available(c, []) : [];
+    const showCards = (ids) =>
+      ($("#choices").innerHTML = [0, 1, 2]
+        .map((i) =>
+          select(
+            "card" + i,
+            "Карта " + (i + 1),
+            [[-1, "Не выбрана"], ...pool.map((id, k) => [k, Sim.card(id).ru])],
+            ids[i] === undefined ? -1 : pool.indexOf(ids[i]),
+          ),
+        )
+        .join(""));
+    showCards(pool);
+    $("[data-act=detect]").onclick = () => {
+      const ids = Sim.matchCards(pool, $("#scan").value);
+      showCards(ids);
+      $("#found").textContent =
+        "Найдено " + ids.length + " из 3. Проверьте выбор вручную.";
+    };
+    $("[data-act=suggest]").onclick = () => {
+      const ids = [
+        ...new Set(
+          [...main.querySelectorAll("#choices select")]
+            .map((e) => pool[+e.value])
+            .filter(Boolean),
+        ),
+      ];
+      $("#advice").innerHTML =
+        ids.length >= 2
+          ? advice(ids, (id) => Sim.run(c, { initial: id }))
+          : "Выберите минимум две разные доступные карты. Проверьте лимит ХМ.";
+    };
+  }
+  function advice(ids, test) {
+    const results = ids
+      .map((id) => ({ id, r: test(id) }))
+      .sort(
+        (a, b) =>
+          b.r.wall - a.r.wall || b.r.kills - a.r.kills || a.r.tick - b.r.tick,
+      );
+    return (
+      "<p>Прогноз до конца боя · дальше выбирается первая карта. Сначала больше HP, затем убийств, затем меньше времени.</p>" +
+      results
+        .map(
+          ({ id, r }, i) =>
+            `<div class="stat">${i ? "" : "★ "}${Sim.card(id).ru}<b>${r.wall} HP · ${r.kills} уб. · ${(r.tick / 10).toFixed(1)} с</b></div>`,
+        )
+        .join("")
+    );
+  }
   function battle() {
     shell(
       "lab",
@@ -479,7 +699,7 @@ const Lab = (() => {
       pause();
       $("#result").innerHTML = report(r);
       $("#picks").innerHTML = r.offers.length
-        ? `<section class="sheet"><h2>Выберите карту</h2><div class="offers">${r.offers.map((id) => `<button data-pick="${id}">${drawing(+id.split(".")[0])}<b>${Sim.card(id).ru}</b><span>${Sim.card(id).effect}</span></button>`).join("")}</div></section>`
+        ? `<section class="sheet"><h2>Выберите карту</h2><div class="offers">${r.offers.map((id) => `<button data-pick="${id}">${drawing(+id.split(".")[0])}<b>${Sim.card(id).ru}</b><span>${Sim.card(id).effect}</span></button>`).join("")}</div><details><summary>Что выбрать?</summary>${advice(r.offers, (id) => Sim.run(c, { choices: [...r.chosen, id] }))}</details></section>`
         : "";
       each(
         "[data-pick]",
@@ -531,5 +751,5 @@ const Lab = (() => {
         }),
     );
   }
-  return { hero, battle, dispose };
+  return { analysis, hero, battle, dispose };
 })();

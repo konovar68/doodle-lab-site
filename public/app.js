@@ -508,6 +508,7 @@ function route() {
   const pages = {
     atlas,
     lab: Lab.battle,
+    analysis: Lab.analysis,
     hero: () => Lab.hero(key),
     hard: () => atlas(true),
     upgrade: upgrades,
