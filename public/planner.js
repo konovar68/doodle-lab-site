@@ -1,7 +1,32 @@
 const Planner = (() => {
-  const tabs = { pupils: "Ученики" };
+  const tabs = { equipment: "Вещи", pupils: "Ученики" };
   const source = (id, label) =>
     `<a href="https://www.reddit.com/r/Doodle_Magic/comments/${id}/">${label}</a>`;
+  // Community Gear Level Cost table, 2025-11-02. First row is an exception.
+  function gearCost(from, to) {
+    let coins = 0,
+      prints = 0;
+    for (let level = from + 1; level <= to; level++) {
+      coins += level === 1 ? 100 : 100 + Math.round(1.5 * level * level);
+      prints += level;
+    }
+    return { coins, prints };
+  }
+  const hardShards = [
+    112, 224, 336, 448, 560, 785, 1010, 1235, 1460, 1685, 2022, 2359, 2696,
+    3033, 3370, 3820, 4270, 4720, 5170, 5620, 6295, 6970, 7645, 8320, 8995,
+    11995, 14995, 17995, 20995, 23995,
+  ];
+  function magicCost(hard, from, to) {
+    if (hard && to > hardShards.length) return null;
+    return {
+      coins: costBetween("coins", from, to) * (hard ? 1.5 : 1),
+      shards: hard
+        ? hardShards.slice(from, to).reduce((a, b) => a + b, 0)
+        : costBetween("shards", from, to),
+    };
+  }
+
   function render(tab, ctx) {
     const {
       c,
@@ -35,6 +60,78 @@ const Planner = (() => {
     };
     const valid = (el) =>
       el.value !== "" && el.checkValidity() && Number.isInteger(+el.value);
+
+    if (tab === "equipment") {
+      show(`<div class="labgrid"><section class="sheet"><h2>Усиление вещей</h2><p>Текущие уровни взяты из <a href="#hero">героя</a>. Введите цель до 200 для каждого предмета.</p>
+  ${Sim.slots.map((slot, i) => `<div class="stat">${num("end" + i, slot + " · " + c.gear[i].level + " →", c.gear[i].level, 200, c.gear[i].level)}<span id="bill${i}"></span></div>`).join("")}
+  <p id="total" role="status"></p>${btn("equip", "Применить уровни в модели", "btn")}
+  <small>Чертежи посчитаны отдельно по видам вещей. В лаборатории каждый уровень даёт 1 к атаке. Перенос в модель не списывает ресурсы.</small></section>
+  <div><section class="sheet"><h2>Навык мага</h2><p>Расход на один навык. Для ХМ таблица заканчивается на 30-м шаге.</p>
+  ${select(
+    "mode",
+    "Таблица",
+    [
+      [0, "Обычная"],
+      [1, "ХМ"],
+    ],
+    +c.hm,
+  )}
+  <div class="fields">${num("from", "Уже куплено", 0, 40, 0)}${num("to", "Цель", 1, 40, c.hm ? 30 : 40)}</div>
+  <p id="magic" role="status"></p><a href="#upgrade">Калькулятор ученика и мага →</a></section>
+  <section class="sheet"><h2>Источник</h2><p>${source("1omn8cd", "Таблицы игроков · 02.11.2025")}. Версия игры неизвестна. Первая строка — цена шага 0 → 1. Если предмет уже первого уровня, начните с 1.</p></section></div></div>`);
+      const update = () => {
+        let coins = 0,
+          prints = 0,
+          delta = 0,
+          ok = true;
+        const gear = c.gear.map((item, i) => {
+          const el = field("end" + i),
+            level = +el.value,
+            bill = $("#bill" + i);
+          if (!valid(el)) {
+            bill.textContent = "Проверьте цель";
+            ok = false;
+            return item;
+          }
+          const cost = gearCost(item.level, level);
+          coins += cost.coins;
+          prints += cost.prints;
+          delta += level - item.level;
+          bill.textContent =
+            formatCost(cost.coins) +
+            " мон. · " +
+            formatCost(cost.prints) +
+            " черт.";
+          return { ...item, level };
+        });
+        $("#total").textContent = ok
+          ? `Всего · ${formatCost(coins)} монет · ${formatCost(prints)} чертежей · атака +${delta}`
+          : "Уточните уровни";
+        $("[data-act=equip]").disabled = !ok || !delta;
+        action("equip", () => {
+          change({ gear });
+          refresh();
+        });
+        const from = field("from"),
+          to = field("to"),
+          hard = +field("mode").value;
+        from.max = to.max = hard ? 30 : 40;
+        const cost =
+          valid(from) &&
+          valid(to) &&
+          +to.value >= +from.value &&
+          magicCost(hard, +from.value, +to.value);
+        $("#magic").textContent = cost
+          ? formatCost(cost.coins) +
+            " монет · " +
+            formatCost(cost.shards) +
+            " осколков"
+          : "Проверьте диапазон · 0–" + to.max;
+      };
+      each("[data-option]", (el) => (el.oninput = update));
+      update();
+    }
+
     if (tab === "pupils") {
       const i = read("student", 0) === 1 ? 1 : 0,
         p = c.pupils[i];
@@ -114,5 +211,5 @@ const Planner = (() => {
       );
     }
   }
-  return { tabs, render };
+  return { gearCost, magicCost, tabs, render };
 })();

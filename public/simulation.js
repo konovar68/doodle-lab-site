@@ -193,7 +193,7 @@ const Sim = (() => {
         const rank = integer(item?.rank, 0, 2);
         if (!GemBook.available(gem, i, rank)) gem = 0;
         return {
-          level: integer(item?.level, 0, 100),
+          level: integer(item?.level, 0, 200),
           gem,
           rank,
         };

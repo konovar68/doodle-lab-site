@@ -223,3 +223,25 @@ assert.notDeepEqual(
   Sim.run({ ...students, pupils: [{ skill: 10, level: 0 }, { skill: 1 }] })
     .stats,
 );
+
+const Plan = Function(
+  ["catalog", "gemdata", "simulation", "upgrades", "planner"]
+    .map((x) => fs.readFileSync("public/" + x + ".js", "utf8"))
+    .join("\n") + "\nreturn Planner;",
+)();
+assert.deepEqual(Plan.gearCost(0, 3), { coins: 320, prints: 6 });
+for (const [n, price] of [
+  [50, 3850],
+  [51, 4002],
+  [100, 15100],
+  [101, 15402],
+  [150, 33850],
+  [151, 34302],
+  [200, 60100],
+])
+  assert.deepEqual(Plan.gearCost(n - 1, n), { coins: price, prints: n });
+assert.deepEqual(Plan.magicCost(true, 29, 30), {
+  coins: 210000,
+  shards: 23995,
+});
+assert.equal(Plan.magicCost(true, 29, 31), null);

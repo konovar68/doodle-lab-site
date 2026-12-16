@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 5.2</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 5.3</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -307,12 +307,12 @@ const Lab = (() => {
     <div class="stat">Атака <b>${b.attack}</b></div><div class="stat">Крит. шанс <b>${Math.min(100, b.crit)}%</b></div><div class="stat">Стена <b>${b.hp} HP · броня ${b.guard}</b></div>
     <details><summary>Импорт параметров</summary>${scanBox()}${btn("scan", "Проверить")}<div id="preview"></div></details>
     </section>
-    <section class="sheet"><div class="sub"><h2>Экипировка</h2><a href="#gems">Самоцветы →</a></div>
+    <section class="sheet"><div class="sub"><h2>Экипировка</h2><a href="#equipment">Стоимость →</a><a href="#gems">Самоцветы →</a></div>
     <p>Одна ячейка на предмет. Уровень добавляет 1 к атаке. Каждый уровень стены после первого даёт 60 HP. Броня вычитается из удара. Это правила лаборатории.</p>
     ${c.gear
       .map(
         ({ level, gem, rank }, i) =>
-          `<details ${openSlots.has(i) ? "open" : ""} data-slot="${i}"><summary>${Sim.slots[i]} · ${level} &nbsp; ${gem ? esc(gemName(gem, rank)) : "＋"}</summary><div class="fields">${num("gear." + i + ".level", "Уровень", 0, 100, level)}${select(
+          `<details ${openSlots.has(i) ? "open" : ""} data-slot="${i}"><summary>${Sim.slots[i]} · ${level} &nbsp; ${gem ? esc(gemName(gem, rank)) : "＋"}</summary><div class="fields">${num("gear." + i + ".level", "Уровень", 0, 200, level)}${select(
             "gear." + i + ".rank",
             "Редкость",
             Sim.ranks
