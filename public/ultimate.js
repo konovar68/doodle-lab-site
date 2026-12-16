@@ -482,6 +482,95 @@ const Ultimate = (() => {
       };
     },
   ];
+
+  const foes = () => Sim.monsters.map((m, i) => [i + 1, m[0]]);
+  pages.matrix = [
+    "Сопротивления",
+    (root, { c }) => {
+      const q = draw(
+        root,
+        "matrix",
+        "Какие навыки сработают",
+        "19 противников и 23 навыка. Прочерк означает, что прямых сведений об уроне нет. Совет игрока сам по себе не доказывает уязвимость.",
+        `<div class="sheet">${select("Навык", "which", [[0, "Весь билд"], ...Sim.trees.map((t) => [t.source, t.ru])], 0)}<a href="#arena">Настроить волны</a><div id="matrixRows"></div></div>`,
+      );
+      (q("which").onchange = () => {
+        const ids = +q("which").value ? [+q("which").value] : c.skills;
+        q("matrixRows").innerHTML = Sim.monsters
+          .map(([ru, en, kind, desc, blocked, good, url, date], i) => {
+            const p = Sim.traits(i + 1);
+            return `<details open><summary>${ru} · ${kind}</summary><p>${desc}</p>${ids.map((id) => `<div class="stat"><span>${tree(id).ru}</span><b>${Sim.traitResistance(p, id) === 100 ? "Не наносит урон" : Sim.traitResistance(p, id) < 0 ? "Уязвимость" : good.includes(id) ? "Совет игроков" : "—"}</b></div>`).join("")}${source(url, date)}</details>`;
+          })
+          .join("");
+      })();
+    },
+  ];
+  const modes = ["Свои волны", "Бездна"];
+  pages.arena = [
+    "Волны",
+    (root, { c, change }) => {
+      const a = c.arena || { mode: 0, floor: 1, rows: [] };
+      const q = draw(
+        root,
+        "wavesLab",
+        "Редактор волн",
+        "Задайте противника, число целей и множители относительно модели. Босс заменяет последнюю цель. Свои волны имеют приоритет над общим противником.",
+        `<div class="sheet"><form id="waveForm"><div class="fields">${select(
+          "Режим",
+          "arenaMode",
+          modes.map((s, i) => [i, s]),
+          a.mode,
+        )}${num("Этаж Бездны", "floorA", a.floor, 1, 999)}${num("Волны", "waveN", c.waves, 2, 20)}</div><p id="floorNote"></p>
+    <small>Бездна · оценка по ${source("1cjp2qx/comment/l2how32", "обсуждению 04.05.2024")}. За этаж вычитаем из длительности контроля 0,5 п.п. у обычных целей и 1 п.п. у босса, до нуля. Отбрасывание не меняется. Версия игры неизвестна.</small>
+    <div id="waveRows">${Array.from({ length: 20 }, (_, i) => {
+      const [m, n, h, s, b] = a.rows[i] || [c.trial, 8 + i, 100, 100, i % 2];
+      return `<details id="line${i}" ${i ? "" : "open"}><summary>Волна ${i + 1}</summary><div class="fields">${select("Противник", "m" + i, [[0, "Учебные профили"], ...foes()], m)}${num("Цели", "n" + i, n, 1, 40)}${num("HP, %", "h" + i, h, 25, 500)}${num("Скорость, %", "s" + i, s, 25, 200)}${select(
+        "Босс",
+        "b" + i,
+        [
+          [0, "Нет"],
+          [1, "Да"],
+        ],
+        b,
+      )}</div></details>`;
+    }).join(
+      "",
+    )}</div><button id="applyWaves" class="btn">Применить к бою</button></form><button id="resetWaves">Вернуть стандартные волны</button></div>`,
+      );
+      const val = (k) => +q(k).value;
+      (q("waveN").oninput = () => {
+        for (let i = 0; i < 20; i++) {
+          const hidden = i >= val("waveN");
+          q("line" + i).hidden = hidden;
+          q("line" + i)
+            .querySelectorAll("input,select")
+            .forEach((el) => (el.disabled = hidden));
+        }
+      })();
+      (q("floorA").oninput = () =>
+        (q("floorNote").textContent =
+          `На этом этаже Бездны до бонусов останется ${Math.max(0, 100 - val("floorA") / 2)}% / ${Math.max(0, 100 - val("floorA"))}% длительности.`))();
+      q("waveForm").onsubmit = (e) => {
+        e.preventDefault();
+        const waves = val("waveN");
+        change({
+          waves,
+          arena: {
+            mode: val("arenaMode"),
+            floor: val("floorA"),
+            rows: Array.from({ length: waves }, (_, i) =>
+              ["m", "n", "h", "s", "b"].map((k) => val(k + i)),
+            ),
+          },
+        });
+        location.hash = "lab";
+      };
+      q("resetWaves").onclick = () => {
+        change({ arena: null });
+        location.hash = "lab";
+      };
+    },
+  ];
   // MORE
   return api;
 })();

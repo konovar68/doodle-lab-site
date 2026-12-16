@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 17.0</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 17.5</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -68,10 +68,11 @@ const Lab = (() => {
   }
   function settings() {
     return `<section class="sheet"><div class="sub"><h2>Сценарий</h2><a href="#stages">Подобрать билд →</a><label class="inline"><input id="hm" type="checkbox" ${c.hm ? "checked" : ""}> ХМ</label></div>
+ <div class="tokens"><a href="#arena">${c.arena ? "Свои волны активны · изменить" : "Настроить волны"}</a><a href="#matrix">Сопротивления</a><a href="#walls">Стена</a></div>
  <div class="fields">${num("stage", "Этап · 1–100", 1, 100)}${num("waves", "Волны · 2–20", 2, 20)}
  ${num("level", "Ур. навыков", 1, 40)}${num("seed", "Seed", 1, 99999999)}
  ${select("trial", "Бестиарий", [[0, "Учебные профили"], ...Sim.monsters.map((m, i) => [i + 1, m[0]])])}
- ${c.trial ? `<small>${Planner.trialInfo(c.trial)}. Все цели, включая босса, получают эти свойства. <a href="#bestiary">Источники →</a></small>` : select("target", "Враги", [[-1, "Смешанные"], ...Sim.names.slice(0, 5).map((v, i) => [i, v])])}
+ ${c.trial ? `<small>${Planner.trialInfo(c.trial)}. Свойства для волн без своих настроек. <a href="#bestiary">Источники →</a></small>` : select("target", "Враги", [[-1, "Смешанные"], ...Sim.names.slice(0, 5).map((v, i) => [i, v])])}
  ${c.hm ? num("slots", "Навыки · 1–5", 1, 5) + num("reduction", "Срез урона, %", 0, 85) + num("limit", "Лимит карт", 0, 19) : ""}</div>
  <small><a href="#advisor">Уровни по навыкам →</a> ${Object.keys(c.levels).length ? "Изменение общего уровня сбросит индивидуальные." : ""}</small><div class="sub"><h2>Навыки · ${c.skills.length}/${c.slots}</h2></div>
  <div class="spells">${skillList()
@@ -183,10 +184,10 @@ const Lab = (() => {
       ctx.translate(x, y + 2 * Math.sin(f.tick * 0.4 + m.id));
       if (m.type === 5) ctx.scale(1.35, 1.35);
       dot(0, 4, 20, "#0f142c85");
-      if (result.spatial || result.trial) {
+      if (result.spatial || f.trial) {
         Creatures.paint(
           ctx,
-          result.trial || [15, 2, 3, 4, 11, 6][m.type],
+          f.trial || [15, 2, 3, 4, 11, 6][m.type],
           0,
           0,
           49,

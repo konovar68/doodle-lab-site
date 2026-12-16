@@ -1,4 +1,4 @@
-// Doodle Lab 17.0 • independent experimental model, 2026-12-16.
+// Doodle Lab 17.5 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -508,6 +508,25 @@ const Sim = (() => {
           return n && n !== integer(obj.level, 1, 40, 13) ? [[i, n]] : [];
         }),
       ),
+      arena:
+        obj.arena && typeof obj.arena === "object"
+          ? {
+              mode: integer(obj.arena.mode, 0, 3),
+              floor: integer(obj.arena.floor, 1, 999),
+              rows: Array.isArray(obj.arena.rows)
+                ? obj.arena.rows
+                    .slice(0, 20)
+                    .map((r) => [
+                      integer(r?.[0], 0, monsters.length),
+                      integer(r?.[1], 1, 40, 8),
+                      integer(r?.[2], 25, 500, 100),
+                      integer(r?.[3], 25, 200, 100),
+                      integer(r?.[4], 0, 1),
+                      integer(r?.[5], 0, 3),
+                    ])
+                : [],
+            }
+          : null,
       fort:
         obj.fort && typeof obj.fort === "object"
           ? {
@@ -775,13 +794,15 @@ const Sim = (() => {
   }
   function run(input, options = {}) {
     const c = config(input),
-      profile = traits(c.trial),
+      baseProfile = traits(c.trial),
       secondary = rng(c.seed ^ 0x27a2d),
       evade = rng(c.seed ^ 0x6acd),
       encounter = rng(c.seed),
       random = rng(c.seed ^ 0x54321),
       gemRoll = rng(c.seed ^ 0x3fa4b),
       draw = rng(c.seed ^ 0x26ab5c);
+    let profile = baseProfile,
+      row = null;
     const capture = !!options.capture,
       frames = [],
       chosen =
@@ -849,6 +870,7 @@ const Sim = (() => {
     function frame() {
       if (!capture) return;
       frames.push({
+        trial: row?.[0] ?? c.trial,
         tick,
         wave,
         wall,
@@ -887,6 +909,13 @@ const Sim = (() => {
         fx: trail.splice(0),
       });
     }
+    const duration = (m) =>
+      Math.max(
+        0,
+        1 +
+          b.duration / 100 -
+          (c.arena?.mode === 1 ? c.arena.floor * (m.boss ? 0.01 : 0.005) : 0),
+      );
     function spawn(boss) {
       const type = boss
           ? 5
@@ -900,6 +929,7 @@ const Sim = (() => {
           : catalog.enemies[type];
       const hp = Math.round(
         (((90 + c.stage * 29 + wave * 23) * e.hp) / 100) *
+          ((row?.[2] ?? 100) / 100) *
           (boss ? 3 : 1) *
           (c.hm ? 1.32 : 1) *
           (0.87 + encounter() * 0.26),
@@ -912,7 +942,10 @@ const Sim = (() => {
         max: hp,
         x: 0.1 + encounter() * 0.8,
         y: 0,
-        speed: ((0.007 + c.stage * 0.00035) * e.speed) / 100,
+        speed:
+          (((row?.[3] ?? 100) / 100) *
+            ((0.007 + c.stage * 0.00035) * e.speed)) /
+          100,
         shield: e.shields,
         stop: 0,
         slow: 0,
@@ -1276,19 +1309,21 @@ const Sim = (() => {
             !m.e.immune.includes(mode) ||
             gemRoll() < c.bypass / 100
           ) {
-            const length = Math.max(
-              1,
-              Math.round(
-                ticks *
-                  (1 + b.duration / 100) *
-                  (m.boss ? c.bossControl / 100 : 1),
-              ),
-            );
-            m.stop = Math.max(m.stop, tick + length);
-            const tag =
-              mode === "FREEZE" ? "freeze" : p.i === 9 ? "paralysis" : "stun";
-            if (capture) m[tag] = Math.max(m[tag] || 0, tick + length);
-            stat.control++;
+            if (!duration(m)) {
+              events.denied++;
+            } else {
+              const length = Math.max(
+                1,
+                Math.round(
+                  ticks * duration(m) * (m.boss ? c.bossControl / 100 : 1),
+                ),
+              );
+              m.stop = Math.max(m.stop, tick + length);
+              const tag =
+                mode === "FREEZE" ? "freeze" : p.i === 9 ? "paralysis" : "stun";
+              if (capture) m[tag] = Math.max(m[tag] || 0, tick + length);
+              stat.control++;
+            }
           } else events.denied++;
         }
         // Blizzard's chance only applies to the freeze, not its base slow.
@@ -1309,11 +1344,15 @@ const Sim = (() => {
             events.denied++;
             continue;
           }
+          if (mode !== "PUSH" && !duration(m)) {
+            events.denied++;
+            continue;
+          }
           const len = Math.max(
             1,
             Math.round(
               p[mode] *
-                (mode === "PUSH" ? 1 : 1 + b.duration / 100) *
+                (mode === "PUSH" ? 1 : duration(m)) *
                 (m.boss ? c.bossControl / 100 : 1),
             ),
           );
@@ -1339,14 +1378,16 @@ const Sim = (() => {
       return firstHit;
     }
     for (wave = 1; wave <= c.waves; wave++) {
-      const count = 6 + wave + Math.floor(c.stage / 2),
+      row = c.arena?.rows[wave - 1];
+      profile = row ? traits(row[0]) : baseProfile;
+      const count = row?.[1] ?? 6 + wave + Math.floor(c.stage / 2),
         gap = Math.max(5, 13 - Math.floor(c.stage / 3));
       flying.length = 0;
       let next = 0;
       for (let t = 0; t < 1500; t++) {
         tick++;
         if (next < count && t % gap === 0) {
-          spawn(++next === count && wave % 2 === 0);
+          spawn(++next === count && (row ? row[4] === 1 : wave % 2 === 0));
         }
         if (c.fort?.pulse && t % 50 === 49) {
           for (const m of mobs)

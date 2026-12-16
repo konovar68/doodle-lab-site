@@ -739,3 +739,21 @@ const fortified = Sim.config({
 assert.deepEqual(Plan.decode(Plan.encode(fortified)), fortified);
 assert(Sim.run(fortified).events.blocked >= 500);
 assert.equal(U.wallCost(0, 33, 0, 3, 1, 4).cores, 625);
+
+const abyss = Sim.config({
+  waves: 2,
+  skills: [10],
+  arena: {
+    mode: 1,
+    floor: 250,
+    rows: [
+      [4, 2, 100, 100, 0],
+      [1, 1, 100, 100, 1],
+    ],
+  },
+});
+assert.deepEqual(Plan.decode(Plan.encode(abyss)), abyss);
+const abyssRun = Sim.run(abyss, { capture: true });
+assert.equal(abyssRun.frames[0].trial, 4);
+assert.equal(abyssRun.damage, 0);
+assert.equal(abyssRun.escaped, 3);
