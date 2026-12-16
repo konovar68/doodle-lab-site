@@ -923,8 +923,8 @@ const Ultimate = (() => {
     [
       "Мой маг",
       "My wizard",
-      "profiles Профили|vault Копии|hero Герой|scan Импорт|gems Самоцветы|inventory Инвентарь|jewels Подбор камней|sockets Ячейки|school Школа|pupils Ученики",
-      "Profiles|Backups|Hero|Import|Gems|Inventory|Gem finder|Sockets|School|Pupils",
+      "profiles Профили|vault Копии|hero Герой|scan Импорт|gems Самоцветы|jeweltable Таблица камней|impact Вклад камней|inventory Инвентарь|jewels Подбор камней|sockets Ячейки|school Школа|pupils Ученики",
+      "Profiles|Backups|Hero|Import|Gems|Gem table|Gem impact|Inventory|Gem finder|Sockets|School|Pupils",
     ],
     [
       "Ресурсы",

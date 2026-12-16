@@ -265,7 +265,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-21.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-22.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -767,6 +767,16 @@ def check_journey(page, base):
     expect(page.locator('#chapNotice')).to_contain_text('ограничения')
     page.select_option('#chapMode','0')
     expect(page.locator('#waveMemo')).to_have_value('')
+    page.goto(base+'#jeweltable')
+    expect(page.locator('#gemMatrix button')).to_have_count(693)
+    page.select_option('#tierView','2')
+    page.click('[data-cell="5-2"]')
+    expect(page.locator('#gemEditor')).to_contain_text('12.04.2024')
+    page.evaluate("Lab.context().change({gear:[{gem:1,more:[3]}]})")
+    page.goto(base+'#impact')
+    page.click('#auditKit')
+    expect(page.locator('#detailsKit section')).to_have_count(2)
+    expect(page.locator('#detailsKit')).to_contain_text('Повтор свойства')
     # ULTIMATE
     page.close()
 

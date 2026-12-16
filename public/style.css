@@ -2117,3 +2117,6 @@ footer > div + div {
 #workbench .startPanel .tokens a.btn{background:#9df5d9;color:#13162c}
 #workbench label.findAll{display:flex;align-items:center}
 .launchGrid a span{font-size:21px;line-height:1}
+.gemMatrix th:first-child{position:sticky;left:0;background:var(--surface,white);min-width:118px;max-width:180px;white-space:normal}
+.gemMatrix td button{font-size:14px;min-width:78px}
+#workbench .scroll{overflow:auto;max-height:68vh}

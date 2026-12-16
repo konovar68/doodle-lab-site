@@ -882,3 +882,9 @@ for (const s of Sim.samples)
       (e) => e[0] < s.at && e[2] <= s.seconds,
     ),
   );
+
+assert.equal(X.lower(5, 2)[0], "+27%");
+assert.equal(X.lower(5, 0), null);
+assert.equal(X.worn(many).length, 5);
+assert.equal(X.worn(X.socket(many, X.worn(many)[2], 0)).length, 4);
+assert.equal(X.worn(many).length, 5);

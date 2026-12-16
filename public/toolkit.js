@@ -155,11 +155,11 @@ const Toolkit = (() => {
     };
     draw();
   }
-  function diagnose(c) {
+  function diagnose(c, items = c.gear) {
     const skills = [...c.skills, ...c.pupils.map((p) => p.skill)].filter(
       Boolean,
     );
-    const keys = c.gear.map((v) => GemBook.items[v.gem]?.key);
+    const keys = items.map((v) => GemBook.items[v.gem]?.key);
     const map = {
       paralyze: [9],
       freeze: [9],

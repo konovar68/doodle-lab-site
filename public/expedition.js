@@ -197,6 +197,223 @@ const Expedition = (() => {
   const clock = (n) =>
     Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
 
+  const rarities = [
+    "Обычный",
+    "Улучшенный",
+    "Редкий",
+    "Эпический",
+    ...Sim.ranks,
+  ];
+  function lower(id, tier) {
+    if (tier === 2) {
+      if (id === 48) return ["3 HP", "1o3ncnz/comment/nn74yrz", "05.11.2025"];
+      if (id === 52)
+        return ["Урон −60%, залп +1", "18usy19/comment/kfulb3y", "01.01.2024"];
+      if (id === 5) return ["+27%", "1c1r3i1/comment/kz744q7", "12.04.2024"];
+    }
+    if (id === 1 && (tier === 2 || tier === 3))
+      return [
+        tier === 2 ? "Атака +30" : "Атака +50",
+        "1b0tdiu/comment/ksa9q5i",
+        "26.02.2024",
+      ];
+    const epic = {
+      7: "+16%",
+      11: "+16%",
+      14: "+12%",
+      24: "+40%",
+      39: "Огненная сфера",
+      42: "+20% в пределах 400",
+      50: "9% HP",
+      52: "Урон −30%, залп +1",
+      85: "Поле на 1 с",
+      91: "Есть",
+    };
+    if (tier === 3 && epic[id]) return [epic[id], "1awd2oc", "21.02.2024"];
+    return null;
+  }
+  api.lower = lower;
+  function gemSource(g, tier) {
+    const r = lower(g.id, tier);
+    if (r) return link(r[1], "Игрок · " + r[2]);
+    return tier >= 4 && g.values[tier - 4] != null
+      ? `<a href="${g.source}">Таблица · 29.02.2024 ↗</a>`
+      : "";
+  }
+  api.gemSource = gemSource;
+  pages.jeweltable = [
+    "Таблица камней",
+    (root, { read, save, esc }) => {
+      const q = mount(
+        root,
+        "Самоцветы · 7 редкостей",
+        "99 эффектов. Выберите ячейку, чтобы увидеть источник или записать значение. Прочерк означает отсутствие данных. Личные записи отмечены звёздочкой и не участвуют в расчёте.",
+        `<div class="sheet"><div class="fields"><label>Эффект или номер<input id="filterGem" type="search"></label>${select("Редкость", "tierView", [[-1, "Все"], ...opts(rarities)], -1)}${select("Данные", "coverage", opts(["Все", "Известные", "Пропуски", "Мои записи"]), 0)}</div><p id="cellCount"></p>
+  <div id="gemEditor"></div><div class="scroll"><table class="gemMatrix" id="gemMatrix"></table></div></div>`,
+      );
+      const note = (id, t) => "gemNote." + id + "." + (t < 4 ? t + 3 : t - 4);
+      function paint() {
+        const ts = rarities
+          .map((_, t) => t)
+          .filter(
+            (t) => +q("tierView").value === -1 || t === +q("tierView").value,
+          );
+        let count = 0,
+          known = 0;
+        const body = GemBook.rows
+          .map((g) => {
+            if (
+              !text(g.id + " " + g.name + " " + g.detail).includes(
+                text(q("filterGem").value.trim()),
+              )
+            )
+              return "";
+            let matched = false;
+            const cols = ts
+              .map((t) => {
+                const a =
+                    t < 4
+                      ? lower(g.id, t)?.[0]
+                      : g.values[t - 4] != null
+                        ? GemBook.value(g, t - 4)
+                        : null,
+                  personal = read(note(g.id, t), "");
+                if (![true, !!a, !a, !!personal][+q("coverage").value])
+                  return "<td></td>";
+                matched = true;
+                count++;
+                known += +!!a;
+                return `<td><button data-cell="${g.id}-${t}">${a || "—"}${personal ? " *" : ""}</button></td>`;
+              })
+              .join("");
+            return matched
+              ? `<tr><th scope="row"><a href="#gems/${g.id}">${g.id} · ${g.name}</a></th>${cols}</tr>`
+              : "";
+          })
+          .join("");
+        q("cellCount").textContent =
+          `В выборке ${count} · со значениями ${known} · без значений ${count - known}`;
+        q("gemMatrix").innerHTML =
+          `<thead><tr><th>Эффект</th>${ts.map((t) => `<th>${rarities[t]}</th>`).join("")}</tr></thead><tbody>${body}</tbody>`;
+      }
+      q("gemMatrix").onclick = (e) => {
+        const cell = e.target.closest("[data-cell]");
+        if (!cell) return;
+        const [id, t] = cell.dataset.cell.split("-").map(Number),
+          g = GemBook.rows[id - 1],
+          k = note(id, t);
+        q("gemEditor").innerHTML =
+          `<h3>${g.name} · ${rarities[t]}</h3><p>${g.detail}</p>${gemSource(g, t) || "Нет источника"}<label>Моя подсказка<input id="gemVal" maxlength="120" value="${esc(read(k, ""))}"></label><button id="submitVal">Сохранить</button>`;
+        q("gemVal").focus();
+        q("submitVal").onclick = () => {
+          if (save(k, q("gemVal").value.trim())) {
+            paint();
+            q("gemEditor").textContent = "Запись сохранена.";
+          }
+        };
+      };
+      for (const k of ["filterGem", "tierView", "coverage"])
+        q(k).oninput = paint;
+      paint();
+    },
+  ];
+  function worn(c) {
+    return c.gear.flatMap((g, i) =>
+      [g.gem ? g.gem * 3 + g.rank : 0, ...(g.more || [])].flatMap((id, n) =>
+        id ? [{ i, n, id, gem: Math.floor(id / 3), rank: id % 3 }] : [],
+      ),
+    );
+  }
+  function socket(c, { i, n }, id) {
+    const gear = c.gear.map((g, j) => {
+      if (i !== j) return g;
+      if (!n) return { ...g, gem: Math.floor(id / 3), rank: id % 3 };
+      const more = [...g.more];
+      more[n - 1] = id;
+      return { ...g, more: more.filter(Boolean) };
+    });
+    return Sim.config({ ...c, gear });
+  }
+  api.socket = socket;
+  api.worn = worn;
+  pages.impact = [
+    "Вклад камней",
+    (root, { c, read, save, change, onStop, gemName }) => {
+      const entries = worn(c),
+        counts = Planner.equipped(c.gear),
+        stock = Planner.stock(read("inventory", {})).filter(
+          (x) => x.qty > (counts[x.id] || 0),
+        ),
+        warnings = Toolkit.diagnose(c, entries);
+      const q = mount(
+        root,
+        "Что даёт каждый камень",
+        "Снимаем один камень за раз и сравниваем по пяти одинаковым сценариям. Подбираем замену только из свободных камней в инвентаре. Повтор свойства может быть полезен.",
+        `<div class="tokens"><a href="#sockets">Ячейки</a><a href="#inventory">Инвентарь</a><a href="#workshop">Комплекты</a></div>
+  <div class="sheet"><h2>Надето · ${entries.length}</h2><p>Свободных вариантов · ${stock.length}</p>
+  <p>Порядок оценки замены — победы, остаток стены, убийства и время. Изменение DPS измеряется относительно боя без этого камня. При нулевом DPS показываем абсолютную разницу.</p>
+  <button id="auditKit" ${entries.length ? "" : "disabled"}>Рассчитать вклад</button> <button id="stopKit" hidden>Остановить</button><p role="status" id="kitProgress"></p></div><div id="detailsKit" class="labgrid"></div>`,
+      );
+      let stop = false;
+      onStop(() => (stop = true));
+      q("stopKit").onclick = () => (stop = true);
+      const delta = (a, b) => (a - b > 0 ? "+" : "") + (a - b).toFixed(1);
+      q("auditKit").onclick = async () => {
+        stop = false;
+        q("auditKit").disabled = true;
+        q("stopKit").hidden = false;
+        q("detailsKit").replaceChildren();
+        const base = Planner.evaluate(c, 5);
+        for (const [j, g] of entries.entries()) {
+          if (stop) break;
+          q("kitProgress").textContent = `Ячейка ${j + 1} из ${entries.length}`;
+          const without = Planner.evaluate(socket(c, g, 0), 5);
+          let best = base,
+            choice;
+          for (const x of stock) {
+            if (!GemBook.available(x.gem, g.i, x.rank) || x.id === g.id)
+              continue;
+            await pause();
+            if (stop) break;
+            const alt = Planner.evaluate(socket(c, g, x.id), 5);
+            if (Planner.compare(alt, best) < 0) {
+              best = alt;
+              choice = x;
+            }
+          }
+          if (stop) break;
+          const el = document.createElement("section");
+          el.className = "sheet";
+          el.innerHTML = `<small>${Sim.slots[g.i]} · ячейка ${g.n + 1} · ${Sim.ranks[g.rank]}</small><h2>${gemName(g.gem, g.rank)}</h2><p>${warnings[j]}</p>
+      <p>DPS ${delta(base.dps, without.dps)} ${without.dps ? `(${delta((100 * base.dps) / without.dps, 100)}%)` : ""} · стена ${delta(base.wall * 100, without.wall * 100)} п. п. · контроль ${delta(base.control * 100, without.control * 100)} п. п.</p>
+      ${base.dps === without.dps && !Planner.compare(base, without) && base.control === without.control ? "В этой серии эффект не замечен." : ""}`;
+          if (choice) {
+            const alt = Planner.evaluate(
+                { ...best.build, seed: ((c.seed + 9) % 99999999) + 1 },
+                12,
+              ),
+              baseline = Planner.evaluate({ ...c, seed: alt.build.seed }, 12);
+            el.innerHTML += `<h3>Проверка замены · ${gemName(choice.gem, choice.rank)}</h3><p>${Planner.score(baseline)} → ${Planner.score(alt)}</p>`;
+            if (Planner.compare(alt, baseline) < 0) {
+              const b = document.createElement("button");
+              b.textContent = "Заменить";
+              b.onclick = () => {
+                save("previousGear", c.gear);
+                change({ gear: best.build.gear });
+                route();
+              };
+              el.append(b);
+            } else el.append("Преимущество не подтвердилось.");
+          } else el.append("Лучшей свободной замены не найдено.");
+          q("detailsKit").append(el);
+          await pause();
+        }
+        q("auditKit").disabled = false;
+        q("stopKit").hidden = true;
+        if (stop) q("kitProgress").textContent = "Остановлено";
+      };
+    },
+  ];
   // MORE
   return api;
 })();
