@@ -5,6 +5,7 @@ const Toolkit = (() => {
     ...Journey.pages,
     ...Ultimate.pages,
     ...Expedition.pages,
+    ...(typeof AICoach==="undefined"?{}:{aicoach:["Doodle AI Coach",AICoach.show]}),
     buildpath: ["Конструктор", buildpath],
     mission: ["Прохождение", guide],
     library: ["Билды", library],

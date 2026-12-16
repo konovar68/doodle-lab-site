@@ -911,8 +911,8 @@ const Ultimate = (() => {
     [
       "К бою",
       "Battle",
-      "map Карта прохождения|odds Шанс победы|film Разбор видео|campaign Этапы|coach Выбор карты|lab Бой|arena Волны|physics Механика и видео|solver Стратегия|heat Разбор|mission Прохождение|walls Стена|analysis Сравнение|stages Подбор|calibrate Сверка|validation Серии боёв",
-      "Progress map|Win estimate|Video analysis|Stages|Card coach|Battle|Waves|Mechanics and video|Strategy|Heatmap|Stage guide|Barrier|Compare|Build finder|Calibration|Validation",
+      "aicoach Doodle AI Coach|map Карта прохождения|odds Шанс победы|film Разбор видео|campaign Этапы|coach Выбор карты|lab Бой|arena Волны|physics Механика и видео|solver Стратегия|heat Разбор|mission Прохождение|walls Стена|analysis Сравнение|stages Подбор|calibrate Сверка|validation Серии боёв",
+      "Doodle AI Coach|Progress map|Win estimate|Video analysis|Stages|Card coach|Battle|Waves|Mechanics and video|Strategy|Heatmap|Stage guide|Barrier|Compare|Build finder|Calibration|Validation",
     ],
     [
       "Справочник",
@@ -987,7 +987,7 @@ const Ultimate = (() => {
     <div class="spellsHome">${c.skills.map((i) => `<a href="#${en ? "en" : "skill"}/${i}" aria-label="${word(tree(i).ru, tree(i).en)}">${drawing(i)}<b>${c.levels[i] ?? c.level}</b></a>`).join("")}</div>
     <div class="tokens"><a class="btn" href="#lab">${word("Начать бой", "Battle")} →</a><a href="#profiles">${word("Мой профиль", "My profile")}</a></div></div><img src="assets/mage.svg" alt=""></section>
     <div class="quickLaunch">${[
-      ["film", "lab", "Разбор видео", "Video analysis"],
+      ["aicoach", "lab", "AI Coach", "AI Coach"],
       ["mirror", "gems", "Снимок мага", "Wizard snapshot"],
       ["odds", "calc", "Шанс победы", "Win estimate"],
       ["map", "atlas", "Карта этапов", "Stage map"],

@@ -1,0 +1,18 @@
+from pathlib import Path
+exec(Path("tests/check.py").read_text().split("def check_catalog")[0])
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
+    server = ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory="public"))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    page = browser.new_page(viewport={"width":360,"height":800})
+    errors = []
+    page.on("pageerror",lambda e: errors.append(str(e)))
+    page.set_default_timeout(8000)
+    page.goto(f"http://127.0.0.1:{server.server_port}/#aicoach")
+    page.set_input_files("#aiFile","tests/hp-drop.webm")
+    page.click("#aiGo")
+    page.wait_for_selector("#aiResult strong")
+    print(page.inner_text("#aiResult")[:140])
+    assert "100% → 50%" in page.inner_text("#aiResult")
+    assert page.evaluate("document.documentElement.scrollWidth <= 360")
+    assert not errors, errors

@@ -2170,3 +2170,11 @@ body:has(.startPanel) .quickbar{display:none}
 #workbench video,#workbench canvas,#workbench progress{max-width:100%}
 @media(max-width:980px){.stageGrid{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:720px){.quickLaunch{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#workbench .quickLaunch a{font-size:14px;padding:12px 9px;gap:7px}.stageGrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.coach > *, .coach input, .coach select, .coach textarea {min-width:0;max-width:100%;overflow-wrap:anywhere}
+.coach > section {align-self:start}
+.coach video,.coach progress,.coach canvas {display:block;width:100%;max-height:48vh;margin:12px auto;object-fit:contain;accent-color:var(--purple)}
+.coach video {background:#142c39;border-radius:14px}
+.coach .sheet {margin-bottom:14px}
+.coach button {margin:3px;white-space:normal}
+.coach summary {cursor:pointer;font-weight:bold;padding:10px 0}
+.coach textarea {width:100%;min-height:110px}

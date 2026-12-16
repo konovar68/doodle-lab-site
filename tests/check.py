@@ -266,7 +266,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-30.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-31.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -884,6 +884,11 @@ def check_journey(page, base):
     expect(page.locator("#codes img")).to_have_count(0)
     # ULTIMATE
     page.close()
+
+if __name__ == "__main__":
+    import subprocess
+    subprocess.run(["node","tests/coach.cjs"],check=True)
+    subprocess.run(["python3","tests/coach.py"],check=True)
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
