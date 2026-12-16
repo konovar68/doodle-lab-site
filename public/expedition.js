@@ -559,6 +559,11 @@ const Expedition = (() => {
         q("detectThree").click();
       });
       let token = 0;
+      for (const field of ["scan", "offer0", "offer1", "offer2"])
+        q(field).addEventListener("input", () => {
+          token++;
+          q("choicesOut").replaceChildren();
+        });
       onStop(() => token++);
       q("rankCards").onclick = async () => {
         const ids = [0, 1, 2].map((i) => q("offer" + i).value).filter(Boolean),
@@ -1073,6 +1078,7 @@ const Expedition = (() => {
     "",
   )}<label>Этап<input type="number" min="1" max="100" id="archiveStage" placeholder="Все"></label></div>
   <label>Автор<input type="search" maxlength="40" id="archiveAuthor"></label>
+  ${select("Рейтинг", "orderBoard", opts(["По голосам", "По остатку HP · проверенные", "По скорости · проверенные"]), 0)}
   <label class="inline"><input type="checkbox" id="approved"> Только результаты с проверкой редактора</label>
   <div id="authorRows"></div><h2>Рейтинг билдов</h2><div id="topRows"></div></section>
   <section class="sheet"><h2>История механик</h2><p>Выберите карту для сверки. Даты относятся к сообщениям и проверкам справочника. Дату изменения в игре можно установить только по версии и источнику.</p>
@@ -1094,7 +1100,7 @@ const Expedition = (() => {
       function board() {
         const stage = q("archiveStage");
         if (!stage.checkValidity()) return;
-        const ranks = Journey.ranked(
+        let ranks = Journey.ranked(
           posts(),
           +stage.value,
           q("archiveMode").value,
@@ -1106,6 +1112,14 @@ const Expedition = (() => {
               .toLowerCase()
               .includes(q("archiveAuthor").value.toLowerCase().trim()),
         );
+        if (+q("orderBoard").value)
+          ranks = ranks
+            .filter((p) => p.reviewed && p.observation?.wall > 0)
+            .sort((a, b) =>
+              +q("orderBoard").value === 1
+                ? b.observation.wall - a.observation.wall
+                : a.observation.seconds - b.observation.seconds,
+            );
         q("authorRows").innerHTML = authors(ranks)
           .map(
             (g) =>
@@ -1119,7 +1133,7 @@ const Expedition = (() => {
                 x,
                 i,
               ) => `<article class="entry"><h3>${i + 1}. <span translate="no">${esc(x.author)}</span> · ${x.build.hm ? "ХМ" : "Этап"} ${x.build.stage}</h3><p>${x.build.skills.map((id) => tree(id).ru).join(" · ")}</p>
-    ${x.observation ? `<p>${x.reviewed ? "Проверено редактором" : "По словам игрока"} · ${x.observation.wall}% стены · ${x.observation.seconds} с</p>` : ""}<a href="${x.href}" rel="noreferrer">👍 ${x.up} · 👎 ${x.down} · Обсудить</a></article>`,
+    ${x.observation ? `<p>${x.reviewed ? "Проверено редактором" : "По словам игрока"} · ${x.observation.wall}% стены · ${x.observation.seconds} с</p>` : ""}<a href="${x.href}" rel="noreferrer">👍 ${x.up} · 👎 ${x.down} · Обсудить (${x.comments})</a> <a href="#hero/${x.code}">Открыть билд</a></article>`,
             )
             .join("") || "Публикации не загружены или нет совпадений.";
       }
@@ -1193,6 +1207,7 @@ const Expedition = (() => {
       for (const id of [
         "approved",
         "archiveMode",
+        "orderBoard",
         "archiveStage",
         "archiveAuthor",
       ])
@@ -1455,10 +1470,7 @@ const Expedition = (() => {
         "Сравните текущий профиль A с вариантом B до применения. Модель учитывает только поддерживаемые эффекты.",
         `<div class="labgrid">
     <section class="sheet"><h2>Импорт с экрана</h2><p>По одной записи на строку. Повторяющиеся строки инвентаря и противоречивые поля пропускаются. Количество включает надетые камни.</p>
-    <pre>Атака 250
-Посох ур. 20 №2 Легендарный
-Ученик 1 Сосулька шаг 8
-№2 Легендарный ×6</pre>
+    <pre>${Locale.english() ? "Attack 250\nStaff lv. 20 #2 Legendary\nApprentice 1 Icicle step 8\n#2 Legendary x6" : "Атака 250\nПосох ур. 20 №2 Легендарный\nУченик 1 Сосулька шаг 8\n№2 Легендарный ×6"}</pre>
     ${scanBox()}<label class="inline"><input id="netAttack" type="checkbox"> Атака уже включает уровни вещей</label><button id="reviewWizard">Проверить</button>
     <div id="changeList"></div><p><a href="#hero">Редактор экипировки</a> · <a href="#school">Пары и наследование</a></p></section>
     <section class="sheet"><h2>Что изменится</h2><div id="previewWizard"></div>
@@ -1796,16 +1808,114 @@ const Expedition = (() => {
     }
     return rows.sort((a, b) => b.drop - a.drop || a.at - b.at);
   }
-  Object.assign(api, { stripHealth, losses });
+
+  // Reject isolated one-frame occlusions that recover immediately.
+  function filmSummary(points, marks) {
+    const noisy = new Set();
+    for (let i = 1; i < points.length - 1; i++) {
+      const l = points[i - 1][1],
+        r = points[i + 1][1];
+      if (Math.abs(l - r) < 4 && points[i][1] < Math.min(l, r) - 12)
+        noisy.add(i);
+    }
+    const clean = points.filter((_, i) => !noisy.has(i)),
+      rows = losses(clean, marks),
+      byWave = new Map();
+    for (const row of rows)
+      byWave.set(row.wave, (byWave.get(row.wave) || 0) + row.drop);
+    const peak = [...byWave.entries()].sort((a, b) => b[1] - a[1])[0];
+    return {
+      rows,
+      peak,
+      noise: noisy.size,
+      step: points.length > 1 ? points[1][0] - points[0][0] : 0,
+    };
+  }
+  async function filmTrial(c, foe, event, allowed, check) {
+    const focus = event === 1 || event === 2 || event === 3;
+    const arena = focus
+      ? {
+          mode: event === 2 ? 2 : 0,
+          rows: Array.from({ length: c.waves }, (_, i) => [
+            foe || c.trial,
+            event === 1
+              ? Math.max(20, Math.min(40, 8 + i + Math.floor(c.stage / 2)))
+              : event === 2
+                ? 1
+                : 10,
+            100,
+            100,
+            event === 2 ? 1 : 0,
+            event === 3 ? 2 : 0,
+          ]),
+        }
+      : foe
+        ? null
+        : c.arena;
+    const base = Sim.config({ ...c, trial: foe || c.trial, arena });
+    const bad = foe
+      ? Planner.conflicts(Sim.monsters[foe - 1], base.skills)
+      : [];
+    const pool = Sim.trees
+      .map((t) => t.source)
+      .filter(
+        (i) =>
+          (base.hm || i <= 15) &&
+          !base.skills.includes(i) &&
+          (!Array.isArray(allowed) || allowed.includes(i)),
+      );
+    const combos = [];
+    for (const from of bad.length ? bad : base.skills) {
+      for (const to of pool) {
+        if (foe && Sim.monsters[foe - 1][4].includes(to)) continue;
+        const cfg = Sim.config({
+          ...base,
+          skills: base.skills.map((i) => (i === from ? to : i)),
+        });
+        combos.push({ from, to, ...Planner.evaluate(cfg, 3) });
+        if (!(await check())) return null;
+      }
+    }
+    const test = (build) =>
+      Planner.evaluate(
+        { ...build, seed: 1 + ((base.seed + 2000) % 99995000) },
+        12,
+      );
+    const current = test(base),
+      finalists = combos
+        .sort(Planner.compare)
+        .slice(0, 4)
+        .map((x) => ({ ...x, ...test(x.build) }))
+        .sort(Planner.compare);
+    const better = finalists.find(
+      (x) =>
+        x.wins > current.wins ||
+        (x.wins === current.wins && x.wall - current.wall > 0.005),
+    );
+    return {
+      current,
+      better,
+      bad,
+      hint: [
+        "Откройте самый резкий спад. Проверьте, остались ли враги у стены или урон пришёл издалека.",
+        "Если прорвалась группа, сравните урон по площади и длительность контроля. Проверьте иммунитет к заморозке.",
+        "Если урон нанёс босс, сравните урон по одиночной цели и по боссам. Проверьте сопротивление контролю.",
+        "Если удар пришёл издалека, проверьте ранний урон и отбрасывание до выхода врага на дистанцию атаки.",
+        "Если много промахов, проверьте уклонение противника и сравните прямые попадания с атаками по площади.",
+      ][event],
+    };
+  }
+  Object.assign(api, { stripHealth, losses, filmSummary, filmTrial });
   pages.film = [
     "Разбор видео",
-    (root, { onStop, c, change }) => {
+    (root, { onStop, c, change, read }) => {
       const q = mount(
         root,
         "Разбор видео",
         "Файл остаётся на устройстве. Для постоянной горизонтальной полосы HP с однотонной заливкой. Перекрытия, вспышки и смена экрана могут исказить оценку.",
         `
     <div class="labgrid"><section class="sheet">
+    <p><a href="#mirror">Задайте своего мага перед загрузкой</a>. Анализируем только шкалу. Билд и тип врага по изображению не определяются.</p>
     <label>Запись боя<input type="file" id="movie" accept="video/*"></label>
     <video id="screen" controls playsinline muted style="width:100%;max-height:46vh"></video>
     <p>Поставьте на паузу в начале боя. Нажмите кнопку и отметьте на кадре сначала левый край внутри заливки, затем правую границу всей шкалы.</p>
@@ -1817,7 +1927,12 @@ const Expedition = (() => {
     <button id="markWave">Отметить начало на видео</button> <button id="clearWave">Сбросить метки</button><div id="marks"></div>
     <p>До 180 замеров от выбранного кадра до конца. Без меток показываем только время. Проверьте скачки на записи.</p>
     <button class="btn" id="analyseVideo">Найти потери</button><button id="cancelVideo">Остановить</button>
-    <div id="filmResults"></div><p><a href="#calibrate">Записать итог боя</a> · <a href="#validation">Сверить серии</a></p>
+    <div id="filmResults"></div>
+    <div id="filmAdvice" hidden><h3>Как сократить потери</h3>
+    <p>${c.hm ? "ХМ" : "Этап"} ${c.stage} · ${c.skills.map((i) => tree(i).ru).join(" · ")}. Проверьте профиль перед расчётом. Выбор противника заменяет редактор волн на тест против одного вида. Прорыв, босс и дальние удары задают отдельные учебные волны.</p>
+    ${select("Противник на записи", "filmFoe", [[0, "Не знаю · текущие волны"], ...Sim.monsters.map((m, i) => [i + 1, m[0]])], 0)}
+    ${select("Что видно при потере HP", "filmEvent", opts(["Неясно", "Прорыв группы", "Атака босса", "Дальний удар", "Промахи"]), 0)}
+    <button id="findFix">Проверить замены</button><div id="filmFix" role="status"></div><button id="copyReport">Скачать разбор</button></div><p><a href="#calibrate">Записать итог боя</a> · <a href="#validation">Сверить серии</a></p>
     <h2>Последовательность волн</h2><p>Введите наблюдения, по строке на волну. Номер врага, количество, признак босса последним (0 или 1). Скорость и HP остаются модельными.</p>
     <details><summary>Номера врагов</summary>${Sim.monsters.map((m, i) => `<p>${i + 1} · ${m[0]}</p>`).join("")}</details>
     <textarea id="waveSequence" rows="4" placeholder="7 8 0&#10;8 3 1"></textarea><button id="loadSequence">Сравнить с текущими волнами</button><div id="seqResult"></div></section></div>`,
@@ -1844,7 +1959,76 @@ const Expedition = (() => {
         file = "";
       }
       onStop(release);
+
+      let reviewId = 0;
+      const clearFix = () => {
+        reviewId++;
+        q("filmFix").replaceChildren();
+      };
+      const resetAdvice = () => {
+        clearFix();
+        q("filmAdvice").hidden = true;
+        q("filmResults").replaceChildren();
+      };
+      const autoReview = async () => {
+        const id = ++reviewId,
+          out = q("filmFix"),
+          foe = +q("filmFoe").value;
+        out.textContent = "Проверяем замены…";
+        const analysis = await filmTrial(
+          c,
+          foe,
+          +q("filmEvent").value,
+          read("allowed", null),
+          async () => {
+            await pause();
+            return id === reviewId && root.isConnected;
+          },
+        );
+        if (!analysis || id !== reviewId || !root.isConnected) return;
+        const { current, better, bad, hint } = analysis;
+        out.innerHTML = `<p>${hint}</p>${foe ? `<p>${Sim.monsters[foe - 1][3]}</p>` : ""}
+        ${bad.length ? `<p>Проверьте сопротивление к навыкам · ${bad.map((i) => tree(i).ru).join(", ")}</p>` : ""}
+        <p>Прогноз модели · 12 новых боёв. Это гипотеза, причина урона на записи не установлена.</p>
+        <p>Сейчас · ${scoreLine(current)}</p>${
+          better
+            ? `<h3>${tree(better.from).ru} → ${tree(better.to).ru}</h3>
+        <p>После замены · ${scoreLine(better)}</p><a href="#hero/${Planner.encode({ ...better.build, seed: c.seed })}">Открыть вариант без сохранения</a>`
+            : "<p>Ни одна из проверенных замен не дала больше побед или заметно больше HP при равном числе побед. Проверьте уровень стены и камни.</p>"
+        }
+        <p><a href="#impact">Проверить камни</a> · <a href="#walls">Стена</a></p>`;
+      };
+      q("findFix").onclick = autoReview;
+      q("filmEvent").onchange = q("filmFoe").onchange = clearFix;
+      if (document.documentElement.hasAttribute("data-offline"))
+        q("copyReport").textContent = "Выделить текст разбора";
+      q("copyReport").onclick = () => {
+        const data = [
+          "Doodle Lab 30.0",
+          q("filmResults").innerText,
+          q("filmAdvice").querySelector("p").innerText,
+          q("filmFoe").selectedOptions[0].textContent,
+          q("filmEvent").selectedOptions[0].textContent,
+          q("filmFix").innerText,
+        ].join("\n");
+        if (document.documentElement.hasAttribute("data-offline")) {
+          q("stillText").hidden = false;
+          q("stillText").value = data;
+          q("stillText").focus();
+          q("stillText").select();
+          return;
+        }
+        const url = URL.createObjectURL(
+          new Blob([data], { type: "text/plain;charset=utf-8" }),
+        );
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "Doodle-Lab-analysis.txt";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      };
       function markList() {
+        resetAdvice();
         q("marks").textContent = marks
           .map(([at, n]) => clock(Math.floor(at)) + " → " + n)
           .join(" · ");
@@ -1852,6 +2036,8 @@ const Expedition = (() => {
       }
       q("movie").onchange = (e) => {
         release();
+        q("filmFoe").value = q("filmEvent").value = "0";
+        q("stillText").value = "";
         marks = [];
         markList();
         a = b = null;
@@ -1967,6 +2153,7 @@ const Expedition = (() => {
           n = Math.min(179, Math.ceil((v.duration - start) * 2)),
           points = [],
           tol = +q("colorTol").value;
+        resetAdvice();
         const scratch = document.createElement("canvas");
         scratch.width = canvas.width;
         scratch.height = canvas.height;
@@ -1990,7 +2177,7 @@ const Expedition = (() => {
             ]);
             state.textContent = `${i + 1} / ${n + 1}`;
           }
-          const rows = losses(points, marks);
+          const { rows, peak, noise, step } = filmSummary(points, marks);
           state.textContent = "Замеров · " + points.length;
           q("filmResults").innerHTML =
             `<p>Заполнение · ${points[0][1]}% → ${points.at(-1)[1]}%</p>` +
@@ -2005,7 +2192,16 @@ const Expedition = (() => {
             el.onclick = () => {
               v.currentTime = +el.dataset.jump;
             };
+          q("filmResults").insertAdjacentHTML(
+            "afterbegin",
+            `<p>Шаг замера · ${step.toFixed(2)} с. Отброшено коротких скачков · ${noise}.</p>
+          ${peak ? `<p>Самый резкий спад · ${clock(Math.floor(rows[0].at))}, −${rows[0].drop} п. п. ${peak[0] ? "Больше всего потерь на волне " + peak[0] + " · " + peak[1] + " п. п." : "Для разбивки по волнам добавьте метки."}</p>` : ""}`,
+          );
           v.currentTime = rows[0]?.at ?? start;
+          if (rows.length) {
+            q("filmAdvice").hidden = false;
+            autoReview();
+          }
         } catch {
           if (id === job) state.textContent = "Не удалось прочитать кадр.";
         } finally {
@@ -2058,6 +2254,274 @@ const Expedition = (() => {
     return rows.map(([m, n, b]) => [m, n, 100, 100, b, 0]);
   }
   api.readSequence = readSequence;
+
+  const starsKey = (stage, hm) => stage - 1 + (hm ? 100 : 0);
+  pages.map = [
+    "Карта этапов",
+    (root, { read, save, c }, stage, mode) => {
+      const hm = mode === 1 || (!Number.isInteger(mode) && c.hm),
+        current =
+          Number.isInteger(stage) && stage >= 1 && stage <= 100
+            ? stage
+            : c.stage;
+      const values = persisted(read, "mapStars"),
+        stars = Array.from({ length: 200 }, (_, i) =>
+          [1, 2, 3].includes(values[i]) ? values[i] : 0,
+        );
+      const key = starsKey(current, hm),
+        data = chapter(current, hm),
+        subset = stars.slice(hm ? 100 : 0, hm ? 200 : 100);
+      const q = mount(
+        root,
+        "Карта прохождения",
+        "Отметьте звёзды вручную. Точка означает, что есть наблюдение или пример билда. Номера до 100 обозначают диапазон модели.",
+        `<div class="labgrid">
+    <section class="sheet"><div class="tokens"><a href="#map/${current}/0">Обычный</a><a href="#map/${current}/1">ХМ</a></div>
+    <h2>${hm ? "ХМ" : "Обычный"} · ${subset.filter(Boolean).length} / 100 · ★ ${subset.reduce((a, b) => a + b, 0)}</h2>
+    <div class="stageGrid">${subset
+      .map((v, i) => {
+        const x = chapter(i + 1, hm);
+        return `<a class="${v ? "cleared" : ""}" href="#map/${i + 1}/${+hm}" aria-current="${current === i + 1 ? "page" : "false"}">${i + 1}${x.ids.length || x.sample || x.plans.length ? "•" : ""}<small>${"★".repeat(v)}</small></a>`;
+      })
+      .join("")}</div></section>
+    <section class="sheet" id="stageInfo"><h2>${hm ? "ХМ" : "Этап"} ${current}</h2><div class="tokens">${[0, 1, 2, 3].map((n) => `<button aria-pressed="${stars[key] === n}" data-stars="${n}">${"★".repeat(n) || "Сброс"}</button>`).join("")}</div>
+    <p>${data.ids.map((i) => Sim.monsters[i - 1][0]).join(" · ") || "Противники не установлены"}</p><p>Билды · ${data.plans.length} · отметки видео · ${data.events.length}</p>
+    <div class="tokens"><a href="#campaign/${current}/${+hm}">Источники</a><a href="#mission/${current}/${+hm}">Стратегия</a><a href="#vault">Синхронизация</a></div>
+    <p>Звёзды входят в новые копии мага. Для переноса сохраните профиль на одном устройстве и загрузите его на другом.</p>
+    <h2>Галерея прохождений</h2>${Sim.samples.map((s) => `<article class="entry"><h3>ХМ ${s.stage} · ${clock(s.seconds)}</h3><p>${s.skills.map((i) => tree(i).ru).join(" · ")}</p><a href="#campaign/${s.stage}/1">Волны</a> · ${link(s.post, s.date)}</article>`).join("")}
+    <a href="#archive">Проверенные результаты игроков</a></section></div>`,
+      );
+      root.querySelectorAll("[data-stars]").forEach(
+        (b) =>
+          (b.onclick = () => {
+            stars[key] = +b.dataset.stars;
+            if (save("mapStars", stars)) {
+              route();
+              if (innerWidth < 680)
+                document
+                  .getElementById("stageInfo")
+                  ?.scrollIntoView({ block: "center" });
+            }
+          }),
+      );
+      if (stage && innerWidth < 680)
+        requestAnimationFrame(() =>
+          q("stageInfo")?.scrollIntoView({ block: "center" }),
+        );
+    },
+  ];
+  function connections(id) {
+    const paired = Sim.trees.flatMap((t) =>
+      t.nodes.flatMap((n) =>
+        n.linkedTree && (t.source === id || n.linkedTree === id)
+          ? [{ t, n, other: t.source === id ? n.linkedTree : t.source }]
+          : [],
+      ),
+    );
+    const gems = GemBook.items.filter(
+      (g) =>
+        g &&
+        (g.skill === id ||
+          g.key === Sim.schools[id] ||
+          (g.key === "laser" && [11, 14].includes(id))),
+    );
+    const talents = Sim.talents.filter((x) => x[3]?.includes(id));
+    return { paired, gems, talents };
+  }
+  Object.assign(api, { connections, starsKey });
+  pages.synergy = [
+    "Синергии",
+    (root, { c }, skill) => {
+      const id = tree(skill)?.source || c.skills[0],
+        t = tree(id),
+        { paired, gems, talents } = connections(id);
+      const cards = paired.map(({ t: branch, n, other }) => {
+        const dest = branch.nodes.filter((v) => v.incoming.includes(n.id));
+        return `<article class="entry"><a href="#synergy/${other}">${tree(other).ru}</a> · <a href="#skill/${branch.source}/${n.id}">${branch.ru} №${n.id}</a>
+      ${dest.map((k) => `<p>↳ <a href="#skill/${branch.source}/${k.id}">${k.ru}</a> · ${k.effect}</p>`).join("") || `<p>${n.detail}</p>`}</article>`;
+      });
+      const q = mount(
+        root,
+        "Карта синергий",
+        "Связи взяты из схем навыков. Для условий и порядка получения откройте нужную карту. Наличие связи само по себе не даёт дополнительный урон.",
+        `
+    <section class="sheet">${select(
+      "Навык",
+      "synSelect",
+      Sim.trees.map((s) => [s.source, s.ru]),
+      id,
+    )}
+    <div class="synTree"><strong>${t.ru}</strong><div>${[...new Set(paired.map((p) => p.other))].map((other) => `<a href="#synergy/${other}">${tree(other).ru}</a>`).join("") || "Связей пока нет"}</div></div></section>
+    <div class="labgrid"><section class="sheet"><h2>Связанные карты</h2>${cards.join("") || "Нет данных"}<a href="#skill/${id}">Все улучшения</a></section>
+    <section class="sheet"><h2>Камни в модели</h2>${gems.map((g) => `<p><a href="#gems/${g.id}">№${g.id} · ${g.name}</a> · ${g.detail}</p>`).join("") || "Нет специальных камней"}
+    <h2>Таланты для навыка</h2>${talents.map(([name, key, v]) => `<p>${name} · ${key === "cd" ? "Перезарядка" : key} ${v}%</p>`).join("") || "Нет специальных талантов"}
+    <p><a href="#school">Проверить наследование</a> · <a href="#buildpath">Порядок карт</a></p>
+    <h2>Иммунитеты в модели</h2>${
+      Sim.monsters
+        .filter((m) => m[4].includes(id))
+        .map((m) => `<p>${m[0]} · ${m[3]}</p>`)
+        .join("") || "Нет сведений"
+    } <a href="#matrix">Таблица сопротивлений</a></section></div>`,
+      );
+      q("synSelect").onchange = () =>
+        (location.hash = "synergy/" + q("synSelect").value);
+    },
+  ];
+
+  // Historical offers, expiry inclusive in UTC+8. Never infer validity from reposts.
+  const gifts = [
+    ["YW6Z37", "2024-06-17", "60 энергии · 6 рунных камней", "1dg9e2f"],
+    ["DRAGONBOAT", "2024-06-12", "Праздник драконьих лодок", "1dccn4j"],
+    ["CEBAY3", "2024-06-03", "60 энергии · 6 чертежей", "1d5eefr"],
+    ["VH4PR8", "2024-05-27", "60 энергии · 600 монет", "1d03h52"],
+    [
+      "DoodleLOVE",
+      "2024-05-23",
+      "100 энергии · 200 рун магии · 300 алмазов",
+      "1cw6x7r",
+    ],
+    ["LFT5CS", "2024-05-13", "60 энергии · 60 алмазов", "1cp8n43"],
+    ["B3RH94", "2024-05-06", "60 энергии · 6 рунных камней", "1cjrgm4"],
+    ["4TUNWD", "2024-04-29", "60 энергии · 3 чертежа", "1ce5ba4"],
+    ["ZFW8HA", "2024-04-15", "60 энергии · 600 монет", "1c2sywm"],
+    ["A4GKC9", "2024-04-08", "60 энергии · 6 чертежей", "1bx27je"],
+  ];
+  const expired = (date, now = Date.now()) =>
+    now >= Date.parse(date + "T16:00:00Z");
+  function exchange(wallet, items) {
+    if (
+      !Number.isInteger(wallet) ||
+      wallet < 0 ||
+      wallet > 50000 ||
+      items.length > 8 ||
+      items.some(
+        (x) =>
+          ![x.limit, x.value, x.price].every(Number.isInteger) ||
+          x.limit < 0 ||
+          x.limit > 1000 ||
+          x.price < 1 ||
+          x.price > 1000000 ||
+          x.value < 0 ||
+          x.value > 1000000,
+      )
+    )
+      throw Error();
+    // Binary split bounded quantities. Iterate downwards so a group is used at most once.
+    const best = Array(wallet + 1).fill(null);
+    best[0] = { cost: 0, value: 0, counts: items.map(() => 0) };
+    for (const [i, x] of items.entries()) {
+      let left = x.limit;
+      for (let n = 1; left > 0; n *= 2) {
+        const qty = Math.min(n, left),
+          cost = x.price * qty;
+        left -= qty;
+        for (let j = wallet; j >= cost; j--) {
+          const prev = best[j - cost];
+          if (!prev || (best[j] && best[j].value >= prev.value + x.value * qty))
+            continue;
+          const counts = prev.counts.slice();
+          counts[i] += qty;
+          best[j] = { value: prev.value + x.value * qty, cost: j, counts };
+        }
+      }
+    }
+    return best.reduce((a, b) => (b && b.value > a.value ? b : a));
+  }
+  Object.assign(api, { exchange, expired });
+  pages.events = [
+    "События",
+    (root, { read, save, esc }) => {
+      const q = mount(
+        root,
+        "События и коды",
+        "Проверено 16.12.2026. Сроки из публикаций, UTC+8. Ввод в игре через настройки на экране боя. У подарков выходного дня указан порог прохождения этапа 6.",
+        `
+    <div class="labgrid"><section class="sheet"><h2>Промокоды</h2><p>Действующих кодов с подтверждённым сроком пока нет.</p>
+    <a href="https://www.reddit.com/r/Doodle_Magic/search/?q=gift%20code&amp;sort=new" rel="noreferrer">Проверить свежие публикации</a>
+    <form id="privateCode"><label>Мой код<input id="giftCode" maxlength="60" required></label><label>Действует по<input id="validTo" type="date" required></label><button>Добавить</button></form>
+    <div id="codes"></div><details><summary>Архив · ${gifts.length}</summary>${gifts.map(([code, d, title, url]) => `<p><code>${code}</code> · ${expired(d) ? "Истёк" : "По публикации"} · ${link(url, d)}<br>${title}</p>`).join("")}</details>
+    <h2>События из архива</h2>
+    <p>12–18.12.2023 · Испытание гранаты. Руны за прохождение испытаний и обмен алмазов. ${link("18gatka", "Объявление")}</p>
+    <p>20–23.05.2024 · Полгода игры. 100 энергии, 200 магических рун и 300 алмазов. ${link("1cw6x7r", "Награды")}</p>
+    <p>09.07.2024 · Гильдии после 40-го этапа, компенсация 200 алмазов за обновление. ${link("1dxx8zx", "Обновление")}</p></section>
+    <section class="sheet"><h2>Выгодный обмен</h2><p>Введите цены и лимиты магазина. Задайте ценность одной покупки в своих баллах. Начальные значения служат примером. Пустые позиции отключайте лимитом 0.</p>
+    <form id="exchangeForm"><label>Валюта события<input id="balance" type="number" min="0" max="50000" required value="100"></label>
+    ${["Осколки", "Книги", "Чертежи", "Монеты"]
+      .map(
+        (
+          x,
+          i,
+        ) => `<fieldset><label>Награда<input id="reward${i}" maxlength="50" value="${x}"></label>
+    <div class="fields">${["Цена", "Лимит", "Баллы"]
+      .map(
+        (s, j) =>
+          `<label>${s}<input id="store${i}-${j}" type="number" min="${j ? 0 : 1}" required max="${j === 1 ? 1000 : 1000000}" value="${
+            [
+              [15, 3, 5],
+              [25, 2, 9],
+              [10, 5, 3],
+              [5, 10, 1],
+            ][i][j]
+          }"></label>`,
+      )
+      .join("")}</div></fieldset>`,
+      )
+      .join("")}
+    <button class="btn">Подобрать обмен</button></form><div id="basket" role="status"></div></section></div>`,
+      );
+      const list = () =>
+        persisted(read, "coupons").filter(
+          (v) =>
+            v && typeof v.code === "string" && /^\d{4}-\d\d-\d\d$/.test(v.d),
+        );
+      function render() {
+        const rows = list();
+        q("codes").innerHTML = rows
+          .map(
+            ({ code, d }, i) =>
+              `<p><code>${esc(code)}</code> · ${d} · ${expired(d) ? "Истёк" : "Моя запись · не проверено"} <button data-remove-code="${i}">Удалить</button></p>`,
+          )
+          .join("");
+        root.querySelectorAll("[data-remove-code]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              save(
+                "coupons",
+                rows.filter((_, i) => i !== +b.dataset.removeCode),
+              );
+              render();
+            }),
+        );
+      }
+      render();
+      q("privateCode").onsubmit = (e) => {
+        e.preventDefault();
+        const code = q("giftCode").value.trim();
+        if (
+          code &&
+          save("coupons", [{ code, d: q("validTo").value }, ...list()])
+        ) {
+          e.target.reset();
+          render();
+        }
+      };
+      q("exchangeForm").oninput = () => q("basket").replaceChildren();
+      q("exchangeForm").onsubmit = (e) => {
+        e.preventDefault();
+        const wallet = +q("balance").value,
+          r = exchange(
+            wallet,
+            [0, 1, 2, 3].map((i) => ({
+              price: +q("store" + i + "-0").value,
+              limit: +q("store" + i + "-1").value,
+              value: +q("store" + i + "-2").value,
+            })),
+          );
+        q("basket").innerHTML =
+          `<h3>Баллы · ${r.value}</h3>${r.counts.map((n, i) => (n ? `<p translate="no">${esc(q("reward" + i).value)} × ${n}</p>` : "")).join("")}<p>Расход · ${r.cost} · остаток ${wallet - r.cost}</p>`;
+      };
+    },
+  ];
 
   // MORE
   return api;

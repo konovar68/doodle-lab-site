@@ -996,3 +996,44 @@ assert.equal(
 );
 assert.equal(X.readSequence("7 8 1\n8 41 0"), null);
 assert.equal(X.readSequence("7 8 1\n8 4 0")[0][4], 1);
+
+assert.equal(X.starsKey(100, true), 199);
+assert.equal(X.starsKey(1, false), 0);
+assert(X.connections(10).paired.some((v) => v.other === 13));
+assert(X.connections(10).gems.some((v) => v.id === 4));
+assert.equal(
+  X.filmSummary(
+    [
+      [0, 99],
+      [1, 1],
+      [2, 100],
+      [3, 80],
+    ],
+    [[0, 5]],
+  ).peak[1],
+  20,
+);
+assert.equal(
+  X.filmSummary(
+    [
+      [0, 99],
+      [1, 1],
+      [2, 100],
+    ],
+    [],
+  ).rows.length,
+  0,
+);
+
+assert.equal(
+  X.expired("2024-05-23", Date.parse("2024-05-23T15:59:59Z")),
+  false,
+);
+assert.equal(X.expired("2024-05-23", Date.parse("2024-05-23T16:00:00Z")), true);
+const deal = X.exchange(10, [
+  { price: 6, value: 7, limit: 1 },
+  { price: 5, value: 5, limit: 2 },
+]);
+assert.equal(deal.value, 10);
+assert.deepEqual(deal.counts, [0, 2]);
+assert.throws(() => X.exchange(50001, []));

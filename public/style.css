@@ -2150,3 +2150,23 @@ body:has(.startPanel) .quickbar{display:none}
   html[lang=en] .shortcuts{gap:7px;flex-wrap:wrap}
 }
 @media print{#dock,.quickbar{display:none}}
+
+.quickLaunch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+#workbench .quickLaunch a{background:var(--surface,white);border:1px solid var(--border);border-radius:16px;text-decoration:none;padding:17px 12px;color:var(--text);font-size:15px;display:flex;align-items:center;gap:10px;font-weight:800;overflow-wrap:anywhere}
+.quickLaunch svg{color:var(--purple);flex-shrink:0}
+#workbench .quickLaunch a:hover{border-color:var(--purple)}
+.stageGrid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+#workbench .stageGrid a{display:flex;flex-direction:column;justify-content:center;align-items:center;border:1px solid var(--border);border-radius:9px;min-height:44px;text-decoration:none;color:var(--text);font-size:13px;font-weight:800}
+#workbench .stageGrid a.cleared{background:#b6f6dd;color:#13453c}
+#workbench .stageGrid a[aria-current=page],#stageInfo button[aria-pressed=true]{background:var(--purple);color:white}
+.stageGrid small{font-size:9px;color:inherit}
+.synTree{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;margin-top:20px;overflow-wrap:anywhere}
+.synTree strong,.synTree a{padding:10px;border-radius:12px;border:1px solid var(--border);position:relative;font-size:14px}
+.synTree strong{background:#231955;color:white;text-align:center}
+.synTree div{display:grid;gap:10px;border-left:2px solid #ac99e9;padding-left:14px}
+.synTree a:before,.synTree strong:after{content:"";position:absolute;top:50%;height:2px;background:#ac99e9;left:-16px;width:15px}
+.synTree strong:after{left:100%;width:22px}
+#workbench pre{white-space:pre-wrap;overflow-wrap:anywhere;font:600 14px/1.6 Manrope,sans-serif}
+#workbench video,#workbench canvas,#workbench progress{max-width:100%}
+@media(max-width:980px){.stageGrid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:720px){.quickLaunch{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#workbench .quickLaunch a{font-size:14px;padding:12px 9px;gap:7px}.stageGrid{grid-template-columns:repeat(5,minmax(0,1fr))}}

@@ -53,6 +53,13 @@ const Journey = (() => {
           )
           .map((m) => [m.id, p.goals[m.id]]),
       ),
+      ...(Array.isArray(p.mapStars)
+        ? {
+            mapStars: Array.from({ length: 200 }, (_, i) =>
+              [1, 2, 3].includes(p.mapStars[i]) ? p.mapStars[i] : 0,
+            ),
+          }
+        : {}),
       roster: Ultimate.roster(p.roster),
     };
   }
@@ -79,6 +86,7 @@ const Journey = (() => {
         paths: read("paths", []),
         daily: read("daily", {}),
         goals: read("goals", {}),
+        mapStars: read("mapStars", []),
         roster: read("roster", []),
         allowed: read("allowed", null),
       });
@@ -153,6 +161,7 @@ const Journey = (() => {
         "daily",
         "goals",
         "roster",
+        ...(p.mapStars ? ["mapStars"] : []),
       ];
       if (
         !save("lastPerson", prev) ||

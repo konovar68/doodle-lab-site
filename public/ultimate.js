@@ -911,26 +911,26 @@ const Ultimate = (() => {
     [
       "К бою",
       "Battle",
-      "intel Проверка данных|mirror Снимок мага|returns Окупаемость|odds Шанс победы|film Разбор видео|campaign Этапы|coach Выбор карты|lab Бой|arena Волны|physics Механика и видео|solver Стратегия|heat Разбор|mission Прохождение|walls Стена|analysis Сравнение|stages Подбор|calibrate Сверка|validation Серии боёв",
-      "Evidence|Wizard snapshot|Upgrade value|Win estimate|Video analysis|Stages|Card coach|Battle|Waves|Mechanics and video|Strategy|Heatmap|Stage guide|Barrier|Compare|Build finder|Calibration|Validation",
+      "map Карта прохождения|odds Шанс победы|film Разбор видео|campaign Этапы|coach Выбор карты|lab Бой|arena Волны|physics Механика и видео|solver Стратегия|heat Разбор|mission Прохождение|walls Стена|analysis Сравнение|stages Подбор|calibrate Сверка|validation Серии боёв",
+      "Progress map|Win estimate|Video analysis|Stages|Card coach|Battle|Waves|Mechanics and video|Strategy|Heatmap|Stage guide|Barrier|Compare|Build finder|Calibration|Validation",
     ],
     [
       "Справочник",
       "Guide",
-      "atlas Навыки|hard ХМ|audit Проверка карт|buildpath Конструктор|en EN · Skills|bestiary Бестиарий|matrix Сопротивления|enemies Противники",
-      "Skills|Hard mode|Audit|Card paths|EN · Skills|Bestiary|Resistances|Enemies",
+      "synergy Карта синергий|intel Проверка данных|atlas Навыки|hard ХМ|audit Проверка карт|buildpath Конструктор|en EN · Skills|bestiary Бестиарий|matrix Сопротивления|enemies Противники",
+      "Synergies|Evidence|Skills|Hard mode|Audit|Card paths|EN · Skills|Bestiary|Resistances|Enemies",
     ],
     [
       "Мой маг",
       "My wizard",
-      "profiles Профили|vault Копии|hero Герой|scan Импорт|gems Самоцветы|jeweltable Таблица камней|impact Вклад камней|inventory Инвентарь|jewels Подбор камней|sockets Ячейки|school Школа|pupils Ученики",
-      "Profiles|Backups|Hero|Import|Gems|Gem table|Gem impact|Inventory|Gem finder|Sockets|School|Pupils",
+      "mirror Снимок мага|profiles Профили|vault Копии|hero Герой|scan Импорт|gems Самоцветы|jeweltable Таблица камней|impact Вклад камней|inventory Инвентарь|jewels Подбор камней|sockets Ячейки|school Школа|pupils Ученики",
+      "Wizard snapshot|Profiles|Backups|Hero|Import|Gems|Gem table|Gem impact|Inventory|Gem finder|Sockets|School|Pupils",
     ],
     [
       "Ресурсы",
       "Resources",
-      "upgrade Прокачка|equipment Вещи|growth Рунные камни|advisor Бюджет|economy Календарь",
-      "Upgrades|Gear|Runestones|Budget|Calendar",
+      "returns Окупаемость|events События и коды|upgrade Прокачка|equipment Вещи|growth Рунные камни|advisor Бюджет|economy Календарь",
+      "Upgrade value|Events and codes|Upgrades|Gear|Runestones|Budget|Calendar",
     ],
     [
       "Совместная работа",
@@ -986,6 +986,17 @@ const Ultimate = (() => {
     <p>${word("Атака", "Attack")} ${stats.attack} · ${word("Стена", "Wall")} ${stats.hp} HP · ${word("Волны", "Waves")} ${c.waves}</p>
     <div class="spellsHome">${c.skills.map((i) => `<a href="#${en ? "en" : "skill"}/${i}" aria-label="${word(tree(i).ru, tree(i).en)}">${drawing(i)}<b>${c.levels[i] ?? c.level}</b></a>`).join("")}</div>
     <div class="tokens"><a class="btn" href="#lab">${word("Начать бой", "Battle")} →</a><a href="#profiles">${word("Мой профиль", "My profile")}</a></div></div><img src="assets/mage.svg" alt=""></section>
+    <div class="quickLaunch">${[
+      ["film", "lab", "Разбор видео", "Video analysis"],
+      ["mirror", "gems", "Снимок мага", "Wizard snapshot"],
+      ["odds", "calc", "Шанс победы", "Win estimate"],
+      ["map", "atlas", "Карта этапов", "Stage map"],
+    ]
+      .map(
+        ([path, i, ru, en]) =>
+          `<a href="#${path}">${icon(i, 22)}${word(ru, en)}</a>`,
+      )
+      .join("")}</div>
     <label class="findAll">${icon("search")}<input type="search" id="global" placeholder="${word("Поиск по справочнику", "Skill, card, gem or tool")}" aria-label="${word("Поиск по сайту", "Search")}"></label>
     ${en ? "<p>English uses a local dictionary with machine translations. Check the original sources for disputed mechanics.</p>" : ""}
     <div class="launchGrid" id="launchpad"></div>`;
@@ -1113,6 +1124,7 @@ const Ultimate = (() => {
           c,
           ...Object.fromEntries(
             [
+              "mapStars",
               "inventory",
               "roster",
               "paths",

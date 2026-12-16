@@ -1,5 +1,6 @@
 """Exercise the actual static build under a project subpath or on Pages."""
 from functools import partial
+from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 import re
@@ -265,7 +266,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-29.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-30.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -842,6 +843,22 @@ def check_journey(page, base):
     page.click("#tryOdds")
     expect(page.locator("#oddsList")).to_contain_text("/30",timeout=60000)
     page.goto(base+"#film")
+    # Synthetic 480x270 VP8 clip. The green strip halves at t=2.
+    page.set_input_files("#movie",Path(__file__).with_name("hp-drop.webm"))
+    page.wait_for_function('document.querySelector("#screen").readyState>=2')
+    page.click("#still")
+    page.click("#markWave")
+    view=page.locator("#sampleHP")
+    size=view.bounding_box()
+    for x in [45,435]:
+        view.click(position={"x":size["width"]*x/480,"y":size["height"]*50/270})
+    page.click("#analyseVideo")
+    expect(page.locator("#filmResults")).to_contain_text("50%",timeout=15000)
+    expect(page.locator("#filmFix")).to_contain_text("12 новых боёв",timeout=60000)
+    page.select_option("#filmFoe","3")
+    page.select_option("#filmEvent","2")
+    page.click("#findFix")
+    expect(page.locator("#filmFix")).to_contain_text("босс",timeout=60000)
     page.fill("#waveSequence","7 8 0\n8 3 1")
     page.click("#loadSequence")
     expect(page.locator("#useWaves")).to_be_visible()
@@ -850,6 +867,21 @@ def check_journey(page, base):
     expect(page.locator("#timeline")).to_have_value("1")
     page.click("#stepBack")
     expect(page.locator("#timeline")).to_have_value("0")
+    page.goto(base+"#map/43/1")
+    page.click("[data-stars='2']")
+    expect(page.locator("[data-stars='2']")).to_have_attribute("aria-pressed","true")
+    page.goto(base+"#map/43/0")
+    expect(page.locator("[data-stars='0']")).to_have_attribute("aria-pressed","true")
+    page.goto(base+"#synergy/10")
+    expect(page.locator(".synTree a[href='#synergy/13']")).to_have_count(1)
+    page.goto(base+"#events")
+    page.click("#exchangeForm button")
+    expect(page.locator("#basket")).to_contain_text("Расход")
+    page.fill("#giftCode","<img src=x>")
+    page.fill("#validTo","2024-05-23")
+    page.click("#privateCode button")
+    expect(page.locator("#codes")).to_contain_text("Истёк")
+    expect(page.locator("#codes img")).to_have_count(0)
     # ULTIMATE
     page.close()
 
