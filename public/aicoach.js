@@ -2070,6 +2070,7 @@ const AICoach = (() => {
         r.replay = null;
         r.rating = null;
         r.branches = null;
+        r.priorities = null;
         r.trialKey = key;
       }
       $("Review").insertAdjacentHTML(
@@ -2136,7 +2137,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 65.0 · " + title,
+      "Doodle AI Coach 66.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2187,6 +2188,7 @@ const AICoach = (() => {
       ...practice(r),
       ...(r.rating?.text || []),
       ...(r.branches?.text || []),
+      ...(r.priorities?.text || []),
       ...(r.kit?.text || []),
       ...(r.purchases?.text || []),
       ...(r.replay?.text || []),
@@ -2255,7 +2257,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 65.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 66.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2270,7 +2272,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-65.0.txt",
+            "Doodle-Coach-66.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -3359,6 +3361,18 @@ const AICoach = (() => {
         wins = known.filter((x) => x.result === 1);
       $("Wins").innerHTML =
         `<p>Победы · ${wins.length} из ${known.length} с указанным исходом. Всего разборов · ${subset.length}.</p>` +
+        (known.length >= 2
+          ? `<h3>Последние бои · от старых к новым</h3><div class="aiTrend">${known
+              .slice(0, 20)
+              .reverse()
+              .map(
+                (x) =>
+                  `<span style="height:${Math.max(x.hp ?? 100, 6)}%;background:${x.result === 1 ? "#148578" : "#c35464"}" title="${code(x)} · ${x.hp ?? "?"}% HP" aria-label="${code(x)} · ${x.result === 1 ? "Победа" : "Поражение"} · ${x.hp ?? "?"}% HP">${x.hp == null ? "?" : x.result === 1 ? "✓" : "×"}</span>`,
+              )
+              .join(
+                "",
+              )}</div><small>Высота · HP в конце фрагмента. ✓ победа, × поражение, ? нет замера HP.</small>`
+          : "") +
         lines(
           recurring(subset).map(
             (x) => "Повторяется · " + x.name + " · " + x.count,
@@ -3491,6 +3505,10 @@ const AICoach = (() => {
   function localAdvice(r, input) {
     const d = r.diagnosis,
       q = input.toLowerCase();
+    if (/приоритет|мой план|развит|priority|my plan/.test(q))
+      return (
+        r.priorities?.text.join("\n") || "Откройте «Мой план» и укажите цель."
+      );
     if (/покуп|купить|монет|бюджет|buy|budget|coin/.test(q))
       return (
         r.purchases?.text.join("\n") ||
@@ -4795,6 +4813,7 @@ const AICoach = (() => {
               ? ["Panelrating", "Оцените сборку"]
               : ["Plan", "Откройте план тренировок"];
     const actions = [
+      ["Panelpriorities", "Мой план", r.priorities],
       ["Panelrating", "Прогноз", r.rating],
       ["Damage", "Урон", r.damage?.length],
       ["Risks", "Враги"],
@@ -5115,5 +5134,178 @@ const AICoach = (() => {
     swapOptions,
     comparePaths,
   });
+
+  function habits(raw, c) {
+    const same = (Array.isArray(raw) ? raw : [])
+      .map((t) => t?.data)
+      .filter(
+        (x) =>
+          validRecord(x) && !x.demo && x.hm === c.hm && x.result && x.stage > 0,
+      );
+    const runs = same.filter((x) => x.stage === c.stage);
+    const group = runs.length >= 3 ? runs : same;
+    const top = Sim.trees
+      .map((t) => {
+        const rows = group.filter((x) => x.skills.includes(t.source));
+        return {
+          id: t.source,
+          n: rows.length,
+          w: rows.filter((x) => x.result === 1).length,
+        };
+      })
+      .filter((x) => x.n >= 2)
+      .sort((a, b) => b.n - a.n || b.w - a.w)
+      .slice(0, 3);
+    return { runs, top, group };
+  }
+  function adviceStyle(raw, c) {
+    const { runs, top, group } = habits(raw, c);
+    const risk = recurring(runs)[0];
+    const text = [
+      `Этап ${c.stage} · ${runs.filter((x) => x.result === 1).length} побед из ${runs.length} сохранённых боёв с исходом.`,
+    ];
+    if (top.length)
+      text.push(
+        (runs.length >= 3
+          ? "Частый выбор на этапе"
+          : "Частый выбор в этом режиме") +
+          " · " +
+          top
+            .map((x) => spell(x.id) + " (" + x.w + "/" + x.n + " побед)")
+            .join(", ") +
+          ". Это связь, а не доказательство пользы.",
+      );
+    if (risk)
+      text.push(
+        `Цель тренировки · убрать повторяющийся риск «${risk.name}» (${risk.count} боёв).`,
+      );
+    else if (group.length < 3)
+      text.push("Сохраните три боя на одном этапе для сравнения привычек.");
+    else
+      text.push(
+        "Проверьте один новый вариант с той же экипировкой и сравните остаток HP.",
+      );
+    return text;
+  }
+  function objectiveSort(goal) {
+    return (a, b) =>
+      b.wins - a.wins ||
+      (goal === "tempo"
+        ? b.dps - a.dps
+        : goal === "hold"
+          ? b.control - a.control
+          : b.wall - a.wall) ||
+      Planner.compare(a, b);
+  }
+  async function priorities(r, c, check, goal, merge) {
+    const wallet = Planner.budget(r.read("wallet", {})),
+      daily = Planner.budget(r.read("daily", {}));
+    const text = adviceStyle(r.read("coachHistory", []), c);
+    const stock = { ...r.read("inventory", {}), ...r.stock };
+    const gems = Expedition.gemAdvice(c, stock, merge);
+    const name = (x) =>
+      r.gemName(Math.floor(x.id / 3), x.id % 3) + " · " + Sim.ranks[x.id % 3];
+    for (const g of gems.filter((x) => x.off && x.count).slice(0, 3))
+      text.push(
+        "Проверьте замену · " + name(g) + " · нет подходящей школы или навыка.",
+      );
+    for (const g of gems
+      .filter((x) => x.merge || (x.count && !x.off))
+      .slice(0, 6))
+      text.push(
+        name(g) +
+          " · " +
+          (g.count ? "оставить надетых " + g.count + ". " : "") +
+          (g.merge
+            ? "Из свободных возможны слияния · " + g.merge
+            : "Свободных для слияния недостаточно."),
+      );
+    const test = (build) => Planner.evaluate(build, 12);
+    const before = test(c),
+      all = [];
+    for (const o of Planner.offers(c, wallet)) {
+      if (!(await check(o.name))) return;
+      const wait = Expedition.waitDays(o.cost, wallet, daily);
+      all.push({ ...o, wait, result: test(o.build) });
+    }
+    const compare = objectiveSort(goal);
+    all.sort((a, b) => compare(a.result, b.result) || a.wait - b.wait);
+    const better = all.filter((x) => compare(x.result, before) < 0);
+    const best = better.find((x) => x.affordable),
+      later = better.find((x) => !x.affordable && Number.isFinite(x.wait)),
+      pupil = better.find((x) => x.cost.books);
+    const show = (x) =>
+      x.name +
+      " · " +
+      walletText(x.cost) +
+      " · " +
+      (x.affordable
+        ? "сейчас"
+        : Number.isFinite(x.wait)
+          ? "через " + x.wait + " дн."
+          : "не хватает · " + walletText(x.missing)) +
+      " · " +
+      score(x.result) +
+      " · DPS " +
+      Math.round(x.result.dps) +
+      " · контроль " +
+      Math.round(100 * x.result.control) +
+      "%";
+    text.push(
+      "Без покупок · " +
+        score(before) +
+        " · DPS " +
+        Math.round(before.dps) +
+        " · контроль " +
+        Math.round(100 * before.control) +
+        "%",
+    );
+    text.push(
+      best
+        ? "В бюджете · " + show(best)
+        : "Сохраните ресурсы. Явного улучшения в бюджете не найдено.",
+    );
+    if (later && (!best || compare(later.result, best.result) < 0))
+      text.push("Копить на · " + show(later));
+    if (pupil && pupil !== best && pupil !== later)
+      text.push("Приоритет книг · " + show(pupil));
+    return { text, goal, merge, build: best?.build };
+  }
+  stages.push({
+    render(r) {
+      analysisPanel(
+        r,
+        "priorities",
+        "Личный план развития",
+        "Сравниваем следующий шаг на 12 одинаковых боях. Сначала победы, при равенстве — ваша цель. Цены слияния задаются вручную. Инвентарь не изменяется.",
+        "Рассчитать приоритеты",
+        (c, check, panel) =>
+          priorities(
+            r,
+            c,
+            check,
+            panel.querySelector("select").value,
+            +panel.querySelector("[data-merge]").value,
+          ),
+        (x) =>
+          lines(x.text.map(r.esc)) +
+          (x.build
+            ? `<a href="#hero/${Planner.encode(x.build)}">Посмотреть вариант</a>`
+            : ""),
+        `<div class="fields"><label>Цель<select>${[
+          ["hp", "Прочность стены"],
+          ["hold", "Контроль"],
+          ["tempo", "Урон в секунду"],
+        ]
+          .map(
+            ([k, t]) =>
+              `<option value="${k}" ${r.priorities?.goal === k ? "selected" : ""}>${t}</option>`,
+          )
+          .join("")}</select></label>
+       <label>Копий на слияние<select data-merge>${[2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<option ${i === (r.priorities?.merge || 5) ? "selected" : ""}>${i}</option>`).join("")}</select></label></div><p><a href="#advisor">Мой бюджет</a> · <a href="#inventory">Самоцветы</a></p>`,
+      );
+    },
+  });
+  Object.assign(api, { habits, adviceStyle, priorities });
   return api;
 })();

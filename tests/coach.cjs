@@ -525,3 +525,30 @@ assert.equal(A.matchesDigits("55", new Uint8Array(64), 8), true);
     "Оглушение · 1",
   );
 }
+
+{
+  const row = {
+    data: {
+      hm: false,
+      stage: 10,
+      hp: 30,
+      drop: 9,
+      len: 10,
+      skills: [10],
+      risks: [],
+      path: [],
+      result: 1,
+    },
+  };
+  const h = A.habits(
+    [
+      row,
+      row,
+      { data: { ...row.data, demo: true } },
+      { data: { ...row.data, hm: true } },
+    ],
+    Sim.config({ stage: 10 }),
+  );
+  assert.deepEqual(h.top, [{ id: 10, n: 2, w: 2 }]);
+  assert.equal(h.runs.length, 2);
+}

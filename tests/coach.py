@@ -233,6 +233,10 @@ with sync_playwright() as pw:
     expect(page.locator("#aiPanelkit [data-out]")).to_contain_text("/12")
     assert not errors,errors
 
+    page.click("#aiPanelpriorities summary")
+    page.select_option("#aiPanelpriorities select","hold")
+    page.click("#aiPanelpriorities [data-run]")
+    expect(page.locator("#aiPanelpriorities [data-out]")).to_contain_text("Без покупок",timeout=30000)
     page.click("#aiPanelpurchases summary")
     page.click("#aiPanelpurchases [data-run]")
     expect(page.locator("#aiPanelpurchases [data-out]")).to_contain_text("покуп")
