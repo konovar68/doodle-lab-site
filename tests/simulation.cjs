@@ -616,3 +616,11 @@ for (const spatial of [false, true]) {
   assert.equal(r.history.at(-1).wallLoss, r.wallLoss);
   assert(r.frames.some((f) => f.mobs.some((m) => m.effects.length > 0)));
 }
+const measured = Plan.evaluate(Sim.config(c), 1);
+assert.equal(measured.dps, (10 * battle.damage) / battle.tick);
+assert.equal(measured.control, battle.controlledTicks / battle.activeTicks);
+assert.deepEqual(
+  journey.clean({ schema: 1, name: "А", c: scanned, allowed: [10, 99, 10] })
+    .allowed,
+  [10],
+);

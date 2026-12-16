@@ -30,6 +30,9 @@ const Journey = (() => {
     );
     return {
       schema: 1,
+      allowed: Array.isArray(p.allowed)
+        ? Sim.trees.map((t) => t.source).filter((i) => p.allowed.includes(i))
+        : null,
       name: p.name.trim().slice(0, 40),
       c: Sim.config(p.c),
       wallet: Planner.budget(p.wallet),
@@ -60,6 +63,7 @@ const Journey = (() => {
         inventory: read("inventory", {}),
         wallet: read("wallet", {}),
         paths: read("paths", []),
+        allowed: read("allowed", null),
       });
     const header = `<h1>Профили магов</h1><p>Профиль хранит настройки боя, снаряжение, запас камней, пути учеников и бюджет на этом устройстве. После изменений сохраните новый снимок.</p>
  <div class="tokens"><a href="#hero">Вещи и стена</a><a href="#pupils">Ученики</a><a href="#scan">Со скриншота</a><a href="#inventory">Камни</a><a href="#advisor">Бюджет</a></div>`;
@@ -124,7 +128,7 @@ const Journey = (() => {
       );
     function apply(p) {
       const prev = snapshot("До загрузки", c);
-      const keys = ["inventory", "wallet", "paths"];
+      const keys = ["inventory", "wallet", "paths", "allowed"];
       if (
         !save("lastPerson", prev) ||
         !keys.every((k) => save(k, p[k])) ||

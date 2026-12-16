@@ -36,6 +36,9 @@ const Planner = (() => {
   }
 
   function evaluate(build, count = 3, options) {
+    let damage = 0,
+      active = 0,
+      held = 0;
     let wins = 0,
       wall = 0,
       kills = 0,
@@ -48,6 +51,9 @@ const Planner = (() => {
         },
         options,
       );
+      damage += r.damage;
+      active += r.activeTicks;
+      held += r.controlledTicks;
       wins += +r.won;
       wall += r.wall / r.maxWall;
       kills += r.kills;
@@ -56,6 +62,8 @@ const Planner = (() => {
     return {
       build,
       wins,
+      dps: (10 * damage) / Math.max(1, ticks),
+      control: held / Math.max(1, active),
       wall: wall / count,
       kills: kills / count,
       ticks: ticks / count,
@@ -1160,6 +1168,7 @@ const Planner = (() => {
     }
   }
   return {
+    units,
     monsters,
     trialInfo,
     conflicts,
