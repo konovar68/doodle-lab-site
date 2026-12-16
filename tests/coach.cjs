@@ -228,3 +228,23 @@ assert.deepEqual(
   [10, 13],
 );
 assert.ok(A.enemyRisk(6, Sim.config()).effects.includes("оглушение"));
+
+{
+  const row = A.moments({
+    start: 6,
+    len: 7,
+    offers: [],
+    notes: [],
+    diagnosis: {},
+    summary: {
+      rows: [{ at: 7, drop: 20 }],
+      clean: [
+        [6, 95],
+        [7, 75],
+      ],
+      step: 1,
+    },
+  })[0];
+  assert.equal(row.from, 6);
+  assert.equal(row.to, 9);
+}

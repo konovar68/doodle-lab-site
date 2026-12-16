@@ -2234,7 +2234,7 @@ body:has(.startPanel) .quickbar{display:none}
 #aiHealthEdit input {max-width:120px}
 #aiQuality {background:var(--tint);padding:10px 14px;border-radius:12px;margin:10px 0;color:var(--text)}
 #aiQuality:empty {display:none}
-#aiClip[hidden] + #aiEditor > details:first-child {display:none}
+#aiClip[hidden] ~ #aiEditor > details:first-child {display:none}
 #aiState {scroll-margin-top:12px}
 #aiSaved:empty {display:none}
 #aiExample small {background:transparent}

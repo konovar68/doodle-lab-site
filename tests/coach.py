@@ -26,6 +26,10 @@ with sync_playwright() as pw:
     page.click("#aiCards [data-ok]")
     assert "Взрыв плазмы" in page.inner_text("#aiCards")
 
+    if page.locator("#aiMoments [data-clip]").count():
+        page.locator("#aiMoments [data-clip]").first.click()
+        expect(page.locator("#aiReplayStatus a")).to_be_visible(timeout=12000)
+        assert page.evaluate("fetch(document.querySelector('#aiReplayStatus a').href).then(r=>r.blob()).then(x=>x.size)")>100
     page.click("#aiEditor summary")
     page.wait_for_function("document.querySelector('#aiPlayer').readyState>=2 && !document.querySelector('#aiPlayer').seeking")
     page.click("#aiSnap")

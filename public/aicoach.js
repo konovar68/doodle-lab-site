@@ -438,6 +438,7 @@ const AICoach = (() => {
           if (signal.aborted) return;
         }
         run.render = () => {
+          run.cancelClip?.();
           run.c = env.c;
           run.imported = env.imported;
           run.points = measurements(original, run.edits);
@@ -2003,7 +2004,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 45.0 · " + title,
+      "Doodle AI Coach 46.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2029,6 +2030,7 @@ const AICoach = (() => {
         ? ["Приблизительный прогноз симулятора", ...simulationText(r.trial)]
         : ["Сравнение замен не запускалось."]),
       "",
+      ...moments(r).map((x) => stamp(x.at) + " · " + x.text),
       "События · время записи",
       ...r.events.map((e) => stamp(e.at) + " · " + e.text + " · " + e.source),
       "Оценки по видео могут быть неточны. Время, противника и порядок карт стоит проверить вручную.",
@@ -2089,7 +2091,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 45.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 46.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2109,7 +2111,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-45.0.txt",
+            "Doodle-Coach-46.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -2487,6 +2489,172 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { enemyRisk });
+
+  function moments(r) {
+    const rows = [],
+      {
+        start,
+        len,
+        summary: { clean, rows: losses, step },
+        diagnosis: d,
+      } = r;
+    const add = (at, text) =>
+      rows.push({
+        at,
+        text,
+        from: Math.max(start, at - 4),
+        to: Math.min(start + len, at + 2),
+      });
+    for (const peak of losses.slice(0, 3)) {
+      const prev = clean.filter(([t]) => t < peak.at).at(-1);
+      const gap = prev && peak.at - prev[0] > Math.max(1.5, step * 1.6);
+      const close = r.notes.find(
+        (n) =>
+          n.foe &&
+          n.at >= peak.at - 3 &&
+          n.at <= peak.at &&
+          (n.y + n.side / 2) / n.h > 0.65,
+      );
+      add(
+        peak.at,
+        "−" +
+          peak.drop +
+          " п. п. HP" +
+          (peak.wave ? " · волна " + peak.wave : "") +
+          ". " +
+          (gap
+            ? "Пропуск замеров. Проверьте шкалу."
+            : close
+              ? Sim.monsters[close.foe - 1][0] +
+                " у стены по отметке. Проверьте контроль."
+              : "Проверьте, откуда пришёл урон."),
+      );
+    }
+    const past = [];
+    for (const o of r.offers.filter((o) => o.confirmed)) {
+      if (o.at < start || o.at > start + len) continue;
+      past.push(o);
+      const id = parseInt(o.key.replace(/^s/, ""), 10);
+      const foes = d.threats.filter((x) => x.bad.includes(id));
+      const problems = confirmed(
+        { ...d.config, normalOnly: r.mode === 1 },
+        past,
+      ).problems;
+      if (foes.length)
+        add(
+          o.at,
+          label(o.key) +
+            " · возможная потеря урона против цели «" +
+            Sim.monsters[foes[0].id - 1][0] +
+            "». Проверьте другие карты.",
+        );
+      else if (
+        problems.length > confirmed(d.config, past.slice(0, -1)).problems.length
+      )
+        add(o.at, "Сверьте выбор · " + problems.at(-1));
+    }
+    return rows.slice(0, 8).sort((a, b) => a.at - b.at);
+  }
+  async function replay(r, item, save) {
+    r.cancelClip?.();
+    const { v, $, signal } = r,
+      slot = $("ReplayStatus");
+    let timer,
+      url,
+      rec,
+      stream,
+      stopped = false,
+      frame;
+    const cancel = () => {
+      stopped = true;
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      v.pause();
+      if (rec?.state === "recording") rec.stop();
+      stream?.getTracks().forEach((x) => x.stop());
+      if (url) URL.revokeObjectURL(url);
+      signal.removeEventListener("abort", cancel);
+      slot.textContent = "";
+    };
+    signal.addEventListener("abort", cancel, { once: true });
+    r.cancelClip = cancel;
+    try {
+      v.pause();
+      await seek(v, item.from, signal);
+      if (stopped) return;
+      if (save) {
+        const canvas = document.createElement("canvas");
+        canvas.width = r.w;
+        canvas.height = r.h;
+        const ctx = canvas.getContext("2d");
+        const paint = () => {
+          ctx.drawImage(v, 0, 0, r.w, r.h);
+          frame = requestAnimationFrame(paint);
+        };
+        paint();
+        stream = canvas.captureStream(24);
+        rec = new MediaRecorder(stream, { mimeType: "video/webm" });
+        const chunks = [];
+        rec.ondataavailable = (e) => chunks.push(e.data);
+        rec.onstop = () => {
+          if (stopped) return;
+          url = URL.createObjectURL(new Blob(chunks, { type: "video/webm" }));
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "moment-" + Math.round(item.at) + ".webm";
+          link.textContent = "Скачать клип без звука";
+          slot.replaceChildren(link);
+        };
+        rec.start();
+      }
+      slot.textContent = save
+        ? "Записываю фрагмент…"
+        : "Повтор · " + stamp(item.from) + "–" + stamp(item.to);
+      if (!save) v.scrollIntoView({ block: "center" });
+      await v.play();
+      const check = () => {
+        if (stopped) return;
+        if (
+          !v.paused &&
+          v.currentTime >= item.from - 0.1 &&
+          v.currentTime < item.to
+        ) {
+          timer = setTimeout(check, 40);
+          return;
+        }
+        v.pause();
+        cancelAnimationFrame(frame);
+        if (rec?.state === "recording") rec.stop();
+        stream?.getTracks().forEach((x) => x.stop());
+        slot.textContent = "";
+      };
+      check();
+    } catch {
+      cancel();
+      slot.textContent = "Повтор недоступен. Перейдите к кадру вручную.";
+    }
+  }
+  stages.push({
+    render(r) {
+      const items = moments(r);
+      if (!items.length) return;
+      const save =
+        !offline() &&
+        globalThis.MediaRecorder?.isTypeSupported?.("video/webm") &&
+        HTMLCanvasElement.prototype.captureStream;
+      r.$("Review").insertAdjacentHTML(
+        "afterend",
+        `<section class="sheet" id="aiMoments"><h2>Ключевые моменты</h2><small>Проверьте гипотезы на записи. Совпадение по времени не доказывает причину.</small>
+      ${items.map((x, i) => `<p><button data-seek="${x.at}">${stamp(x.at)}</button> ${x.text}</p><button data-play="${i}">Повтор</button>${save ? `<button data-clip="${i}">Создать клип</button>` : ""}`).join("")}<p id="aiReplayStatus" role="status"></p></section>`,
+      );
+      r.$("Moments").onclick = (e) => {
+        const { clip, play } = e.target.dataset;
+        if ((clip ?? play) != null)
+          replay(r, items[clip ?? play], clip != null);
+      };
+    },
+  });
+  Object.assign(api, { moments });
   // MORE
   return api;
 })();
