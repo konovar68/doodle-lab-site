@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const Sim = Function(
-  ["catalog", "simulation"]
+  ["catalog", "gemdata", "simulation"]
     .map((x) => fs.readFileSync("public/" + x + ".js", "utf8"))
     .join("\n") + "\nreturn Sim;",
 )();
@@ -86,4 +86,82 @@ assert.throws(() => Sim.fit(records.slice(0, 2)));
 assert.throws(() => Sim.records([records[0], records[0]]));
 assert.throws(() =>
   Sim.fit([...records.slice(0, 2), { ...records[2], version: "other" }]),
+);
+// Stable gear IDs for pre-5.1 build links, and exact table positions.
+const book = Function(
+  ["catalog", "gemdata"]
+    .map((x) => fs.readFileSync("public/" + x + ".js", "utf8"))
+    .join("\n") + ";return GemBook",
+)();
+assert.deepEqual(
+  book.rows.map((g) => g.id),
+  Array.from({ length: 99 }, (_, i) => i + 1),
+);
+assert.deepEqual(
+  book.items.slice(1, 23).map((g) => g.id),
+  [
+    2, 14, 7, 8, 9, 10, 17, 18, 24, 16, 31, 48, 49, 40, 21, 15, 3, 4, 5, 6, 19,
+    20,
+  ],
+);
+assert.equal(book.items.length, 38);
+for (const g of book.rows) {
+  assert.equal(g.values.length, 3);
+  assert(
+    g.detail &&
+      g.source &&
+      g.name &&
+      g.source.includes(g.id <= 66 ? "ksp1jvr" : "ksp1kl5"),
+  );
+  assert(!g.parts || g.parts.every((i) => book.slots[i]));
+  if (!g.key) continue;
+  const id = book.items.indexOf(g);
+  for (let s = 0; s < 6; s++)
+    for (let r = 0; r < 3; r++) {
+      const config = Sim.config({
+        ...c,
+        gear: book.slots.map((_, k) => (k === s ? { gem: id, rank: r } : null)),
+      });
+      const allowed = (!g.parts || g.parts.includes(s)) && g.values[r] !== null;
+      assert.equal(config.gear[s].gem, allowed ? id : 0);
+      if (allowed) assert(Number.isFinite(Sim.bonuses(config)[g.key]));
+    }
+}
+const wear = (row, slot, rank = 2, skills = c.skills) =>
+  Sim.config({
+    ...c,
+    skills,
+    gear: book.slots.map((_, i) =>
+      slot === i
+        ? { rank, gem: book.items.findIndex((g) => g?.id === row) }
+        : null,
+    ),
+  });
+assert.equal(book.value(book.rows[75], 0), "—");
+assert.equal(book.value(book.rows[39], 2), "+1400 HP / −14");
+assert.equal(Sim.gemTargets(1, Sim.bonuses(wear(84, 1))), 6);
+assert.equal(Sim.gemTargets(2, Sim.bonuses(wear(91, 1))), 5);
+assert.equal(
+  Sim.cooldown({ i: 12, cooldown: 20 }, Sim.bonuses(wear(99, 1))),
+  16,
+);
+assert.equal(
+  Sim.cooldown({ i: 11, cooldown: 20 }, Sim.bonuses(wear(99, 1))),
+  20,
+);
+assert.equal(Sim.bonuses(wear(32, 2)).learn, 54);
+assert.deepEqual(Sim.gemControl(13, Sim.bonuses(wear(81, 2))), [
+  "FREEZE",
+  20,
+  30,
+  true,
+]);
+const pulse = wear(71, 2, 2, [11]);
+assert(Sim.run(pulse).stats[11].control > 0);
+assert.deepEqual(Sim.run(pulse), Sim.run(pulse));
+assert(
+  Sim.run(wear(84, 1, 2, [1])).kills > Sim.run({ ...c, skills: [1] }).kills,
+);
+console.log(
+  "Gem catalogue, slot restrictions, rank gaps and combat effects passed",
 );

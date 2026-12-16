@@ -56,7 +56,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 5.0</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 5.1</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -314,14 +314,16 @@ const Lab = (() => {
           `<details ${openSlots.has(i) ? "open" : ""} data-slot="${i}"><summary>${Sim.slots[i]} · ${level} &nbsp; ${gem ? esc(gemName(gem, rank)) : "＋"}</summary><div class="fields">${num("gear." + i + ".level", "Уровень", 0, 100, level)}${select(
             "gear." + i + ".rank",
             "Редкость",
-            Sim.ranks.map((v, k) => [k, v]),
+            Sim.ranks
+              .map((v, k) => [k, v])
+              .filter(([k]) => GemBook.available(gem, i, k)),
             rank,
           )}</div>${select(
             "gear." + i + ".gem",
             "Камень",
             Sim.gems
               .map((g, k) => [k, gemName(k, rank)])
-              .filter(([k]) => !Sim.gems[k][3] || Sim.gems[k][3].includes(i)),
+              .filter(([k]) => GemBook.available(k, i, rank)),
             gem,
           )}</details>`,
       )
@@ -435,15 +437,8 @@ const Lab = (() => {
   }
   let openSlots = new Set();
   function gemName(k, r) {
-    const [name, key, values, , unit] = Sim.gems[k];
-    return k
-      ? name +
-          " " +
-          (values[r] > 0 ? "+" : "") +
-          values[r] +
-          (unit || "%") +
-          (key === "hp" ? " / −" + values[r] / 100 : "")
-      : name;
+    const g = GemBook.items[k];
+    return g ? g.name + " " + GemBook.value(g, r) : "Пусто";
   }
   function variants() {
     const items = [["Текущий", c]];
@@ -670,45 +665,251 @@ const Lab = (() => {
         .join("")
     );
   }
-  function gems() {
-    shell(
-      "hero",
-      `<section class="sheet"><div class="sub"><h2>Самоцветы · ${Sim.gems.length - 1}</h2><a href="#hero">Экипировка →</a></div>
-    <p>Подборка по <a href="https://www.reddit.com/r/Doodle_Magic/comments/1b2plzg/comment/ksp1jvr/">таблице сообщества от 29.02.2024 ↗</a>. Версия игры неизвестна. Шанс обхода применяется только к положительному сопротивлению типа. Сложение эффектов и связь со школами экспериментальные.</p>
-    <div class="fields">${select("slot", "Предмет", [[-1, "Все"], ...Sim.slots.map((s, i) => [i, s])], -1)}${select(
-      "rank",
-      "Редкость",
-      Sim.ranks.map((v, i) => [i, v]),
-      0,
-    )}</div>
-    <div id="gemlist"></div></section>`,
+  function gems(key) {
+    const { rows, items, slots, ranks, pages, value, available } = GemBook;
+    const groups = [...new Set(rows.map((g) => g.group))];
+    const slotOptions = slots.map((x, i) => [i, x]),
+      rankOptions = ranks.map((x, i) => [i, x]);
+    const singles = rows.filter((g) => String(g.id) === key);
+    const saved = read("gemFavorites", []),
+      favorites = new Set(Array.isArray(saved) ? saved : []);
+    const query = (field) =>
+      main.querySelector('[data-option="' + field + '"]');
+    const slot = () => +query("slot").value,
+      rank = () => +query("rank").value;
+    const normalize = (s) => s.toLowerCase().replaceAll("ё", "е").trim();
+    const indexed = rows.map((g) =>
+      normalize(
+        [
+          g.name,
+          g.detail,
+          g.group,
+          g.skill ? tree(g.skill).ru + " " + tree(g.skill).en : "",
+          g.key || "",
+        ].join(" "),
+      ),
     );
-    function update() {
-      const slot = +$("[data-option=slot]").value,
-        rank = +$("[data-option=rank]").value;
-      $("#gemlist").innerHTML = Sim.gems
-        .map((g, i) =>
-          !i || (slot >= 0 && g[3] && !g[3].includes(slot))
-            ? ""
-            : `<div class="stat"><div><b>${gemName(i, rank)}</b><small>${g[3] ? g[3].map((k) => Sim.slots[k]).join(" · ") : "Все предметы"}</small></div>${slot < 0 ? "" : btn("equip" + i, "Надеть")}</div>`,
-        )
-        .join("");
-      each(
-        "[data-act^=equip]",
-        (e) =>
-          (e.onclick = () => {
-            change({
-              gear: c.gear.map((v, i) =>
-                i === slot ? { ...v, gem: +e.dataset.act.slice(5), rank } : v,
-              ),
-            });
-            openSlots = new Set([slot]);
-            location.hash = "hero";
-          }),
-      );
+    main.innerHTML = `<section class="studio jewel">
+      <div class="jewelHead"><div><h1>Самоцветы</h1><p>${rows.length} свойств · ${items.length - 1} в симуляторе</p></div><a href="#hero">Мой герой →</a></div>
+      <section class="sheet jewelTools">
+      <div class="jewelSearch">${icon("search", 21)}<input type="search" aria-label="Поиск самоцветов" placeholder="Название, навык или №" id="gemQuery" value="${singles.length ? "№" + singles[0].id : ""}"></div>
+      <div class="fields">${select("slot", "Предмет", [[-1, "Все"], ...slotOptions], -1)}${select("rank", "Редкость", rankOptions, 0)}${select("group", "Раздел", [[-1, "Все"], ...groups.map((x, i) => [i, x])], -1)}${select(
+        "bySpell",
+        "Навык",
+        [
+          [-1, "Все"],
+          ...Sim.trees
+            .slice(0, 15)
+            .filter((t) => rows.some((g) => g.skill === t.source))
+            .map((t) => [t.source, t.ru]),
+        ],
+        -1,
+      )}</div>
+      <div class="jewelBtns"><button data-toggle="usable" aria-pressed="false">Для боя</button><button data-toggle="favorite" aria-pressed="false">${icon("bookmark", 16)} Избранное</button>${btn("resetGems", "Сбросить")}</div>
+      <small>Выберите предмет, чтобы примерить камень. Прочерк означает, что в таблице нет значения.</small>
+      <details><summary>Источники и правила расчёта</summary>
+      <p>Таблицы игроков от 29.02.2024 · <a href="${pages[0]}">№ 1–66 ↗</a> и <a href="${pages[1]}">№ 67–99 ↗</a>. Версия игры неизвестна. Номера относятся к строкам таблиц.</p>
+      <p>В лаборатории на каждом предмете одна ячейка. Одинаковые бонусы суммируются. Для разных усилений урона доступен выбор в разделе <a href="#calibrate">«Сверка»</a>. Например, при +20% и +30% удар в 100 единиц даст 150 или 156. Шансы контроля проверяются на каждом попадании с уроном. Эти правила экспериментальные.</p></details></section>
+      <section id="tryGem" class="sheet" hidden></section>
+      <div class="jewelLine"><b id="foundGems" role="status"></b><a href="#hero">К экипировке →</a></div>
+      <div id="gemlist"></div></section>`;
+    const list = $("#gemlist"),
+      preview = $("#tryGem");
+    const pressed = (key) =>
+      $("[data-toggle=" + key + "]").getAttribute("aria-pressed") === "true";
+    function cardHtml(g) {
+      const k = items.indexOf(g),
+        usable = k > 0 && g.values[rank()] != null;
+      return `<article class="sheet gemCard" data-row="${g.id}"><div class="gemTop"><span class="gemArt tone${groups.indexOf(g.group)}">${g.skill ? drawing(g.skill) : icon(g.group === "Стена" ? "enemies" : g.group === "Стартовые" ? "atlas" : "gems", 28)}</span>
+      <div><small>№ ${g.id} · ${g.skill ? `<a href="#skill/${g.skill}">${tree(g.skill).ru}</a>` : g.group}</small><h2><a href="#gems/${g.id}">${g.name}</a></h2></div>
+      <button data-star="${g.id}" aria-pressed="${favorites.has(g.id)}" aria-label="В избранное · ${g.name}">${icon("bookmark", 20)}</button></div>
+      <p>${g.detail}</p><small class="gemSlots">${g.parts ? g.parts.map((i) => slots[i]).join(" · ") : "Все предметы"}</small>
+      <div class="rarities">${ranks.map((name, i) => `<div class="r${i} ${rank() === i ? "focusRank" : ""}"><span>${name}</span><b>${value(g, i)}</b></div>`).join("")}</div>
+      <div class="jewelBtns"><a href="${g.source}" title="Открыть источник">${usable ? "В модели" : k > 0 ? "Нет значения" : "Справочно"} ↗</a>
+      ${slot() >= 0 && usable ? btn("try" + k, "Примерить") + btn("equip" + k, "Надеть", "btn") : ""}</div></article>`;
     }
-    each("[data-option]", (el) => (el.onchange = update));
-    update();
+    function render() {
+      const term = normalize($("#gemQuery").value),
+        id = term.match(/^№?\s*(\d+)$/)?.[1];
+      const group = groups[+query("group").value],
+        skill = +query("bySpell").value;
+      const found = rows.filter(
+        (g, i) =>
+          (id ? g.id === +id : indexed[i].includes(term)) &&
+          (!group || g.group === group) &&
+          (skill < 0 || skill === g.skill) &&
+          (!pressed("favorite") || favorites.has(g.id)) &&
+          (slot() < 0 || !g.parts || g.parts.includes(slot())) &&
+          (!pressed("usable") || (g.key && g.values[rank()] != null)),
+      );
+      $("#foundGems").textContent = "Найдено · " + found.length;
+      list.innerHTML =
+        found.map(cardHtml).join("") ||
+        '<p class="sheet">Совпадений нет. Измените фильтры или сбросьте поиск.</p>';
+    }
+    function equip(k, r) {
+      if (slot() < 0 || !available(k, slot(), r)) return;
+      change({
+        gear: c.gear.map((item, i) =>
+          i === slot() ? { ...item, gem: k, rank: r } : item,
+        ),
+      });
+      openSlots = new Set([slot()]);
+      location.hash = "hero";
+    }
+    function closeTest() {
+      dispose();
+      preview.hidden = true;
+      preview.innerHTML = "";
+    }
+    function tryGem(k, r) {
+      closeTest();
+      const s = slot(),
+        item = c.gear[s];
+      const candidates = [
+        { gem: item.gem, rank: item.rank },
+        { gem: k, rank: r },
+      ];
+      preview.hidden = false;
+      preview.innerHTML = `<div class="sub"><h2>Примерка · ${slots[s]}</h2>${btn("hideTry", "Закрыть")}</div>
+      <small>А — текущий камень, Б — выбранная замена. Можно изменить оба варианта.</small>
+      ${candidates
+        .map(
+          ({ gem, rank }, i) =>
+            `<div class="fields">${select(
+              "k" + i,
+              (i ? "Б" : "А") + " · Свойство",
+              items
+                .map((g, j) => [j, g ? g.name : "Пусто"])
+                .filter(([j]) => available(j, s, rank)),
+              gem,
+            )}${select("r" + i, "Редкость", rankOptions, rank)}</div>`,
+        )
+        .join("")}
+      <p>Этап ${c.stage} · ${c.hm ? "ХМ" : "обычный"} · ${c.waves} волн · ${c.skills.map((i) => tree(i).ru).join(" + ")}</p>
+      <div class="jewelBtns">${btn("startTry", "Сравнить · 50 боёв", "btn")}${btn("applyTry", "Надеть Б")}</div>
+      <div id="pairResult" role="status"></div><small>Одинаковые 50 сценариев для каждого варианта. Автовыбор первой карты. Расчёт относится только к модели.</small>`;
+      const result = $("#pairResult"),
+        start = $("[data-act=startTry]");
+      const settings = (i) => ({
+        gem: +query("k" + i).value,
+        rank: +query("r" + i).value,
+      });
+      $("[data-act=hideTry]").onclick = closeTest;
+      $("[data-act=applyTry]").onclick = () =>
+        equip(settings(1).gem, settings(1).rank);
+      for (const i of [0, 1]) {
+        query("r" + i).onchange = () => {
+          const { gem, rank } = settings(i),
+            valid = available(gem, s, rank);
+          query("k" + i).innerHTML = items
+            .map((g, j) =>
+              available(j, s, rank)
+                ? `<option value="${j}">${g ? g.name : "Пусто"}</option>`
+                : "",
+            )
+            .join("");
+          query("k" + i).value = valid ? gem : 0;
+          result.textContent = valid
+            ? ""
+            : "Для этой редкости нет значения. Выберите другой камень.";
+        };
+        query("k" + i).onchange = () => (result.textContent = "");
+      }
+      start.onclick = () => {
+        const configs = [0, 1].map((i) => ({
+          ...c,
+          gear: c.gear.map((v, j) => (j === s ? { ...v, ...settings(i) } : v)),
+        }));
+        const totals = configs.map(() => [0, 0, 0, 0, 0]);
+        let n = 0,
+          task;
+        function lock(v) {
+          start.disabled = v;
+          each("#tryGem select", (el) => (el.disabled = v));
+        }
+        lock(true);
+        stop = () => {
+          clearTimeout(task);
+          lock(false);
+        };
+        function batch() {
+          const before = performance.now();
+          do {
+            const seed = 1 + ((c.seed - 1 + n) % 99999999);
+            configs.forEach((v, i) => {
+              const r = Sim.run({ ...v, seed });
+              [Number(r.won), r.wall, r.kills, r.escaped, r.tick / 10].forEach(
+                (value, k) => (totals[i][k] += value),
+              );
+            });
+            n++;
+          } while (n < 50 && performance.now() - before < 20);
+          result.textContent = n + " / 50 пар";
+          if (n < 50) {
+            task = setTimeout(batch, 4);
+            return;
+          }
+          lock(false);
+          const format = (x, i) => (i ? (x / 50).toFixed(1) : String(x));
+          result.innerHTML = `<div class="scroll"><table><thead><tr><th>За серию</th><th>А</th><th>Б</th><th>Б − А</th></tr></thead><tbody>${[
+            "Победы",
+            "Среднее HP стены",
+            "Убийства",
+            "Прорывы",
+            "Время, с",
+          ]
+            .map((label, i) => {
+              const a = totals[0][i],
+                b = totals[1][i],
+                d = +(Number(format(b, i)) - Number(format(a, i))).toFixed(1);
+              return `<tr><td>${label}</td><td>${format(a, i)}</td><td>${format(b, i)}</td><td>${d > 0 ? "+" : ""}${d}</td></tr>`;
+            })
+            .join(
+              "",
+            )}</tbody></table></div><p>${totals[0].every((v, i) => v === totals[1][i]) ? "Показатели совпали. Проверьте, есть ли нужный навык и выполняются ли условия эффекта." : "Победы указаны из 50, остальные показатели усреднены."}</p>`;
+        }
+        batch();
+      };
+      preview.scrollIntoView({ block: "start" });
+    }
+    list.onclick = (e) => {
+      const button = e.target.closest("button");
+      if (!button) return;
+      if (button.dataset.star) {
+        const id = +button.dataset.star;
+        favorites.has(id) ? favorites.delete(id) : favorites.add(id);
+        save("gemFavorites", [...favorites]);
+        button.setAttribute("aria-pressed", favorites.has(id));
+        if (pressed("favorite")) render();
+        return;
+      }
+      const a = button.dataset.act;
+      if (a?.startsWith("equip")) equip(+a.slice(5), rank());
+      if (a?.startsWith("try")) tryGem(+a.slice(3), rank());
+    };
+    each(
+      ".jewelTools select",
+      (el) =>
+        (el.onchange = () => {
+          closeTest();
+          render();
+        }),
+    );
+    each(
+      "[data-toggle]",
+      (el) =>
+        (el.onclick = () => {
+          el.setAttribute("aria-pressed", !pressed(el.dataset.toggle));
+          render();
+        }),
+    );
+    $("#gemQuery").oninput = render;
+    $("[data-act=resetGems]").onclick = () => {
+      if (key) location.hash = "gems";
+      else gems();
+    };
+    render();
   }
   function enemies() {
     const schoolNames = {

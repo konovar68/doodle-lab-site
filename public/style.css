@@ -1569,3 +1569,329 @@ footer > div + div {
 .studio [hidden] {
   display: none;
 }
+/* Gem library */
+.jewelHead,
+.gemTop,
+.jewelLine,
+.jewelBtns,
+.jewelSearch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.jewelHead,
+.jewelLine {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.jewelHead p {
+  color: var(--gray);
+  font-size: 14px;
+}
+.jewelHead a,
+.jewelLine a {
+  color: var(--purple);
+  font-size: 14px;
+  font-weight: 800;
+}
+.jewelHead a {
+  flex-shrink: 0;
+}
+.jewelSearch {
+  color: var(--gray);
+  padding: 4px 14px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+.jewelSearch:focus-within {
+  outline: 2px solid var(--purple);
+}
+.studio .jewelSearch input[type="search"] {
+  border: 0;
+  outline: 0;
+  margin: 0;
+  padding: 10px 0;
+}
+.studio .jewelTools .fields {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 12px;
+}
+.studio .jewelBtns {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.studio .jewelBtns button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 11px;
+  font-size: 13px;
+}
+.jewelBtns button[aria-pressed="true"] {
+  color: white;
+  background: #6643dc;
+}
+.jewelBtns button[aria-pressed="true"] svg,
+.gemTop button[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.jewelTools details {
+  font-size: 14px;
+  color: var(--gray);
+}
+#gemlist {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.studio .gemCard {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+}
+.gemTop > div {
+  flex: 1;
+  min-width: 0;
+}
+.studio .gemTop h2 {
+  font-size: 17px;
+  line-height: 1.3;
+}
+.studio .gemTop h2 a {
+  color: var(--text);
+}
+.studio .gemTop button {
+  align-self: flex-start;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+}
+.studio .gemTop button[aria-pressed="false"] {
+  background: transparent;
+  color: var(--gray);
+}
+.studio .gemTop small {
+  display: block;
+  color: var(--gray);
+  margin: 0 0 3px;
+  font-size: 12px;
+}
+.gemArt {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  background: #ede8ff;
+  color: #7250d3;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+}
+.gemArt .spell {
+  width: 40px;
+  height: 40px;
+}
+.gemArt.tone1 {
+  background: #ffead1;
+  color: #ad5310;
+}
+.gemArt.tone2 {
+  background: #dfeafe;
+  color: #3c57c7;
+}
+.gemArt.tone3 {
+  background: #d3f6ee;
+  color: #10796c;
+}
+.studio .gemCard p {
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 0;
+}
+.studio .gemCard .gemSlots {
+  margin-top: auto;
+  color: var(--gray);
+  font-size: 13px;
+}
+.rarities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+.rarities > div {
+  padding: 9px 2px;
+  background: #fff2d6;
+  color: #894f01;
+  border-radius: 9px;
+  text-align: center;
+  min-width: 0;
+}
+.rarities .r1 {
+  background: #ffe5ee;
+  color: #a52a58;
+}
+.rarities .r2 {
+  background: #e5f7f1;
+  color: #076951;
+}
+.rarities span,
+.rarities b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.rarities span {
+  font-size: 11px;
+  font-weight: 650;
+}
+.rarities b {
+  font-size: 14px;
+  margin-top: 3px;
+}
+.rarities .focusRank {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.night .rarities .r0 {
+  background: #4a361d;
+  color: #ffd69e;
+}
+.night .rarities .r1 {
+  background: #4d2844;
+  color: #ffb5ce;
+}
+.night .rarities .r2 {
+  background: #1b4440;
+  color: #90f3d9;
+}
+.studio .jewelBtns a {
+  font-size: 12px;
+  margin-right: auto;
+}
+#tryGem {
+  scroll-margin: 20px;
+  border: 2px solid var(--purple);
+}
+#tryGem .fields {
+  margin-top: 10px;
+}
+#tryGem .jewelBtns {
+  margin: 14px 0;
+}
+#pairResult table {
+  min-width: 0;
+  width: 100%;
+  margin-bottom: 12px;
+}
+#pairResult td,
+#pairResult th {
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  padding: 8px 6px;
+}
+#tryGem .sub {
+  gap: 8px;
+}
+@media (max-width: 1100px) {
+  #gemlist {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 770px) {
+  .studio .jewelTools .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #gemlist {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 410px) {
+  .studio .gemCard {
+    padding: 13px;
+  }
+  .studio .jewelBtns button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .rarities span {
+    font-size: 10px;
+  }
+  .jewelHead p {
+    font-size: 12px;
+  }
+  .jewelHead {
+    gap: 4px;
+  }
+  .jewelHead a {
+    font-size: 12px;
+  }
+  .studio .jewelBtns {
+    gap: 5px;
+  }
+  .studio .gemTop h2 {
+    font-size: 16px;
+  }
+  .rarities b {
+    font-size: 13px;
+  }
+}
+#gemlist .gemCard {
+  margin: 0;
+}
+.studio.jewel small {
+  background: transparent;
+  padding: 0;
+}
+.studio.jewel .fields select {
+  font-size: 14px;
+  padding: 10px 6px;
+}
+.studio.jewel .jewelHead p {
+  margin: 3px 0;
+}
+.studio.jewel .jewelTools {
+  padding: 16px;
+}
+.studio.jewel .gemTop small {
+  line-height: 1.35;
+}
+.studio.jewel .gemTop a:hover {
+  text-decoration: underline;
+}
+.studio.jewel .gemSlots {
+  font-weight: 750;
+}
+.studio.jewel #tryGem .fields {
+  grid-template-columns: 1.4fr 1fr;
+}
+@media (max-width: 420px) {
+  .studio.jewel .jewelTools {
+    padding: 11px;
+  }
+  .studio.jewel #tryGem .fields {
+    grid-template-columns: 1fr;
+  }
+  .studio.jewel .jewelTools select {
+    font-size: 13px;
+  }
+  .studio.jewel .jewelTools .fields {
+    gap: 7px;
+  }
+}
+#pairResult :is(td, th):not(:first-child) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  text-align: right;
+}
+@media (max-width: 420px) {
+  #pairResult table {
+    font-size: 13px;
+  }
+  #pairResult td,
+  #pairResult th {
+    padding: 9px 3px;
+  }
+}

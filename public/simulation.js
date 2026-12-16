@@ -1,4 +1,4 @@
-// Doodle Lab 5.0 • independent experimental model, 2026-12-16.
+// Doodle Lab 5.1 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -154,35 +154,7 @@ const Sim = (() => {
   const trees = [...catalog.trees, ...catalog.hard];
   const integer = (n, min, max, fallback = min) =>
     Number.isInteger(n) && n >= min && n <= max ? n : fallback;
-  // Community chart 2024-02-29, build unknown, rows 2–10,14,16–21,24,31,40,48,49.
-  // https://www.reddit.com/r/Doodle_Magic/comments/1b2plzg/comment/ksp1jvr/
-  const slots = ["Посох", "Капюшон", "Мантия", "Сапоги", "Ожерелье", "Кольцо"];
-  const ranks = ["Легендарный", "Несравненный", "Мифический"];
-  const gems = [
-    ["Пусто", "none", [0, 0, 0]],
-    ["Крит. шанс", "crit", [5, 6, 7]],
-    ["Урон навыков", "damage", [15, 18, 21]],
-    ["Лёд", "ice", [20, 24, 28]],
-    ["Огонь", "fire", [25, 30, 35]],
-    ["Электричество", "bolt", [20, 24, 28]],
-    ["Ветер", "wind", [16, 20, 24]],
-    ["Перезарядка", "cd", [-5, -6, -7], [1, 2, 3]],
-    ["Крит. урон", "critDamage", [75, 90, 105], [4, 5]],
-    ["Урон по боссу", "boss", [80, 100, 120], [0, 4, 5]],
-    ["Длительность ослаблений", "duration", [30, 40, 50]],
-    ["Шанс обойти срез", "ignore", [50, 60, 70], [0]],
-    ["Лечение за убийство", "heal", [5, 6, 7], [0], " HP"],
-    ["Лечение за волну", "repair", [5, 6, 7], [1, 2, 3]],
-    ["Стена · HP и защита", "hp", [1000, 1200, 1400], null, " HP"],
-    ["Урон в волнах 1–5", "early", [100, 120, 140], [1, 2, 3]],
-    ["Урон при HP цели > 70%", "fresh", [75, 90, 105]],
-    ...[9, 10, 3, 15, 13, 5].map((i) => [
-      trees[i - 1].ru,
-      "spell" + i,
-      [45, 54, 63],
-      i === 13 || i === 5 ? [4, 5] : null,
-    ]),
-  ];
+  const { slots, ranks, gems } = GemBook;
   function hero(obj) {
     return {
       attack: integer(obj.attack, 1, 100000, 100),
@@ -192,11 +164,12 @@ const Sim = (() => {
       gear: slots.map((_, i) => {
         const item = obj.gear?.[i];
         let gem = integer(item?.gem, 0, gems.length - 1);
-        if (gems[gem][3] && !gems[gem][3].includes(i)) gem = 0;
+        const rank = integer(item?.rank, 0, 2);
+        if (!GemBook.available(gem, i, rank)) gem = 0;
         return {
           level: integer(item?.level, 0, 100),
           gem,
-          rank: integer(item?.rank, 0, 2),
+          rank,
         };
       }),
       pupils: [0, 1].map((i) => ({
@@ -228,6 +201,7 @@ const Sim = (() => {
       b[key] = (b[key] || 0) + values[rank];
       if (key === "hp") b.guard += values[rank] / 100;
     }
+    if (b.learn) b.learn *= c.skills.length;
     return b;
   }
   function config(obj = {}) {
@@ -434,10 +408,26 @@ const Sim = (() => {
   const resistance = (e, i) => e.resistance[elementsBySchool[schools[i]]] || 0;
   const mitigate = (raw, reduction, resist) =>
     Math.round(raw * (1 - reduction / 100) * (1 - resist / 100));
+  function gemTargets(i, b) {
+    return i === 1 ? b.chain || 0 : i === 2 ? b.hurricane || 0 : 0;
+  }
+  function cooldown(p, b) {
+    return Math.max(
+      1,
+      Math.round((p.cooldown * (100 + b.cd + (b["cd" + p.i] || 0))) / 100),
+    );
+  }
+  function gemControl(i, b) {
+    if (i === 9 && b.paralyze) return ["STUN", 10, b.paralyze, false];
+    if (i === 9 && b.freeze) return ["FREEZE", 30, b.freeze, false];
+    if (i === 11 && b.pulseStun) return ["STUN", 10, b.pulseStun, false];
+    if (i === 13 && b.deepFreeze) return ["FREEZE", 20, b.deepFreeze, true];
+  }
   function run(input, options = {}) {
     const c = config(input),
       encounter = rng(c.seed),
       random = rng(c.seed ^ 0x54321),
+      gemRoll = rng(c.seed ^ 0x3fa4b),
       draw = rng(c.seed ^ 0x26ab5c);
     const capture = !!options.capture,
       frames = [],
@@ -532,13 +522,15 @@ const Sim = (() => {
     function cast(p) {
       const stat = stats[p.pupil ? "p" + p.pupil : p.i];
       stat.casts++;
-      p.ready =
-        tick + Math.max(1, Math.round((p.cooldown * (100 + b.cd)) / 100));
-      for (let r = 0; r < p.repeat; r++) {
+      p.ready = tick + cooldown(p, b);
+      const repeats = p.repeat * (b.again && gemRoll() < b.again / 100 ? 2 : 1);
+      const control = gemControl(p.i, b);
+      const limit = p.targets + gemTargets(p.i, b);
+      for (let r = 0; r < repeats; r++) {
         let count = 0;
         for (const m of mobs) {
           if (m.hp <= 0) continue;
-          if (count >= p.targets) break;
+          if (count >= limit) break;
           const first = count++ === 0;
           const resist = resistance(m.e, p.i);
           const raw =
@@ -549,6 +541,12 @@ const Sim = (() => {
             stack(
               [
                 b.damage,
+                b.learn || 0,
+                p.i === 11 || p.i === 14 ? b.laser || 0 : 0,
+                wall < maxWall * 0.3 ? b.lastStand || 0 : 0,
+                m.stop > tick || m.slow > tick || m.vulnerable > tick
+                  ? b.debuff || 0
+                  : 0,
                 b[schools[p.i]] || 0,
                 b["spell" + p.i] || 0,
                 m.boss ? b.boss : 0,
@@ -580,11 +578,39 @@ const Sim = (() => {
           if (m.hp === 0) {
             kills++;
             stat.kills++;
-            wall = Math.min(maxWall, wall + b.heal);
+            wall = Math.min(
+              maxWall,
+              wall +
+                b.heal +
+                (m.boss ? Math.round((maxWall * (b.bossHeal || 0)) / 100) : 0),
+            );
             continue;
           }
           if (!dealt) continue;
           if (p.vulnerable) m.vulnerable = tick + p.vulnerable;
+          if (
+            control &&
+            gemRoll() < control[2] / 100 &&
+            (!m.boss || c.bossControl)
+          ) {
+            const [mode, ticks, , deep] = control;
+            if (
+              deep ||
+              !m.e.immune.includes(mode) ||
+              gemRoll() < c.bypass / 100
+            ) {
+              const length = Math.max(
+                1,
+                Math.round(
+                  ticks *
+                    (1 + b.duration / 100) *
+                    (m.boss ? c.bossControl / 100 : 1),
+                ),
+              );
+              m.stop = Math.max(m.stop, tick + length);
+              stat.control++;
+            }
+          }
           if (random() > p.chance) continue;
           for (const mode of ["FREEZE", "STUN", "SLOW", "PUSH"]) {
             if (!p[mode] || (m.boss && !c.bossControl)) continue;
@@ -691,6 +717,9 @@ const Sim = (() => {
     ranks,
     gems,
     bonuses,
+    cooldown,
+    gemControl,
+    gemTargets,
     names,
     trees,
     spells,
