@@ -265,7 +265,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-24.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-25.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -794,6 +794,29 @@ def check_journey(page, base):
     expect(page.locator('#phaseStats')).to_contain_text('Эксперимент')
     page.click('#videoFit')
     expect(page.locator('#videoScores')).to_contain_text('ХМ 19',timeout=30000)
+    page.goto(base+'#archive/10/6')
+    expect(page.locator('#factTrail')).to_contain_text('Ледорубом')
+    page.fill('#claim','Наблюдение')
+    page.fill('#patch','test')
+    page.click('#draftClaim')
+    assert 'DL25' in page.locator('#claimLink a').get_attribute('href')
+    page.evaluate("""() => {
+        const sample={title:"[DL15] Test",number:3,body:Journey.draft(Lab.context().c).body,user:{login:"Example"},reactions:{"+1":3}}
+        window.fetch=async()=>new Response(JSON.stringify([sample,{title:"[DL25] 10.6 · <img src=x>",number:4}]))
+    }""")
+    page.click('#loadArchive')
+    expect(page.locator('#topRows')).to_contain_text('Example')
+    expect(page.locator('#claims img')).to_have_count(0)
+    expect(page.locator('#factTrail a[href$="87cef80"]')).to_have_count(1)
+    page.goto(base+'#home')
+    page.click('[data-language]')
+    expect(page.locator("html")).to_have_attribute("lang","en")
+    page.goto(base+'#coach')
+    expect(page.locator("h1")).to_have_text("Which card to pick")
+    page.goto(base+'#skill/10/6')
+    expect(page.locator("g[data-card='10,6']")).to_contain_text("Icicle Volley")
+    page.click('#language')
+    expect(page.locator("html")).to_have_attribute("lang","ru")
     # ULTIMATE
     page.close()
 

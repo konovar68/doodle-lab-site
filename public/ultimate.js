@@ -935,14 +935,14 @@ const Ultimate = (() => {
     [
       "Совместная работа",
       "Community",
-      "community Сообщество|workshop Мастерская|library Билды|updates Источники|download Файлы",
-      "Community|Workshop|Builds|Sources|Files",
+      "archive Архив и авторы|community Сообщество|workshop Мастерская|library Билды|updates Источники|download Файлы",
+      "Archive and authors|Community|Workshop|Builds|Sources|Files",
     ],
   ];
   pages.home = [
     "Главная",
     (root, { c, esc }, lang) => {
-      const en = lang === 1,
+      const en = lang === 1 || (!Number.isInteger(lang) && Locale.english()),
         word = (a, b) => (en ? b : a);
       const groups = sectionsHome.map(([ru, eng, links, labels]) => [
         word(ru, eng),
@@ -981,13 +981,13 @@ const Ultimate = (() => {
           )
           .join("");
       const stats = Sim.bonuses(c);
-      root.innerHTML = `<section class="startPanel"><div><div class="topline">DOODLE LAB <a href="#home/${en ? 0 : 1}">${word("English", "Русский")}</a></div>
+      root.innerHTML = `<section class="startPanel"><div><div class="topline">DOODLE LAB <a translate="no" data-language="${en ? 0 : 1}" href="#home/${en ? 0 : 1}">${word("English", "Русский")}</a></div>
     <h1>${word("Этап", "Stage")} ${c.stage} · ${c.hm ? word("ХМ", "Hard") : word("Обычный", "Normal")}</h1>
     <p>${word("Атака", "Attack")} ${stats.attack} · ${word("Стена", "Wall")} ${stats.hp} HP · ${word("Волны", "Waves")} ${c.waves}</p>
     <div class="spellsHome">${c.skills.map((i) => `<a href="#${en ? "en" : "skill"}/${i}" aria-label="${word(tree(i).ru, tree(i).en)}">${drawing(i)}<b>${c.levels[i] ?? c.level}</b></a>`).join("")}</div>
     <div class="tokens"><a class="btn" href="#lab">${word("Начать бой", "Battle")} →</a><a href="#profiles">${word("Мой профиль", "My profile")}</a></div></div><img src="assets/mage.svg" alt=""></section>
-    <label class="findAll">${icon("search")}<input type="search" id="global" placeholder="${word("Навык, улучшение, камень или раздел", "Skill, card, gem or tool")}" aria-label="${word("Поиск по сайту", "Search")}"></label>
-    ${en ? "<p>Home and skill summaries are available in English. Other tools use Russian.</p>" : ""}
+    <label class="findAll">${icon("search")}<input type="search" id="global" placeholder="${word("Поиск по справочнику", "Skill, card, gem or tool")}" aria-label="${word("Поиск по сайту", "Search")}"></label>
+    ${en ? "<p>English uses a local dictionary with machine translations. Check the original sources for disputed mechanics.</p>" : ""}
     <div class="launchGrid" id="launchpad"></div>`;
       const field = root.querySelector("#global"),
         grid = root.querySelector("#launchpad");

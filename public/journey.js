@@ -729,7 +729,7 @@ DL15-RESULT ${JSON.stringify(metric)}
         "Билды и прохождения игроков. Рейтинг зависит от голосов сообщества. Прогнозы симулятора приводятся отдельно.",
       ) +
       `
- <div class="tokens"><a href="#library">Билды из источников</a><a href="#calibrate">Журнал боёв</a><a href="#updates">История изменений</a><a href="${forum}">Обсуждения GitHub ↗</a></div>
+ <div class="tokens"><a href="#archive">Архив и профили авторов</a><a href="#library">Билды из источников</a><a href="#calibrate">Журнал боёв</a><a href="#updates">История изменений</a><a href="${forum}">Обсуждения GitHub ↗</a></div>
  <div class="labgrid"><section class="sheet"><h2>Поделиться</h2>
  <label>Билд или запись боя<select id="choosePost">${all.map(([name], i) => `<option value="${i}">${esc(name)}</option>`).join("")}</select></label>
  <div id="previewPost"></div>

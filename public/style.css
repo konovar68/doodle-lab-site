@@ -2120,3 +2120,33 @@ footer > div + div {
 .gemMatrix th:first-child{position:sticky;left:0;background:var(--surface,white);min-width:118px;max-width:180px;white-space:normal}
 .gemMatrix td button{font-size:14px;min-width:78px}
 #workbench .scroll{overflow:auto;max-height:68vh}
+.quickbar{position:relative;height:0;z-index:3}
+#language{position:absolute;right:0;top:15px;min-width:40px;height:34px;background:var(--surface,white);border:1px solid var(--border);border-radius:11px;color:var(--purple);font-weight:800;cursor:pointer}
+#tools:not(:empty){padding-right:52px}
+#dock{display:none}
+#main:has(.startPanel){padding-top:12px}
+#main:has(.startPanel) .topline{padding-right:38px}
+.launchGrid section{box-shadow:0 6px 21px rgba(34,24,78,.04)}
+.launchGrid a:hover{background:var(--muted,#f8f8fd)}
+#workbench .sheet h2{line-height:1.26}
+#workbench .sheet select{white-space:nowrap;text-overflow:ellipsis}
+html[lang=en] .card,html[lang=en] .sheet,html[lang=en] h1{overflow-wrap:anywhere}
+html[lang=en] .bar nav a{white-space:normal;line-height:1.15}
+#tools:empty+.wrap .startPanel{margin-top:4px}
+body:has(.startPanel) .quickbar{display:none}
+@media(max-width:680px){
+  html{scroll-padding-bottom:84px}
+  body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+  #dock{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--surface,#fff);padding:6px 5px calc(5px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px #211e3910;border-top:1px solid var(--border);z-index:20}
+  #dock a{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--gray);height:52px;text-decoration:none}
+  #dock a[aria-current=page]{color:var(--purple);background:var(--muted,#f1effe);border-radius:13px}
+  .shortcuts a{flex-direction:row}
+  .shortcuts a[href="#profiles"],.shortcuts a[href="#home"]{display:none}
+  .shortcuts{justify-content:flex-start;gap:18px}
+  .shortcuts a{font-size:13px}
+  .startPanel .topline{padding-right:0!important}
+  #language{top:12px}
+  #workbench .sheet{min-width:0}
+  html[lang=en] .shortcuts{gap:7px;flex-wrap:wrap}
+}
+@media print{#dock,.quickbar{display:none}}

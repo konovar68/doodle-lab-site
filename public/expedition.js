@@ -712,6 +712,513 @@ const Expedition = (() => {
       };
     },
   ];
+
+  const issues = "https://github.com/konovar68/doodle-lab-site/issues";
+  function votePost(x) {
+    const found =
+      typeof x?.title === "string" &&
+      x.title.match(/^\[DL25\] (\d{1,2})\.(\d{1,2}) · (.{1,140})$/u);
+    if (
+      !found ||
+      x.pull_request ||
+      !Number.isSafeInteger(x.number) ||
+      x.number < 1 ||
+      !tree(+found[1])?.nodes[+found[2] - 1]
+    )
+      return null;
+    const count = (k) =>
+      Number.isSafeInteger(x.reactions?.[k]) && x.reactions[k] > 0
+        ? x.reactions[k]
+        : 0;
+    return {
+      key: found[1] + "." + found[2],
+      claim: found[3],
+      number: x.number,
+      up: count("+1"),
+      down: count("-1"),
+      reviewed:
+        Array.isArray(x.labels) &&
+        x.labels.some((l) => l?.name === "dl-reviewed"),
+    };
+  }
+  api.votePost = votePost;
+  function authors(posts) {
+    const groups = new Map();
+    for (const p of posts) {
+      const who = p.author.toLowerCase();
+      if (!groups.has(who))
+        groups.set(who, { author: p.author, posts: [], score: 0, reviewed: 0 });
+      const group = groups.get(who);
+      group.posts.push(p);
+      group.score += p.up - p.down;
+      if (p.reviewed && p.observation) group.reviewed++;
+    }
+    return [...groups.values()].sort(
+      (a, b) => b.reviewed - a.reviewed || b.score - a.score,
+    );
+  }
+  api.authors = authors;
+  // Card edits in public catalog snapshots. Field indices describe guide changes, not game patches.
+  const edits = {
+    1.1: [["ac6a0dc", 1, 2]],
+    1.2: [
+      ["ac6a0dc", 1, 2],
+      ["caa60fa", 2],
+    ],
+    1.3: [["ac6a0dc", 1, 2]],
+    1.5: [["ac6a0dc", 1, 2]],
+    1.6: [
+      ["ac6a0dc", 1, 2],
+      ["44820da", 1, 2],
+    ],
+    2.1: [["ac6a0dc", 1, 2]],
+    2.2: [["ac6a0dc", 1, 2]],
+    2.3: [["ac6a0dc", 1, 2]],
+    2.5: [["ac6a0dc", 1, 2]],
+    2.6: [["ac6a0dc", 1, 2]],
+    2.7: [["ac6a0dc", 1, 2]],
+    2.8: [["ac6a0dc", 1, 2]],
+    2.13: [["ac6a0dc", 1, 2]],
+    3.1: [["ac6a0dc", 1, 2]],
+    3.2: [["ac6a0dc", 1, 2]],
+    3.4: [["ac6a0dc", 1, 2]],
+    3.5: [["ac6a0dc", 1, 2]],
+    3.8: [["ac6a0dc", 1, 2]],
+    3.9: [["ac6a0dc", 1, 2]],
+    "3.10": [["ac6a0dc", 1, 2]],
+    3.11: [
+      ["ac6a0dc", 1, 2],
+      ["caa60fa", 1, 2],
+    ],
+    3.13: [
+      ["ac6a0dc", 1, 2],
+      ["f2faa69", 2],
+      ["caa60fa", 2],
+    ],
+    3.14: [
+      ["ac6a0dc", 1, 2],
+      ["f2faa69", 2],
+      ["caa60fa", 2],
+    ],
+    3.15: [
+      ["ac6a0dc", 1, 2],
+      ["f2faa69", 2],
+      ["caa60fa", 2],
+    ],
+    3.16: [
+      ["ac6a0dc", 1, 2],
+      ["f2faa69", 2],
+      ["caa60fa", 2],
+    ],
+    4.1: [["ac6a0dc", 1, 2]],
+    4.2: [["ac6a0dc", 1, 2]],
+    4.3: [["ac6a0dc", 1, 2]],
+    4.6: [["ac6a0dc", 1, 2]],
+    4.7: [["ac6a0dc", 1, 2]],
+    4.8: [["ac6a0dc", 1, 2]],
+    5.2: [["ac6a0dc", 1, 2]],
+    5.4: [["ac6a0dc", 1, 2]],
+    5.5: [["ac6a0dc", 1, 2]],
+    5.9: [["ac6a0dc", 1, 2]],
+    "5.10": [["ac6a0dc", 1, 2]],
+    5.11: [["ac6a0dc", 1, 2]],
+    5.13: [["ac6a0dc", 1, 2]],
+    6.1: [
+      ["ac6a0dc", 1, 2],
+      ["f2faa69", 2],
+      ["caa60fa", 2],
+    ],
+    6.2: [["ac6a0dc", 1, 2]],
+    6.3: [["ac6a0dc", 1, 2]],
+    6.6: [
+      ["ac6a0dc", 1, 2],
+      ["f2faa69", 1, 2],
+    ],
+    6.7: [
+      ["ac6a0dc", 1, 2],
+      ["f2faa69", 1, 2],
+    ],
+    6.8: [["ac6a0dc", 1, 2]],
+    "6.10": [["ac6a0dc", 1, 2]],
+    7.1: [["ac6a0dc", 1, 2]],
+    7.2: [["ac6a0dc", 1, 2]],
+    7.4: [["ac6a0dc", 1, 2]],
+    7.5: [["ac6a0dc", 1, 2]],
+    7.6: [["ac6a0dc", 1, 2]],
+    7.7: [
+      ["ac6a0dc", 1, 2],
+      ["caa60fa", 1, 2],
+    ],
+    7.8: [
+      ["ac6a0dc", 1, 2],
+      ["caa60fa", 1, 2],
+      ["3ad7b07", 2],
+    ],
+    8.1: [["ac6a0dc", 1, 2]],
+    8.2: [["ac6a0dc", 1, 2]],
+    8.4: [
+      ["ac6a0dc", 1, 2],
+      ["44820da", 1, 2],
+    ],
+    "8.10": [["ac6a0dc", 1, 2]],
+    8.11: [["ac6a0dc", 1, 2]],
+    8.12: [["ac6a0dc", 1, 2]],
+    9.5: [["ac6a0dc", 1, 2]],
+    9.7: [["ac6a0dc", 1, 2]],
+    9.9: [["ac6a0dc", 1, 2]],
+    9.11: [["ac6a0dc", 1, 2]],
+    9.15: [["ac6a0dc", 1, 2]],
+    9.17: [["ac6a0dc", 1, 2]],
+    9.18: [["ac6a0dc", 1, 2]],
+    9.19: [["ac6a0dc", 1, 2]],
+    "9.20": [["ac6a0dc", 1, 2]],
+    9.21: [["ac6a0dc", 1, 2]],
+    10.1: [
+      ["ac6a0dc", 1, 2],
+      ["87cef80", 1, 3],
+    ],
+    10.2: [["ac6a0dc", 1, 2]],
+    10.3: [["ac6a0dc", 1, 2]],
+    10.4: [["ac6a0dc", 1, 2]],
+    10.7: [
+      ["ac6a0dc", 1, 2],
+      ["da92bb8", 2],
+    ],
+    10.8: [
+      ["ac6a0dc", 1, 2],
+      ["87cef80", 1, 3],
+    ],
+    10.9: [
+      ["ac6a0dc", 1, 2],
+      ["87cef80", 1, 2],
+    ],
+    "10.10": [
+      ["ac6a0dc", 1, 2],
+      ["87cef80", 0, 1, 2],
+    ],
+    10.11: [["ac6a0dc", 1, 2]],
+    10.12: [["ac6a0dc", 1, 2]],
+    10.13: [["ac6a0dc", 1, 2]],
+    11.1: [["ac6a0dc", 1, 2]],
+    11.2: [["ac6a0dc", 1, 2]],
+    11.3: [["ac6a0dc", 1, 2]],
+    11.4: [["ac6a0dc", 1, 2]],
+    11.8: [["ac6a0dc", 1, 2]],
+    12.6: [
+      ["ac6a0dc", 1, 2],
+      ["da92bb8", 1, 2],
+    ],
+    13.1: [["ac6a0dc", 1, 2]],
+    13.2: [["ac6a0dc", 1, 2]],
+    13.3: [["ac6a0dc", 1, 2]],
+    13.4: [["ac6a0dc", 1, 2]],
+    13.5: [["ac6a0dc", 1, 2]],
+    13.8: [["ac6a0dc", 1, 2]],
+    13.9: [["ac6a0dc", 1, 2]],
+    14.1: [["ac6a0dc", 1, 2]],
+    14.2: [["ac6a0dc", 1, 2]],
+    14.3: [["ac6a0dc", 1, 2]],
+    14.4: [["ac6a0dc", 1, 2]],
+    14.5: [
+      ["ac6a0dc", 1, 2],
+      ["da92bb8", 2],
+    ],
+    14.6: [["ac6a0dc", 1, 2]],
+    14.7: [
+      ["ac6a0dc", 1, 2],
+      ["da92bb8", 2],
+    ],
+    "14.10": [["ac6a0dc", 1, 2]],
+    15.1: [["ac6a0dc", 1, 2]],
+    15.2: [["ac6a0dc", 1, 2]],
+    15.7: [["ac6a0dc", 1, 2]],
+    "15.10": [
+      ["ac6a0dc", 1, 2],
+      ["caa60fa", 1, 2],
+    ],
+    15.11: [
+      ["ac6a0dc", 1, 2],
+      ["caa60fa", 1, 2],
+    ],
+    15.12: [["ac6a0dc", 1, 2]],
+    1.4: [["44820da", 1, 2]],
+    1.7: [["44820da", 1, 2]],
+    2.9: [["44820da", 1, 2]],
+    "2.10": [["44820da", 1, 2]],
+    2.11: [["44820da", 1, 2]],
+    3.3: [["44820da", 1, 2]],
+    6.5: [["44820da", 1, 2]],
+    8.9: [["44820da", 1, 2]],
+    11.7: [
+      ["44820da", 1, 2],
+      ["da92bb8", 1, 2],
+    ],
+    "13.10": [["44820da", 1, 2]],
+    13.11: [
+      ["44820da", 1, 2],
+      ["da92bb8", 1, 2],
+    ],
+    14.8: [["44820da", 1, 2]],
+    14.12: [
+      ["44820da", 1, 2],
+      ["da92bb8", 1, 2],
+    ],
+    "1.10": [["da92bb8", 1, 2]],
+    2.4: [["da92bb8", 1, 2]],
+    4.9: [["da92bb8", 1, 2]],
+    5.6: [
+      ["da92bb8", 1, 2],
+      ["3ad7b07", 2],
+    ],
+    5.7: [["da92bb8", 1, 2]],
+    5.12: [["da92bb8", 1, 2]],
+    6.11: [["da92bb8", 1, 2]],
+    9.4: [["da92bb8", 1, 2]],
+    9.16: [["da92bb8", 1, 2]],
+    9.23: [["da92bb8", 1, 2]],
+    11.6: [["da92bb8", 1, 2]],
+    11.11: [["da92bb8", 1, 2]],
+    12.13: [
+      ["da92bb8", 1, 2],
+      ["3ad7b07", 2],
+    ],
+    13.6: [["da92bb8", 1, 2]],
+    15.8: [["da92bb8", 1, 2]],
+    16.1: [["da92bb8", 2]],
+    16.3: [["da92bb8", 2]],
+    16.5: [["da92bb8", 1, 2, 3]],
+    16.6: [["da92bb8", 2]],
+    16.7: [["da92bb8", 2]],
+    16.8: [["da92bb8", 2]],
+    16.9: [["da92bb8", 2]],
+    17.2: [["da92bb8", 2, 3]],
+    18.2: [["da92bb8", 2, 3]],
+    19.11: [
+      ["96efbb7", 1, 3],
+      ["f2faa69", 2],
+    ],
+    10.5: [["87cef80", 1, 2]],
+    10.6: [["87cef80", 1, 2, 3]],
+    1.8: [["caa60fa", 1, 2]],
+    3.12: [["caa60fa", 1, 2]],
+    7.9: [["caa60fa", 1, 2]],
+    11.5: [["caa60fa", 1, 2]],
+    "11.10": [
+      ["caa60fa", 1, 2],
+      ["3ad7b07", 1, 2],
+    ],
+    15.9: [["caa60fa", 1, 2]],
+    15.13: [["caa60fa", 1, 2]],
+    17.8: [["caa60fa", 1, 2]],
+    17.13: [["caa60fa", 1, 2, 3]],
+    15.5: [["3ad7b07", 1, 2]],
+  };
+  function changeLog(key) {
+    const fields = [
+      "Название",
+      "Описание эффекта",
+      "Источники и статус",
+      "Условия выбора",
+    ];
+    const rows = edits[key];
+    if (!rows) return "";
+    return `<details><summary>Изменения в справочнике · ${rows.length}</summary>${rows.map(([hash, ...ids]) => `<p><a href="https://github.com/konovar68/doodle-lab-site/commit/${hash}"><code>${hash}</code></a> · ${ids.map((i) => fields[i]).join(" · ")}</p>`).join("")}</details>`;
+  }
+  pages.archive = [
+    "Архив",
+    (root, { esc, onStop }, skill, node) => {
+      const selected = tree(skill) || tree(10),
+        offline = document.documentElement.hasAttribute("data-offline");
+      const q = mount(
+        root,
+        "Прохождения и проверка данных",
+        "Две победы со ссылками на видео. Публикации игроков загружаются отдельно с GitHub. Рейтинг и голоса не подтверждают точность характеристик.",
+        `<div class="tokens"><a href="#community">Опубликовать билд</a><a href="#audit">Проверить спорные карты</a><a href="#updates">История проекта</a></div>
+  <div class="labgrid"><section class="sheet"><h2>Победы на видео</h2>${Sim.samples.map((s) => `<details><summary>ХМ ${s.stage} · ${clock(s.seconds)} · ${s.date}</summary><p>${s.skills.map((i) => tree(i).ru).join(" · ")}</p><a href="#campaign/${s.stage}/1">Волны и билд</a> · ${link(s.post, "Источник")}</details>`).join("")}
+  <h2>Профили авторов</h2><p>Профиль собирается из открытых билдов игрока. Для публикации откройте черновик в разделе сообщества. Вручную проверьте его перед отправкой.</p>
+  ${offline ? '<a href="https://konovar68.github.io/doodle-lab-site/#archive">Открыть онлайн</a>' : '<button id="loadArchive">Загрузить с GitHub</button> <button id="nextArchive" hidden>Ещё</button>'}
+  <p role="status" id="archiveStatus"></p>
+  <div class="fields">${select(
+    "Режим",
+    "archiveMode",
+    [
+      ["", "Все"],
+      ["0", "Обычный"],
+      ["1", "ХМ"],
+    ],
+    "",
+  )}<label>Этап<input type="number" min="1" max="100" id="archiveStage" placeholder="Все"></label></div>
+  <label>Автор<input type="search" maxlength="40" id="archiveAuthor"></label>
+  <label class="inline"><input type="checkbox" id="approved"> Только результаты с проверкой редактора</label>
+  <div id="authorRows"></div><h2>Рейтинг билдов</h2><div id="topRows"></div></section>
+  <section class="sheet"><h2>История механик</h2><p>Выберите карту для сверки. Даты относятся к сообщениям и проверкам справочника. Дату изменения в игре можно установить только по версии и источнику.</p>
+  ${select(
+    "Навык",
+    "subject",
+    Sim.trees.map((t) => [t.source, t.ru]),
+    selected.source,
+  )}
+  <div id="chooseFact"></div><div id="factTrail"></div>
+  <h3>Оценить сведения</h3><p>В обсуждении GitHub отметьте 👍, если эффект совпал с вашей игрой, или 👎, если есть расхождение. Добавьте версию игры и снимок в комментарий. Только метка dl-reviewed означает проверку редактора.</p>
+  <div id="claims"></div>
+  <label>Что вы наблюдали<input id="claim" maxlength="140"></label>
+  <label>Версия игры<input id="patch" maxlength="40"></label>
+  <button id="draftClaim">Составить черновик</button><div id="claimLink"></div></section></div>`,
+      );
+      const items = new Map(),
+        posts = () => [...items.values()].map(Journey.readPost).filter(Boolean);
+      function board() {
+        const stage = q("archiveStage");
+        if (!stage.checkValidity()) return;
+        const ranks = Journey.ranked(
+          posts(),
+          +stage.value,
+          q("archiveMode").value,
+          q("approved").checked,
+        ).filter(
+          (p) =>
+            (!q("approved").checked || p.reviewed) &&
+            p.author
+              .toLowerCase()
+              .includes(q("archiveAuthor").value.toLowerCase().trim()),
+        );
+        q("authorRows").innerHTML = authors(ranks)
+          .map(
+            (g) =>
+              `<details><summary><span translate="no">${esc(g.author)}</span> · ${g.posts.length} билдов</summary><p>Проверено результатов · ${g.reviewed} · баланс голосов ${g.score}</p>${g.posts.map((x) => `<p><a href="#hero/${x.code}">${x.build.hm ? "ХМ" : "Этап"} ${x.build.stage} · ${x.build.skills.map((id) => tree(id).ru).join(" · ")}</a></p>`).join("")}</details>`,
+          )
+          .join("");
+        q("topRows").innerHTML =
+          ranks
+            .map(
+              (
+                x,
+                i,
+              ) => `<article class="entry"><h3>${i + 1}. <span translate="no">${esc(x.author)}</span> · ${x.build.hm ? "ХМ" : "Этап"} ${x.build.stage}</h3><p>${x.build.skills.map((id) => tree(id).ru).join(" · ")}</p>
+    ${x.observation ? `<p>${x.reviewed ? "Проверено редактором" : "По словам игрока"} · ${x.observation.wall}% стены · ${x.observation.seconds} с</p>` : ""}<a href="${x.href}" rel="noreferrer">👍 ${x.up} · 👎 ${x.down} · Обсудить</a></article>`,
+            )
+            .join("") || "Публикации не загружены или нет совпадений.";
+      }
+      const key = () => q("subject").value + "." + q("factCard").value;
+      function facts() {
+        const n = Sim.card(key());
+        q("claimLink").replaceChildren();
+        q("factTrail").innerHTML =
+          `<h3>${n.ru}</h3><p>${n.detail}</p><p>${badge(n)}</p>
+    ${changeLog(key())}
+    ${key() === "10.6" ? "<p>В исходной схеме был указан конфликт с Пробивающей сосулькой и Серией. По уточнению игрока в справочнике исправлен порядок выбора с Ледорубом. Версия игры неизвестна.</p>" : ""}
+    ${[...new Set(n.refs)]
+      .map((k) => catalog.sources[k])
+      .filter(Boolean)
+      .map(
+        (s) =>
+          `<p><a href="${s.url}" rel="noreferrer">${s.date ? esc(s.date) + " · " : ""}${esc(s.title || s.name || "Источник")}</a></p>`,
+      )
+      .join("")}
+    <a href="#skill/${key().replace(".", "/")}">Открыть схему</a>`;
+        q("claims").innerHTML =
+          [...items.values()]
+            .map(votePost)
+            .filter((x) => x?.key === key())
+            .map(
+              (x) =>
+                `<p translate="no">${esc(x.claim)}</p><a href="${issues}/${x.number}">👍 ${x.up} · 👎 ${x.down} · ${x.reviewed ? "Проверено" : "Обсуждение"}</a>`,
+            )
+            .join("") ||
+          "Загрузите публикации. Если по этой карте нет обсуждения, можно его создать.";
+      }
+      function changeTree(id) {
+        const t = tree(+q("subject").value);
+        q("chooseFact").innerHTML = select(
+          "Карта",
+          "factCard",
+          t.nodes.map((n) => [n.id, n.ru]),
+          t.nodes[id - 1] ? id : 1,
+        );
+        q("factCard").onchange = () => {
+          q("claim").value = "";
+          facts();
+        };
+        q("claim").value = "";
+        facts();
+      }
+      q("subject").onchange = () => changeTree(1);
+      changeTree(node);
+      q("draftClaim").onclick = () => {
+        const title = q("claim").value.trim(),
+          v = q("patch").value.trim(),
+          out = q("claimLink");
+        if (!title || !v) {
+          out.textContent = "Укажите версию и наблюдение.";
+          return;
+        }
+        const params = new URLSearchParams({
+          title: "[DL25] " + key() + " · " + title,
+          body:
+            cardTitle(key()) +
+            "\nВерсия игры · " +
+            v +
+            "\n" +
+            title +
+            "\nУкажите режим, этап и порядок выбора. Прикрепите снимок без личных данных.",
+        });
+        out.innerHTML = `<a href="${issues}/new?${esc(params.toString())}" rel="noreferrer">Открыть черновик в GitHub</a>`;
+      };
+      for (const id of ["patch", "claim"])
+        q(id).oninput = () => q("claimLink").replaceChildren();
+      for (const id of [
+        "approved",
+        "archiveMode",
+        "archiveStage",
+        "archiveAuthor",
+      ])
+        q(id).oninput = board;
+      board();
+      if (offline) return;
+      const ctrl = new AbortController();
+      onStop(() => ctrl.abort());
+      let cursor = 1;
+      async function load(page) {
+        q("loadArchive").disabled = q("nextArchive").disabled = true;
+        q("archiveStatus").textContent = "Загружаем…";
+        try {
+          const response = await fetch(
+            "https://api.github.com/repos/konovar68/doodle-lab-site/issues?state=all&per_page=50&page=" +
+              page,
+            {
+              signal: ctrl.signal,
+              credentials: "omit",
+              referrerPolicy: "no-referrer",
+            },
+          );
+          if (!response.ok) throw Error();
+          const data = await response.json();
+          if (!Array.isArray(data)) throw Error();
+          if (page === 1) items.clear();
+          for (const row of data)
+            if (Journey.readPost(row) || votePost(row))
+              items.set(row.number, row);
+          cursor = page + 1;
+          q("nextArchive").hidden = data.length < 50;
+          q("archiveStatus").textContent =
+            "Загружено билдов · " +
+            posts().length +
+            " / обсуждений карт · " +
+            [...items.values()].filter(votePost).length;
+          board();
+          facts();
+        } catch {
+          q("archiveStatus").textContent =
+            "Не удалось загрузить данные GitHub.";
+        } finally {
+          q("loadArchive").disabled = q("nextArchive").disabled = false;
+        }
+      }
+      q("loadArchive").onclick = () => load(1);
+      q("nextArchive").onclick = () => load(cursor);
+    },
+  ];
+
   // MORE
   return api;
 })();

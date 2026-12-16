@@ -928,3 +928,17 @@ assert.equal(
 );
 assert.equal(Sim.run({ ...phases, physics: { resist: 100 } }).damage, 0);
 assert(Number.isFinite(X.videoTrial(phases, Sim.samples[0], 100).loss));
+
+assert.equal(
+  X.votePost({ title: "[DL25] 10.6 · Тест", number: 3, reactions: { "+1": 4 } })
+    .up,
+  4,
+);
+assert.equal(X.votePost({ title: "[DL25] 10.99 · Тест", number: 3 }), null);
+assert.equal(
+  X.authors([
+    { author: "Test", up: 1, down: 0 },
+    { author: "test", up: 2, down: 1 },
+  ])[0].score,
+  2,
+);

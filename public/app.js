@@ -183,6 +183,21 @@ function skill(t, id) {
   svg.removeAttribute("width");
   for (const g of svg.querySelectorAll("g[data-card]")) {
     const index = Number(g.dataset.card.split(",")[1]);
+    if (Locale.english()) {
+      const title = t.nodes[index - 1].en;
+      const lines = [...g.querySelectorAll('text[font-size="18"]')];
+      if (title && lines.length) {
+        lines[0].textContent = title;
+        for (const extra of lines.slice(1)) extra.remove();
+      }
+      for (const line of g.querySelectorAll("text")) {
+        line.textContent = Locale.translate(line.textContent);
+        if (line.getComputedTextLength() > 270) {
+          line.setAttribute("lengthAdjust", "spacingAndGlyphs");
+          line.setAttribute("textLength", "270");
+        }
+      }
+    }
     g.setAttribute("tabindex", "0");
     g.setAttribute("role", "link");
     g.setAttribute("aria-label", t.nodes[index - 1].ru);
@@ -512,11 +527,11 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-${suffix.endsWith(".apk") ? "20.0" : "24.0"}-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-25.0-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 20.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 25.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
@@ -589,6 +604,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>25.0 · Архив сообщества</h2><p><a href="#archive">Профили авторов, победы и проверка механик</a>. Переключатель RU / EN запоминает язык на устройстве.</p><p>24.0 · <a href="#physics">Проверка модели по видео и поведение боссов</a>. Сравнение на ХМ 19 не подтвердило точность подбора для базового мага.</p><p>23.0 · <a href="#coach">Выбор карт</a> с учётом последовательности. 22.0 · <a href="#impact">Вклад каждого камня</a> и таблица семи редкостей. 21.0 · <a href="#campaign">Этапы и ограничения ХМ</a>.</p></section>
     <section class="sheet"><h2>20.0 · Моя лаборатория</h2><p><a href="#home">Главная</a> и поиск, <a href="#solver">стратегия</a>, <a href="#vault">защищённые копии</a>, <a href="#validation">сверка серий</a>. По умолчанию ничего не отправляется на личный сервер.</p>
     <p>18.0–18.5 · Марафон, боссы, отмена карты и <a href="#heat">карты боя</a>.</p><p>17.0–17.5 · <a href="#arena">Волны</a>, Бездна, стена и сопротивления. Механики экспериментальные.</p><p>15.5–16.5 · <a href="#audit">Проверка условий</a>, ячейки камней и школа учеников.</p></section>
     <section class="sheet"><h2>15.0 · Сообщество</h2><p><a href="#community">Публикации и голосование</a> через GitHub. <a href="#calibrate">Сверка</a> принимает текст или скриншот с результатом.</p>
@@ -688,6 +704,18 @@ function route() {
       "aria-current",
       a.hash === "#" + (name === "calc" ? "upgrade" : name) ? "page" : "false",
     );
+  $("#dock").innerHTML = [
+    ["home", "Главная", "search"],
+    ["campaign", "Этапы", "atlas"],
+    ["lab", "Бой", "lab"],
+    ["coach", "Карты", "bookmark"],
+    ["profiles", "Профиль", "gems"],
+  ]
+    .map(
+      ([key, title, kind]) =>
+        `<a href="#${key}" aria-current="${active === key ? "page" : "false"}">${icon(kind, 21)}${title}</a>`,
+    )
+    .join("");
   const next = active + "/" + t.source;
   if (active === "skill" && current === next && id) {
     detail(t, id);
@@ -788,6 +816,7 @@ document.addEventListener("keydown", (e) => {
     $(".search input").focus();
   }
 });
+Locale.init();
 window.addEventListener("hashchange", route);
 route();
 function darkMode(enabled) {
