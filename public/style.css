@@ -2244,3 +2244,15 @@ body:has(.startPanel) .quickbar{display:none}
 #aiStageForm p {width:100%}
 #aiStageForm .aiBadge {display:flex;gap:8px;align-items:center;padding:5px 10px}
 .aiBadge canvas {width:96px;height:auto;margin:0;border-radius:6px}
+#aiPlan {border-top:4px solid var(--purple)}
+#aiPlan .aiSteps li {margin:12px 0}
+#aiChat summary, #aiLoadout summary, #aiRisks summary, #aiSearch summary {font-weight:750;color:var(--purple)}
+#aiChat, #aiRisks, #aiSearch, #aiLoadout {margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+#aiReplies p, #aiDiff, #aiBest:not(:empty), #aiCards [data-alt-result]:not(:empty) {background:var(--tint);padding:12px 14px;border-radius:12px;overflow-wrap:anywhere}
+#aiReplies p {white-space:pre-line}
+#aiPlan form, #aiPool, #aiFields {display:grid;gap:8px;margin-top:12px}
+#aiPool, #aiFields {grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+.coach :is(select,input,textarea,.fields>*,details,form) {min-width:0;max-width:100%}
+.coach button {overflow-wrap:anywhere;white-space:normal}
+#aiMoments p {margin:12px 0 2px}
+#aiSearch,#aiRisks {scroll-margin-top:80px}

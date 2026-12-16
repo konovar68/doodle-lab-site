@@ -438,6 +438,7 @@ const AICoach = (() => {
           if (signal.aborted) return;
         }
         run.render = () => {
+          run.cancelChat?.();
           run.cancelClip?.();
           run.c = env.c;
           run.imported = env.imported;
@@ -1059,6 +1060,7 @@ const AICoach = (() => {
           last.last = s.at;
           return;
         }
+        if (offers.length >= 48) r.capped = true;
         if (offers.length < 48)
           offers.push({
             slots,
@@ -1075,7 +1077,7 @@ const AICoach = (() => {
       const { $, esc, offers } = r;
       $("Result").insertAdjacentHTML(
         "beforeend",
-        `<section class="sheet"><h2>Выбор навыков · ${offers.length}</h2><p>${r.ocrFailed ? "Не удалось прочитать текст. " : ""}Проверяйте выбор по анимации. Подтвердите карту перед расчётом.</p><div id="aiCards"></div><button id="aiAdd">Добавить выбор на этом кадре</button></section>`,
+        `<section class="sheet"><h2>Выбор навыков · ${offers.length}</h2>${r.capped ? "<p>Достигнут предел 48 меню. Добавьте пропущенные вручную или сократите отрывок.</p>" : ""}<p>${r.ocrFailed ? "Не удалось прочитать текст. " : ""}Проверяйте выбор по анимации. Подтвердите карту перед расчётом. На записи могут быть пропущены короткие меню.</p><div id="aiCards"></div><button id="aiAdd">Добавить выбор на этом кадре</button></section>`,
       );
       const wrap = $("Cards");
       const draft = route(r.c, offers, r.mode);
@@ -1192,7 +1194,7 @@ const AICoach = (() => {
         $("Learned").textContent =
           "Примеров · " +
           examples.length +
-          " / 60. Добавьте разные кадры одной цели и фон. Повторите анализ." +
+          " / 60. Для поиска похожих силуэтов добавьте от трёх разных кадров одной цели и примеры фона. Повторите анализ." +
           (ok ? "" : " Нет места, изменения только на этой странице.");
         $("Forget").disabled = !examples.length;
       }
@@ -1441,7 +1443,7 @@ const AICoach = (() => {
       ]);
       $("Result").insertAdjacentHTML(
         "beforeend",
-        `<section class="sheet"><h2>Кандидаты · бета</h2><p>Базовая модель ищет три силуэта. Личных примеров с учётом отражений · ${r.net.length}. Это число кадров с совпадениями. Проверьте рамки перед выводами.</p>${candidates.map(([foe, frames]) => `<button data-seek="${frames[0]?.at || 0}" ${frames.length ? "" : "disabled"}>${Sim.monsters[foe - 1][0]} · ${frames.length}</button>`).join("")}<button id="aiInspect">Показать рамки на ближайшем кадре</button><canvas id="aiOverlay" style="display:none;max-height:none"></canvas></section>`,
+        `<section class="sheet"><h2>Кандидаты · бета</h2><p>Базовая модель ищет три силуэта. Для остальных нужны ваши примеры. Личных примеров с учётом отражений · ${r.net.length}. Это число кадров с совпадениями. Проверьте рамки перед выводами.</p>${candidates.map(([foe, frames]) => `<button data-seek="${frames[0]?.at || 0}" ${frames.length ? "" : "disabled"}>${Sim.monsters[foe - 1][0]} · ${frames.length}</button>`).join("")}<button id="aiInspect">Показать рамки на ближайшем кадре</button><canvas id="aiOverlay" style="display:none;max-height:none"></canvas></section>`,
       );
       $("Inspect").onclick = async () => {
         const s = samples.reduce((a, b) =>
@@ -2008,7 +2010,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 49.0 · " + title,
+      "Doodle AI Coach 50.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2034,6 +2036,8 @@ const AICoach = (() => {
         ? ["Приблизительный прогноз симулятора", ...simulationText(r.trial)]
         : ["Сравнение замен не запускалось."]),
       "",
+      "План на следующие бои",
+      ...practice(r),
       ...(r.ranked?.text || []),
       ...(r.missed?.values() || []),
       ...moments(r).map((x) => stamp(x.at) + " · " + x.text),
@@ -2098,12 +2102,13 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 49.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 50.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
         if (target) {
           const el = $(target);
+          if (target === "Search" && el) el.open = true;
           if (target === "Wall") $("HealthEdit").open = true;
           (el.closest("section") || el).scrollIntoView({ block: "start" });
         }
@@ -2111,6 +2116,7 @@ const AICoach = (() => {
       r.refreshReport = () => {
         const result = personal(r);
         $("Title").textContent = result.title;
+        if ($("Tasks")) $("Tasks").innerHTML = taskList(r);
         $("Saved").textContent = "";
         $("Output").replaceChildren();
         $("Text").onclick = () =>
@@ -2118,7 +2124,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-49.0.txt",
+            "Doodle-Coach-50.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -2150,7 +2156,9 @@ const AICoach = (() => {
     return {
       mode: pair(
         /normal (mode|stage)|обычн(ый|ого) режим/.test(t),
-        /hard ?(mode|stage)|сложн(ый|ого) режим|(?:^| )(хм|hm)(?: |$)/.test(t),
+        /(?:^| )[hн][aа][rг][dда] ?[mм][oо][dда][eе](?: |$)|hard stage|сложн(ый|ого) режим|(?:^| )(хм|hm)(?: |$)/.test(
+          t,
+        ),
       ),
       outcome: pair(
         /(?:^| )(v[i1l]ct[o0]ry|победа|you win)(?: |$)/.test(t),
@@ -2260,12 +2268,26 @@ const AICoach = (() => {
     return out;
   }
   // One radial basis per labelled example and its reflection. Max pooling by class.
+  function embedding(vec) {
+    const [[weights, bias]] = CoachModel.layers;
+    const h = new Float32Array(weights.length);
+    let sum = 0;
+    for (let i = 0; i < h.length; i++) {
+      let activation = bias[i];
+      for (let j = 0; j < 144; j++) activation += weights[i][j] * vec[j];
+      h[i] = Math.max(0, activation);
+      sum += h[i] * h[i];
+    }
+    const length = Math.sqrt(sum) || 1;
+    for (let i = 0; i < h.length; i++) h[i] /= length;
+    return h;
+  }
   function train(rows) {
     return validExamples(rows).flatMap(({ pixels, foe, side }) => {
       const vec = features(pixels);
       return vec
         ? [vec, vec.map((_, i) => vec[i + 11 - 2 * (i % 12)])].map(
-            (center) => ({ foe, side, center }),
+            (center) => ({ foe, side, center, hidden: embedding(center) }),
           )
         : [];
     });
@@ -2274,17 +2296,40 @@ const AICoach = (() => {
     if (!vec) return null;
     let best = null,
       second = 0;
+    const cutoff = net.length >= 6 ? 174 : 80;
     for (const { foe, center } of net) {
       let d = 0;
-      for (let j = 0; j < 144 && d < 80; j++) d += (center[j] - vec[j]) ** 2;
-      if (d >= 80) continue;
+      for (let j = 0; j < 144 && d < cutoff; j++)
+        d += (center[j] - vec[j]) ** 2;
+      if (d >= cutoff) continue;
       const score = Math.exp(-d / 144);
       if (!best || score > best.score) {
         if (best && best.foe !== foe) second = best.score;
         best = { score, foe };
       } else if (foe !== best.foe) second = Math.max(second, score);
     }
-    return best?.score > 0.69 && best.score - second > 0.065 ? best : null;
+    if (best?.score > 0.69 && best.score - second > 0.065) return best;
+    if (!best || !best.foe || best.score < 0.3 || net.length < 6) return null;
+    // Transfer the pretrained hidden layer only when raw pixels and embedding agree.
+    const h = embedding(vec);
+    let positive = 0,
+      negative = 0,
+      count = 0;
+    for (const n of net) {
+      let dot = 0;
+      for (let i = 0; i < h.length; i++) dot += n.hidden[i] * h[i];
+      if (n.foe === best.foe) {
+        count++;
+        positive = Math.max(dot, positive);
+      } else negative = Math.max(dot, negative);
+    }
+    if (
+      count < 6 ||
+      positive - negative < 0.08 ||
+      positive < (net[0].side >= 30 ? 0.76 : 0.9)
+    )
+      return null;
+    return { foe: best.foe, score: positive, transfer: true };
   }
   function personalWindows(gray, h, net, hits) {
     const patch = new Float32Array(144);
@@ -2300,12 +2345,23 @@ const AICoach = (() => {
         for (let x = 0; x + side <= 240; x += stride) {
           let k = 0;
           for (const j of offsets)
-            for (const i of offsets) patch[k++] = gray[(y + j) * 240 + x + i];
+            for (const i of offsets) {
+              const index = (y + j) * 240 + x + i;
+              patch[k++] =
+                side < 24
+                  ? gray[index]
+                  : (gray[index] +
+                      gray[index - 1] +
+                      gray[index - 240] +
+                      gray[index - 241]) *
+                    0.25;
+            }
           const hit = matchPatch(features(patch, patch), bank);
           if (!hit) continue;
           const cx = x + side / 2,
             cy = y + side / 2;
-          if (hit.foe) hits.push({ ...hit, x: cx, y: cy, side, local: true });
+          if (hit.foe)
+            hits.push({ ...hit, x: cx, y: cy, side, local: !hit.transfer });
           else
             for (let i = hits.length - 1; i >= 0; i--)
               if (Math.hypot(hits[i].x - cx, hits[i].y - cy) < side * 0.45)
@@ -3069,6 +3125,250 @@ const AICoach = (() => {
     compare();
   }
   Object.assign(api, { snapshot, validRecord, recurring, differences });
+
+  function practice(r) {
+    const d = r.diagnosis,
+      c = d.config,
+      stage = stageOf(r),
+      tasks = [];
+    const history = r.read?.("coachHistory", []) || [];
+    const same =
+      Array.isArray(history) && stage
+        ? history
+            .map((t) => t?.data)
+            .filter(
+              (x) =>
+                validRecord(x) && !x.demo && x.stage === stage && x.hm === c.hm,
+            )
+        : [];
+    const repeated = recurring(same)[0];
+    const victory = same.find((x) => x.result === 1);
+    if (!stage)
+      tasks.push("Сверьте номер этапа на записи и введите его в разборе.");
+    if (d.problems.length) tasks.push("Проверьте маршрут. " + d.problems[0]);
+    else if (r.offers.some((x) => !x.confirmed))
+      tasks.push(
+        "Подтвердите карты по порядку, начиная с " +
+          stamp(r.offers.find((x) => !x.confirmed).at) +
+          ".",
+      );
+    if (repeated)
+      tasks.push(
+        "В " +
+          repeated.count +
+          " сохранённых разборах этого этапа повторяется риск «" +
+          repeated.name +
+          "». Проверьте его первым.",
+      );
+    if (d.peak)
+      tasks.push(
+        "Перед " +
+          stamp(d.peak.at) +
+          " посмотрите повтор. В следующем бою попробуйте удержать разовую потерю ниже " +
+          d.peak.drop +
+          " п. п.",
+      );
+    else if (r.summary.clean.length < 2)
+      tasks.push(
+        "Запишите отрывок с видимой шкалой стены или добавьте замеры HP.",
+      );
+    const risk = d.threats.find((x) => x.bad.length);
+    const top = r.ranked?.rows[0],
+      base = r.ranked?.ref;
+    if (
+      top &&
+      top.build.skills.length === base.build.skills.length &&
+      (top.wins > base.wins ||
+        (top.wins === base.wins && top.wall > base.wall + 0.01))
+    )
+      tasks.push(
+        "Проверьте лидера подбора · " +
+          top.build.skills.map(spell).join(", ") +
+          ". В модели " +
+          score(top) +
+          " против " +
+          score(base) +
+          ".",
+      );
+    else if (r.trial?.better)
+      tasks.push(
+        "Проверьте замену «" +
+          spell(r.trial.better.from) +
+          "» на «" +
+          spell(r.trial.better.to) +
+          "» без смены вещей.",
+      );
+    else if (risk)
+      tasks.push(
+        "Сравните «" +
+          spell(risk.bad[0]) +
+          "» с заменой против цели «" +
+          Sim.monsters[risk.id - 1][0] +
+          "». Включите проверку замен.",
+      );
+    else if (victory)
+      tasks.push(
+        "Повторите сохранённую победную сборку · " +
+          victory.skills.map(spell).join(", ") +
+          ".",
+      );
+    else if (stage && stage <= 100)
+      tasks.push(
+        "Сравните замены для этапа " +
+          stage +
+          ". Оставьте прежними вещи, учеников и число навыков.",
+      );
+    else
+      tasks.push(
+        "Меняйте по одному навыку за попытку и сверяйте выбранные карты.",
+      );
+    tasks.push(
+      "Сохраните отчёт. Сыграйте ещё два раза на том же этапе и сравните исход и HP за одинаковые отрывки в «Моих отчётах».",
+    );
+    return tasks;
+  }
+  const taskList = (r) =>
+    practice(r)
+      .map((x) => `<li>${r.esc(x)}</li>`)
+      .join("");
+  function localAdvice(r, input) {
+    const d = r.diagnosis,
+      q = input.toLowerCase();
+    if (/карт|выбор|прокач|card|pick/.test(q))
+      return [
+        ...d.problems,
+        ...(r.missed?.values() || []),
+        ...(d.path.length
+          ? ["Проверенный порядок · " + d.path.map(label).join(" → ")]
+          : []),
+        "Подтвердите меню по порядку. Внутри каждого можно сравнить другую доступную карту.",
+      ].join("\n");
+    if (/моб|иммун|сопротив|враг|monster|enem|resist/.test(q))
+      return (
+        d.threats.map((x) => x.text).join("\n") ||
+        "Сначала укажите противника в «Разборе потерь». Рамка детектора требует проверки."
+      );
+    if (/этап|режим|хм|stage|hard mode/.test(q))
+      return [
+        stageOf(r)
+          ? "Этап " + stageOf(r) + " · " + stageSource(r)
+          : "Этап не определён",
+        sceneInfo(r),
+        d.config.hm ? ruleText(d.config) : "Для расчёта выбран обычный режим",
+      ].join("\n");
+    if (/пораж|проиг|почему|стен|потер|hp|хп|loss|lose|lost|why/.test(q))
+      return [
+        ...d.findings,
+        ...d.tips.slice(0, 2),
+        "Причину проверьте на повторе.",
+      ].join("\n");
+    if (/сборк|билд|замен|build|swap/.test(q) && r.ranked)
+      return r.ranked.text.slice(0, 4).join("\n");
+    return practice(r).join("\n");
+  }
+  async function askDevice(r, question, signal) {
+    const model = globalThis.LanguageModel;
+    const session = await model.create({
+      signal,
+      expectedOutputs: [{ type: "text", languages: ["ru"] }],
+    });
+    try {
+      const brief = personal(r).body.slice(0, 3300);
+      return await session.prompt(
+        "Ты тренер Doodle Lab. Ответь по-русски кратко только по отчёту. Не выдумывай цифры или причины. Отделяй модель от наблюдений. Если данных мало, укажи что проверить.\nОтчёт\n" +
+          brief +
+          "\nВопрос игрока\n" +
+          question,
+        { signal },
+      );
+    } finally {
+      session.destroy?.();
+    }
+  }
+  stages.push({
+    render(r) {
+      const { $, signal } = r;
+      $("Review").insertAdjacentHTML(
+        "beforebegin",
+        `<section class="sheet" id="aiPlan"><h2>План на следующие бои</h2><ol class="aiSteps" id="aiTasks">${taskList(r)}</ol>
+      <details id="aiChat"><summary>Задать вопрос тренеру</summary>
+      <p>Подсказки по отчёту работают на устройстве. Задайте вопрос о картах, мобах, потерях или подборе.</p>
+      <div class="tokens">${["Почему потерял HP?", "Какие иммунитеты?", "Что поменять в сборке?", "Какой порядок карт?"].map((q) => `<button data-question="${q}">${q}</button>`).join("")}</div>
+      <form id="aiAsk"><label>Вопрос по этому бою<input id="aiQuestion" required maxlength="350" autocomplete="off"></label>
+      <label id="aiModelChoice" hidden><input type="checkbox" id="aiModel"> Использовать локальную языковую модель браузера. Ответ может содержать ошибки.</label>
+      <small id="aiAvailability">Подсказки по правилам. Русскоязычная модель браузера недоступна.</small>
+      <button id="aiAnswer">Спросить</button></form>
+      <div id="aiReplies" aria-live="polite"></div></details></section>`,
+      );
+      const chat = $("Chat"),
+        box = $("Replies"),
+        input = $("Question"),
+        ask = $("Ask"),
+        btn = $("Answer"),
+        opt = $("Model");
+      chat.ontoggle = async () => {
+        if (!chat.open || !globalThis.LanguageModel?.availability) return;
+        try {
+          const state = await globalThis.LanguageModel.availability({
+            expectedOutputs: [{ type: "text", languages: ["ru"] }],
+          });
+          if (chat.isConnected && state === "available") {
+            $("ModelChoice").hidden = false;
+            $("Availability").textContent =
+              "Установленная модель работает без отправки отчёта.";
+          }
+        } catch {}
+      };
+      let ctrl;
+      r.cancelChat = () => {
+        ctrl?.abort();
+        signal.removeEventListener("abort", r.cancelChat);
+      };
+      signal.addEventListener("abort", r.cancelChat, { once: true });
+      chat.querySelectorAll("[data-question]").forEach(
+        (b) =>
+          (b.onclick = () => {
+            if (!btn.disabled) {
+              input.value = b.dataset.question;
+              ask.requestSubmit();
+            }
+          }),
+      );
+      ask.onsubmit = async (e) => {
+        e.preventDefault();
+        const q = input.value.trim();
+        if (!q || btn.disabled) return;
+        let answer = localAdvice(r, q),
+          source = "По правилам отчёта";
+        btn.disabled = true;
+        if (opt.checked) {
+          ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 30000);
+          btn.textContent = "Думаю…";
+          try {
+            const reply = await askDevice(r, q, ctrl.signal);
+            if (reply?.trim()) {
+              answer = reply.slice(0, 2400);
+              source = "Модель браузера · сверьте ответ";
+            }
+          } catch {
+            source = "Модель недоступна · по правилам отчёта";
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+        btn.disabled = false;
+        btn.textContent = "Спросить";
+        if (!box.isConnected || signal.aborted) return;
+        const row = document.createElement("p");
+        row.textContent = q + "\n" + source + "\n" + answer;
+        box.prepend(row);
+        if (box.childElementCount > 5) box.lastElementChild.remove();
+        input.value = "";
+      };
+    },
+  });
+  Object.assign(api, { practice, localAdvice });
   // MORE
   return api;
 })();

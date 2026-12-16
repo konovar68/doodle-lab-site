@@ -294,3 +294,14 @@ assert.ok(A.enemyRisk(6, Sim.config()).effects.includes("оглушение"));
       .includes("условное"),
   );
 }
+
+{
+  const r = {
+    ...mock,
+    manualStage: 19,
+    diagnosis: A.diagnosis({ ...mock, foe: 3 }),
+  };
+  assert.ok(A.practice(r).join(" ").includes("Земляной голем"));
+  assert.ok(A.localAdvice(r, "какие иммунитеты?").includes("электричеству"));
+  assert.ok(A.localAdvice(r, "stage").includes("19"));
+}

@@ -345,6 +345,23 @@ const Locale = (() => {
     "Видео обрабатывается на устройстве и остаётся у вас":"Your video stays on this device",
     "Проверить HP":"Check HP", "Исключить":"Exclude", "Вернуть замер":"Undo change"
   });
+  Object.assign(terms, {
+    "План на следующие бои":"Practice plan",
+    "Задать вопрос тренеру":"Ask the coach",
+    "Загрузить сборку со скриншотов":"Import build from screenshots",
+    "Ключевые моменты":"Key moments",
+    "Создать клип":"Create clip",
+    "Подобрать сборку":"Find a build",
+    "Итоги боя":"Battle summary",
+    "Сравнить две записи":"Compare two recordings",
+    "Сравнить карты":"Compare cards",
+    "Что было бы при другом выборе":"What if I picked a different card",
+    "Победные сборки":"Winning builds",
+    "Спросить":"Ask",
+    "Подбор":"Build search",
+    "План":"Plan",
+    "Разбор потерь":"Damage review"
+  });
   const ru = /[А-Яа-яЁё]/;
   function translate(s) {
     if (!s || !ru.test(s)) return s;

@@ -179,3 +179,37 @@ with sync_playwright() as pw:
     assert "Победы · 1 из 2" in page.inner_text("#aiWins")
     assert "Поражение" in page.inner_text("#aiDiff")
     assert not errors,errors
+
+    page.click("#aiChat summary")
+    page.locator("#aiChat [data-question]").first.click()
+    assert "По правилам отчёта" in page.inner_text("#aiReplies")
+    page.fill("#aiQuestion","<img src=x onerror=alert(1)>")
+    page.click("#aiAnswer")
+    assert not page.locator("#aiReplies img").count()
+    page.evaluate("""Object.defineProperty(window, 'LanguageModel', {configurable:true,value:{
+      availability: async()=>"available",
+      create: async()=>({prompt:async text=>text.includes("Этап 57")?"local-test":"missing",destroy:()=>window.done=true})
+    }})""")
+    page.click("#aiChat summary")
+    page.click("#aiChat summary")
+    page.check("#aiModel")
+    page.fill("#aiQuestion","Какая сборка?")
+    page.click("#aiAnswer")
+    expect(page.locator("#aiReplies")).to_contain_text("local-test")
+    assert page.evaluate("window.done")
+    page.set_input_files("#aiFile","tests/hard-defeat.webm")
+    page.click("#aiGo")
+    expect(page.locator("#aiOutcome")).to_have_value("2",timeout=60000)
+    assert page.input_value("#aiMode")=="2"
+    assert page.input_value("#aiStage")==""
+    if not page.locator("#aiEditor details").first.evaluate("(el)=>el.open"):
+        page.locator("#aiEditor summary").first.click()
+    page.click("#aiSnap")
+    page.select_option("#aiClass","19")
+    page.check("#aiLearn")
+    page.locator("#aiBox").evaluate("""el=>{const b=el.getBoundingClientRect();el.dispatchEvent(new MouseEvent("click",{clientX:b.x+b.width*.5,clientY:b.y+b.height*.25}))}""")
+    page.click("#aiSave")
+    assert page.evaluate("Lab.context().read('vision',[])[0].foe===19")
+    page.click("#aiForget")
+    assert page.evaluate("Lab.context().read('vision',[]).length===0")
+    assert not errors,errors
