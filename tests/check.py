@@ -75,7 +75,11 @@ def check_costs(page, base):
 
 def check_sources(page, base):
     page.goto(base+'#updates')
-    expect(page.locator('#pending a')).to_have_count(30)
+    page.goto(base+'#updates/pending')
+    expect(page.locator('#pending[open] a')).to_have_count(28)
+    expect(page.locator('#by-name a')).to_have_count(16)
+    expect(page.locator('#hard-branches a')).to_have_count(19)
+    expect(page.locator('#pending a[href="#skill/4/9"]')).to_have_count(0)
     expect(page.locator('#pending a[href="#skill/6/8"]')).to_have_count(1)
     page.select_option('#source-skill','10')
     expect(page.locator('[data-source]:visible:not([data-source="10"])')).to_have_count(0)
@@ -88,6 +92,15 @@ def check_sources(page, base):
         expect(page.locator('#detail')).to_contain_text(text)
         expect(page.locator('#detail .badge')).to_have_text('Видео боя')
         assert '#t=' in page.locator('#detail .refs a').first.get_attribute('href')
+    page.goto(base+'#skill/12/6')
+    expect(page.locator('#detail')).to_contain_text('Giant Log нельзя заблокировать')
+    for key, text in [('4/9', 'на 1,5 секунды'), ('2/4', 'уменьшает урон Урагана на 30%'),
+                      ('12/13', 'поджигать монстров'), ('5/6', 'периодический урон')]:
+        page.goto(base+'#skill/'+key)
+        expect(page.locator('#detail')).to_contain_text(text)
+        expect(page.locator('#detail .badge')).to_have_text('Снимок игры')
+    page.goto(base+'#skill/9/16')
+    expect(page.locator('#detail .badge')).to_contain_text('требуется проверка')
     page.goto(base+'#skill/6/8')
     expect(page.locator('#detail .badge')).to_have_text('Расхождение названий')
 
@@ -95,7 +108,7 @@ def check_sources(page, base):
 def check_hard_mode(page, base):
     page.goto(base+'#atlas')
     page.click('.atlas-tabs a[href="#hard"]')
-    expect(page.locator('.card')).to_have_count(7)
+    expect(page.locator('.card')).to_have_count(8)
     page.click('.hard-note summary')
     expect(page.locator('.hard-note')).to_contain_text('112 осколков')
     page.fill('.search input','Steady Saw')
@@ -108,7 +121,7 @@ def check_hard_mode(page, base):
     page.fill('.search input','')
     page.click('[data-filter=fire]')
     expect(page.locator('.card')).to_have_count(2)
-    for i in range(16,23):
+    for i in range(16,24):
         page.goto(base+f'#skill/{i}')
         page.wait_for_selector(f'g[data-card="{i},1"]')
         assert page.locator('[data-node]').count()==page.locator('g[data-card]').count()
@@ -118,13 +131,28 @@ def check_hard_mode(page, base):
             const box = g.querySelector('rect').getBBox()
             return [...g.querySelectorAll('text')].every(t=>t.getBBox().x+t.getBBox().width<=box.x+box.width)
         })"""), i
+    page.goto(base+'#skill/23/7')
+    expect(page.locator('#detail')).to_contain_text('вероятностью 10%')
+    expect(page.locator('#detail')).to_contain_text('игнорирует сопротивление')
+    expect(page.locator('path[stroke-dasharray]')).to_have_count(3)
+    page.click('g[data-card="23,3"]')
+    page.click('#detail a[href="#skill/23/2"]')
+    expect(page.locator('#detail')).to_contain_text('от чего считается процент')
+    page.goto(base+'#skill/16/10')
+    expect(page.locator('#detail')).to_contain_text('уменьшается вдвое')
+    expect(page.locator('#detail a[href^="#skill/16/"]')).to_have_count(4)
+    page.goto(base+'#skill/17/10')
+    expect(page.locator('#detail')).to_contain_text('Ур. 17 · по данным игроков')
+    expect(page.locator('#detail .warn a')).to_have_count(2)
+    page.click('#detail .warn a[href="#skill/17/8"]')
+    expect(page.locator('#detail .warn a[href="#skill/17/10"]')).to_have_count(1)
     page.goto(base+'#skill/16/3')
     expect(page.locator('#detail')).to_contain_text('на 240%')
     expect(page.locator('#detail')).to_contain_text('Ур. 9')
     assert page.locator('#detail .refs a').first.get_attribute('href').endswith('#t=275')
     page.goto(base+'#updates')
     page.select_option('#source-skill','16')
-    expect(page.locator('[data-source="16"]:visible')).to_have_count(9)
+    expect(page.locator('[data-source="16"]:visible')).to_have_count(10)
     for card, text in [('2/9','оглушает цель на 2 секунды'), ('2/11','ещё один малый ураган'),
                        ('6/5','увеличивается на 25%'), ('13/10','1% максимального'),
                        ('14/8','постепенно растёт до 200%')]:
@@ -152,6 +180,11 @@ def check_offline(page, base):
     page.click('.card a[href="#skill/16"]')
     expect(page.locator('#detail')).to_contain_text('два дополнительных пуска')
     assert page.locator('[download="crescent.svg"]').get_attribute('href').startswith('data:image/svg+xml')
+    page.click('.back')
+    page.click('.card a[href="#skill/23"]')
+    page.click('g[data-card="23,4"]')
+    expect(page.locator('#detail')).to_contain_text('Знака прибавки нет')
+    assert page.locator('[download="blizzard.svg"]').get_attribute('href').startswith('data:image/svg+xml')
     assert not errors, errors
     print('Passed standalone guide checks')
 

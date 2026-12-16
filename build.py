@@ -57,6 +57,13 @@ def build(refresh=False):
         for idx, node in enumerate(tree['nodes'], 1):
             assert node['id'] == idx
             validate(node)
+            if tree.get('hard'):
+                if node['incoming'] or node['excludes'] or node['levelStatus'] == 'community':
+                    assert node['pathRef'] in node['refs']
+                for peer in node['excludes']:
+                    assert 1 <= peer <= len(tree['nodes']) and peer != idx
+                    assert idx in tree['nodes'][peer-1]['excludes']
+                assert not set(node['incoming']).intersection(node['excludes'])
         kind = tree['kind']
         assert kind not in charts
         path = public / 'charts' / (kind.lower() + '.svg')

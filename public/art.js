@@ -58,6 +58,7 @@ const family = [
   "bolt",
   "rock",
   "arc",
+  "ice",
 ];
 function drawing(id) {
   const color = elements[family[id]][1];
@@ -179,6 +180,16 @@ function drawing(id) {
       orb(44, 55, 7, "#fff") +
       orb(63, 52, 5, "#fff") +
       mark("M7 43L16 32M12 63L20 58"),
+    23:
+      shape(
+        "M9 34Q8 21 24 20Q36 1 57 16Q80 7 85 29Q96 44 71 46H23Q7 46 9 34Z",
+        "#c0edff",
+      ) +
+      shape(
+        "M23 51L37 51L15 79ZM49 50L66 50L36 93ZM76 52L89 52L64 80Z",
+        "#5ac5ff",
+      ) +
+      mark("M32 29H65M16 50L9 60M53 86L59 78"),
   };
   return `<svg class="spell" aria-hidden="true" viewBox="0 0 100 100" stroke="#282044" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.2"><path fill="${color}" opacity=".13" stroke="none" d="M7 43Q19 4 65 8T91 68Q78 96 33 91T7 43"/>${fig[id]}<path stroke="none" fill="${color}" d="M9 9l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM87 73l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>`;
 }

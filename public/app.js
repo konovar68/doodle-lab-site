@@ -43,8 +43,8 @@ function atlas(hard = false) {
  <div class="calc-tabs atlas-tabs"><a href="#atlas" ${hard ? "" : 'aria-current="page"'}>Обычные · ${trees.length}</a><a href="#hard" ${hard ? 'aria-current="page"' : ""}>ХМ · ${catalog.hard.length}</a></div>
  ${
    hard
-     ? `<div class="hard-note">Линии объединяют блоки одного навыка. Порядок выбора пока неизвестен. В книге указаны уровни навыка, в бою — эффекты карт.
- <details><summary>Что удалось проверить</summary><p>Для четырёх навыков найдены боевые карты. Для остальных трёх пока показаны только упоминания в книге и взаимодействия с учениками или самоцветами. В разделе Hard на снимке видны девять ячеек. Для двух пока нет надёжных названий.</p>
+     ? `<div class="hard-note">Пунктирные стрелки показывают пути, которые описали игроки. В книге указаны уровни навыка, в бою — эффекты карт. <a class="benefit" href="#updates/pending">Что ещё проверить →</a>
+ <details><summary>Что удалось проверить</summary><p>Для пяти навыков найдены боевые карты, для трёх других — записи в книге и взаимодействия. Игроки также упоминают Гравитационный шар (Gravity Ball). Его карточек пока нет. На снимке последняя ячейка закрыта до прохождения ХМ 45. Название в ней не видно.</p>
  <p>Проверка сочетаний и расчёт стоимости для ХМ пока недоступны. На снимке первый уровень Серповидного импульса стоит 112 осколков и 750 монет. Общая таблица мага к нему не подходит.</p>${references(...catalog.hardRefs, catalog.hard[0].guide)}</details></div>`
      : ""
  }
@@ -202,7 +202,7 @@ function detail(t, id) {
   const url = `#skill/${t.source}/`;
   const link = (k) => `<a href="${url + k}">${t.nodes[k - 1].ru}</a>`;
   const level = n.level
-    ? `Ур. ${n.level}`
+    ? `Ур. ${n.level}${n.levelStatus === "community" ? " · по данным игроков" : ""}`
     : n.levelStatus === "unclear"
       ? "Уровень неизвестен"
       : "";
@@ -214,10 +214,11 @@ function detail(t, id) {
     `<div class="sub"><h2>${n.ru}</h2><b>${level}</b></div>
  <div class="en">${n.en}</div>${badge(n)}<div class="node-label">${n.effect}</div>
  <p>${n.detail}</p>
- ${references(...n.refs, t.guide)}
- ${n.incoming.length ? `<p>По схеме перед этой картой · ${n.incoming.map(link).join(" + ")}</p>` : ""}
+ ${references(...n.refs, ...next.map((k) => t.nodes[k - 1].pathRef).filter(Boolean), t.guide)}
+ ${t.hard && (n.incoming.length || next.length || n.excludes.length) ? "<p>Связи указаны по схеме игроков. Полный набор условий пока неизвестен.</p>" : ""}
+ ${n.incoming.length ? `<p>По схеме перед этой картой · ${n.incoming.map(link).join(t.hard ? ", " : " + ")}</p>` : ""}
  ${next.length ? `<p>Далее по схеме · ${next.map(link).join(", ")}</p>` : ""}
- ${n.excludes.length ? `<p class="warn">Несовместимо с ${n.excludes.map(link).join(", ")}</p>` : ""}
+ ${n.excludes.length ? `<p class="warn">${t.hard ? "По данным игроков, несовместимо с" : "Несовместимо с"} ${n.excludes.map(link).join(", ")}</p>` : ""}
  ${["FIREBLAST", "SERIAL_FIREBALLS"].includes(n.perk) ? "<p>Огненный взрыв и серия совместимы с уровня 25 по допущению модели.</p>" : ""}
  <div class="actions">${other ? button(`#skill/${other}` + (n.linkedNode ? "/" + n.linkedNode[1] : ""), trees[other - 1].ru + " ↗") : n.perk ? button(`#calc/${t.source}/${n.id}`, "Проверить сочетание") : ""}
  ${n.level && n.role === "upgrade" ? `<a class="cost-link" href="#upgrade/mage/0/${n.level}">Стоимость до ур. ${n.level} →</a>` : ""}
@@ -425,14 +426,14 @@ const evidence = {
   stage: "Ступень не уточнена",
   alias: "Расхождение названий",
   screen: "Снимок игры",
-  patch: "Обновление 2024 года",
+  patch: "Заметки об обновлении",
   community: "По данным сообщества",
   name: "По названию",
   scheme: "По схеме",
   unknown: "Только название и связи",
 };
 function badge(n) {
-  return `<span class="badge ${n.status}">${evidence[n.status]}</span>`;
+  return `<span class="badge ${n.status}">${evidence[n.status]}${n.needsCheck && n.status === "community" ? " · требуется проверка" : ""}</span>`;
 }
 function references(...keys) {
   return `<div class="refs">${[...new Set(keys)]
@@ -447,35 +448,50 @@ function updates() {
     (t.hard ? t.nodes : unique(t)).map((n) => ({ t, n })),
   );
   const highlights = allCards.filter(
-    ({ n }) => n.refs.length && n.status !== "unknown" && !n.needsCheck,
+    ({ n }) => n.refs.length && n.status !== "unknown",
   );
   const pending = allCards.filter(
-    ({ n }) => n.status === "unknown" || n.needsCheck,
+    ({ t, n }) => !t.hard && (n.status === "unknown" || n.needsCheck),
   );
+  const reviewList = (
+    label,
+    cards,
+    id,
+  ) => `<details class="sheet breakdown" id="${id}">
+    <summary>${label} · ${cards.length}</summary>
+    ${cards.map(({ t, n }) => `<a class="file" href="#skill/${t.source}/${n.id}"><span>${t.ru} · ${n.ru}<br><small>${n.en} · ${evidence[n.status]}</small></span> →</a>`).join("")}</details>`;
+  const byName = allCards.filter(({ t, n }) => !t.hard && n.status === "name");
+  const branches = allCards.filter(({ t, n }) => t.hard && n.role === "branch");
   main.innerHTML =
     back +
     heading(
       "Источники и проверка",
-      "За основу взяты записи боёв, скриншоты и публикации 2023–2025 годов. Номер версии игры виден не во всех материалах.",
+      "За основу взяты записи боёв, скриншоты и публикации 2023–2026 годов. Номер версии игры виден не во всех материалах.",
     ) +
     `<section class="sheet"><h2>Как читать атлас</h2>
     <p>Ссылки на кадры ведут к моменту выбора карты. Если плеер открыл начало ролика, перемотайте к указанному времени. Снимки игры и заметки об обновлениях показывают, как работал навык на дату публикации. Изменения между версиями не считаются прибавкой за выбор карты. Сведения сообщества отмечены отдельно.</p>
-    <p>В разделе <a href="#hard">ХМ</a> показаны только найденные фрагменты схем. Линии объединяют эффекты одного навыка. Уровень в книге показывает момент открытия или изменения карты. Числа в бою могут зависеть от прокачки.</p>
+    <p>В разделе <a href="#hard">ХМ</a> показаны только найденные фрагменты схем. Пунктирные стрелки, несовместимости и уровни со знаком вопроса взяты из схем игроков. Даже если эффект виден на снимке, условия его открытия могут требовать проверки. Уровень в книге показывает момент открытия или изменения карты. Числа в бою могут зависеть от прокачки.</p>
     <p>При повторении названий пометка «Ступень не уточнена» означает, что на видео показан один выбор. Нельзя автоматически начислять такой же бонус на каждом шаге. Если названия в записи и схеме расходятся, это отмечено отдельно.</p>
     <p><a href="#upgrade">Калькулятор прокачки</a> использует две таблицы стоимости. Для мага доступны уровни 1–40, для ученика 1–19. Каждая строка задаёт затраты на достижение соответствующего уровня одного навыка.</p>
     <p>Если известно только название, в карточке указано возможное направление улучшения. Схемы Advanced Skill Info показывают связи, уровни и несовместимости. По ним нельзя вычислить урон. Переводы названий рабочие.</p>
-    <p>При проверке сочетаний учитываются все входящие стрелки. По схемам не всегда понятно, достаточно ли одной. Четыре карты с неразборчивым уровнем отключены. Запрет сочетания Огненного взрыва и Серии огненных шаров до уровня 25 принят для расчёта.</p>
+    <p>При проверке сочетаний обычных навыков учитываются все входящие стрелки. По схемам не всегда понятно, достаточно ли одной. Четыре карты с неразборчивым уровнем отключены. Запрет сочетания Огненного взрыва и Серии огненных шаров до уровня 25 принят для расчёта.</p>
     ${references("base", "guide1", "guide2", "guide3", "guide4")}</section>
-    <details class="sheet breakdown" id="pending"><summary>Обычные навыки · ждут проверки · ${pending.length}</summary>
-    <p>Для этих карт пока нет однозначной игровой подсказки.</p>
-    ${pending.map(({ t, n }) => `<a class="file" href="#skill/${t.source}/${n.id}">${t.ru} · ${n.ru} →</a>`).join("")}</details>
+    <section class="sheet" id="review"><h2>Что ещё проверить</h2>
+    <p>В основном списке есть карты без точной подсказки, включая наблюдения игроков и спорные названия. Отдельно собраны описания по названию и ветки ХМ без снимка эффекта.</p>
+    ${reviewList("Обычные навыки · ждут проверки", pending, "pending")}
+    ${reviewList("Обычные навыки · описаны по названию", byName, "by-name")}
+    ${reviewList("ХМ · ветки по схемам игроков", branches, "hard-branches")}</section>
     <h2 class="group-title">Карты с дополнительными источниками</h2>
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
-    <section class="sheet"><h2>3.1 · Атлас навыков</h2><p>В веб-справочнике пересмотрены 174 улучшения. Вместо экспериментальных прибавок показаны описания с источниками. Калькулятор считает затраты на прокачку и проверяет сочетания карт. Противники и самоцветы остаются примерами из симулятора.</p>
+    <section class="sheet"><h2>3.1 · Атлас навыков</h2><p>В веб-справочнике пересмотрены 174 улучшения. Вместо экспериментальных прибавок показаны описания с источниками. В разделе ХМ добавлены пути развития пяти навыков и записи ещё о трёх. Калькулятор считает затраты на прокачку и проверяет сочетания карт. Противники и самоцветы остаются примерами из симулятора.</p>
     <h2>3.0 · Исследования</h2><p>Появились повторы боёв, сравнение билдов и распознавание текста на устройстве.</p>
     <h2>2.0 · Противники</h2><p>Добавлены шесть видов противников, сопротивления, щиты и ограничения сложного режима.</p></section>`;
+  if (location.hash === "#updates/pending") {
+    $("#pending").open = true;
+    $("#review").scrollIntoView();
+  }
   $("#source-skill").onchange = (e) => {
     for (const card of document.querySelectorAll("[data-source]"))
       card.hidden = !!e.target.value && card.dataset.source !== e.target.value;
