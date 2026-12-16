@@ -197,20 +197,20 @@ const AICoach = (() => {
     root.innerHTML =
       heading(
         "Doodle AI Coach",
-        "Видео обрабатывается на устройстве и остаётся у вас.",
+        "Проверьте бой или составьте план для аккаунта. Видео остаётся на устройстве.",
       ) +
       `<div class="labgrid coach"><section class="sheet">
       <div id="aiDrop">
         <label id="aiPicker">
-          <input id="aiFile" type="file" accept="video/*" aria-label="Выбрать видео">
+          <input id="aiFile" multiple type="file" accept="video/*" aria-label="Выбрать видео">
           <svg width="40" height="40" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="5"/><path d="M13 11l8 5-8 5z"/></svg>
           <span id="aiPickText">Выбрать видео</span>
           <span id="aiFilename" translate="no"></span>
-          <span id="aiHint">Из галереи или файлов · MP4, WebM</span>
+          <span id="aiHint">До 6 записей · MP4, WebM</span>
         </label>
         <div id="aiExample"><button id="aiDemo">Попробовать на примере</button><small>4 секунды · тестовая шкала HP</small></div>
       </div>
-      <p role="status" id="aiState"></p>
+      <div id="aiQueue" hidden></div><p role="status" id="aiState"></p>
       <div id="aiClip" hidden>
         <video controls playsinline muted id="aiPlayer"></video>
         <fieldset id="aiRange"><legend>Сколько взять с конца записи?</legend>
@@ -330,9 +330,57 @@ const AICoach = (() => {
       info("Читаю запись…");
       v.src = url;
     }
+    let files = [],
+      current = 0,
+      batch = false,
+      results = [];
+    function displayQueue() {
+      const box = $("Queue");
+      box.hidden = files.length < 2;
+      if (box.hidden) {
+        box.replaceChildren();
+        return;
+      }
+      box.innerHTML = `<h3>Очередь · ${current + 1} / ${files.length}</h3>
+      <p>Пакетный разбор использует конец каждой записи, до 90 секунд. Сводки остаются до смены очереди. Перед переключением сохраните нужные правки в «Мои отчёты».</p>
+      ${files.map((f, i) => `<button data-index="${i}" aria-pressed="${current === i}" ${batch ? "disabled" : ""}><b>${i + 1} · ${esc(f.name)}</b><br>${esc(results[i] || "Открыть")}</button>`).join("")}
+      <button id="aiBatch" class="btn">${batch ? "Остановить очередь" : "Разобрать все"}</button>`;
+      box
+        .querySelectorAll("[data-index]")
+        .forEach((b) => (b.onclick = () => openAt(+b.dataset.index)));
+      $("Batch").onclick = () => {
+        if (batch) {
+          batch = false;
+          stop();
+          displayQueue();
+          info("Очередь остановлена.");
+          return;
+        }
+        batch = true;
+        results = [];
+        openAt(0);
+      };
+    }
+    function openAt(index) {
+      current = index;
+      loadVideo(files[index]);
+      displayQueue();
+    }
+    function enqueue(list) {
+      const chosen = Array.from(list);
+      if (!chosen.length) return;
+      if (
+        chosen.length > 6 ||
+        chosen.some((x) => x.type && !x.type.startsWith("video/"))
+      )
+        return info("Выберите от одной до шести видеозаписей.");
+      files = chosen;
+      batch = false;
+      results = [];
+      openAt(0);
+    }
     $("File").onchange = (e) => {
-      const file = e.target.files[0];
-      if (file) loadVideo(file);
+      enqueue(e.target.files);
       e.target.value = "";
     };
     $("Picker").ondragover = (e) => {
@@ -343,10 +391,12 @@ const AICoach = (() => {
     $("Picker").ondrop = (e) => {
       e.preventDefault();
       $("Picker").classList.remove("drag");
-      if (e.dataTransfer.files.length === 1) loadVideo(e.dataTransfer.files[0]);
-      else info("Выберите одну запись боя.");
+      enqueue(e.dataTransfer.files);
     };
     $("Demo").onclick = async (e) => {
+      batch = false;
+      files = [];
+      displayQueue();
       const btn = e.currentTarget,
         previous = url;
       btn.disabled = true;
@@ -369,6 +419,8 @@ const AICoach = (() => {
         !v.videoWidth ||
         !v.videoHeight
       ) {
+        batch = false;
+        displayQueue();
         info("Не удалось прочитать видео. Попробуйте другую запись.");
         $("Example").hidden = false;
         return;
@@ -376,11 +428,13 @@ const AICoach = (() => {
       $("Clip").hidden = false;
       choose(tail(v.duration, 90), v.duration > 90 ? 90 : 0);
       info("Запись готова · " + stamp(v.duration));
-      if (demo) $("Go").click();
+      if (demo || batch) $("Go").click();
       else if (innerWidth < 740) $("State").scrollIntoView({ block: "start" });
     };
     v.onerror = () => {
       if (!root.contains(v)) return;
+      batch = false;
+      displayQueue();
       stop();
       $("Go").disabled = true;
       $("Example").hidden = false;
@@ -388,6 +442,8 @@ const AICoach = (() => {
       info("Не удалось открыть запись. Попробуйте MP4 или WebM.");
     };
     $("Stop").onclick = () => {
+      batch = false;
+      displayQueue();
       stop();
       info("Анализ остановлен.");
     };
@@ -481,11 +537,22 @@ const AICoach = (() => {
           }
         };
         run.render();
+        if (files.length > 1 && !demo) {
+          results[current] = $("Title").textContent;
+          if (batch && current + 1 < files.length) {
+            openAt(current + 1);
+            return;
+          }
+          batch = false;
+          displayQueue();
+        }
         info("Разбор готов.");
         $("Result").scrollIntoView({ block: "start" });
         v.currentTime = start;
       } catch (e) {
         if (!signal.aborted) {
+          batch = false;
+          displayQueue();
           console.error(e);
           info(
             "Не удалось прочитать фрагмент. Попробуйте более короткую запись.",
@@ -2073,6 +2140,7 @@ const AICoach = (() => {
         r.branches = null;
         r.priorities = null;
         r.robust = null;
+        r.complete = null;
         r.trialKey = key;
       }
       $("Review").insertAdjacentHTML(
@@ -2139,7 +2207,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 69.0 · " + title,
+      "Doodle AI Coach 70.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2191,6 +2259,7 @@ const AICoach = (() => {
       ...(r.rating?.text || []),
       ...(r.branches?.text || []),
       ...(r.priorities?.text || []),
+      ...(r.complete?.text || []),
       ...(r.robust?.text || []),
       ...(r.kit?.text || []),
       ...(r.purchases?.text || []),
@@ -2261,7 +2330,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 69.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 70.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2277,7 +2346,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-69.0.txt",
+            "Doodle-Coach-70.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -2598,6 +2667,7 @@ const AICoach = (() => {
       };
       function use(build, labels) {
         env.c = build;
+        env.accountChanged?.();
         env.imported = labels.join(", ");
         $("GearStatus").textContent = labels.length
           ? "Для анализа · " + env.imported
@@ -4854,6 +4924,7 @@ const AICoach = (() => {
               ? ["Panelrating", "Оцените сборку"]
               : ["Plan", "Откройте план тренировок"];
     const actions = [
+      ["Auto", "Полный план", r.complete],
       ["Panelpriorities", "Мой план", r.priorities],
       ["Panelrating", "Прогноз", r.rating],
       ["Damage", "Урон", r.damage?.length],
@@ -5735,5 +5806,408 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { similarWins });
+
+  // Account-wide review. Evaluate independent changes on the same initial build.
+  async function accountPlan(r, c, check, targets, goal) {
+    const wallet = Planner.budget(r.read("wallet", {})),
+      daily = Planner.budget(r.read("daily", {}));
+    const review = await priorities(r, c, check, goal, 5);
+    if (!review || !(await check("Экипировка"))) return;
+    const kit = await fitKit(
+      c,
+      { ...r.read("inventory", {}), ...r.stock },
+      r.read("roster", []),
+      r.gemName,
+      check,
+    );
+    if (!kit || !(await check("Состав навыков"))) return;
+    const robust = await robustBuild(
+      c,
+      targets.slice(0, 4),
+      r.read("allowed", null),
+      check,
+    );
+    if (!robust || !(await check("План на семь дней"))) return;
+    const week = await spending(c, wallet, daily, 7, check);
+    if (!week || !(await check("Проверка прогноза"))) return;
+    const forecast = await forecastStages(
+      c,
+      check,
+      r.read("coachHistory", []),
+      r.identity,
+    );
+    if (!forecast || !(await check("Сравнение вариантов"))) return;
+    const seed = 1 + ((c.seed + 7331) % 99990000);
+    const evaluate = (build) => Planner.evaluate({ ...build, seed }, 12);
+    const ref = evaluate(c),
+      compare = objectiveSort(goal);
+    const choices = [
+      ["Сменить экипировку или ученика", kit],
+      ["Сменить набор навыков", robust],
+      ["Купить улучшение", review],
+    ];
+    const best = choices
+      .filter(([, a]) => a.build)
+      .map(([name, a]) => ({ name, build: a.build, result: evaluate(a.build) }))
+      .filter((x) => compare(x.result, ref) < 0)
+      .sort((a, b) => compare(a.result, b.result))[0];
+    const sections = [
+      [
+        "Первый шаг",
+        [
+          "Текущий набор · " + score(ref),
+          best
+            ? best.name + " · " + score(best.result)
+            : "Не спешите тратить ресурсы. Явного выигрыша от одной замены нет.",
+        ],
+      ],
+      ["Мой стиль и ресурсы", review.text],
+      ["Бесплатные замены", kit.text],
+      ["Навыки и противники", robust.text],
+      ["Ближайшие 7 дней", week.text],
+      ["Следующие этапы", forecast.text],
+    ];
+    return {
+      sections,
+      build: best?.build,
+      text: sections.flatMap(([k, lines]) => [k, ...lines]),
+    };
+  }
+  function accountWidget(r, box, c, targets, initial) {
+    const { esc } = r;
+    box.innerHTML = `<h3>${c.hm ? "ХМ" : "Этап"} ${c.stage} · атака ${Sim.bonuses(c).attack}</h3>
+      <p>${c.skills.map(spell).join(" + ")}</p>
+      <p>Проверим профиль, инвентарь и бюджет. Сравним отдельные замены на 12 новых боях без изменения профиля. При равном числе побед учитываем выбранную цель.</p>
+      <label>Цель<select><option value="hp">Прочность стены</option><option value="hold">Контроль</option><option value="tempo">Урон в секунду</option></select></label>
+      <button class="btn" data-auto>Составить план</button><button data-stop hidden>Остановить</button>
+      <p role="status"></p><div data-plan></div>`;
+    const q = (s) => box.querySelector(s),
+      btn = q("[data-auto]"),
+      stop = q("[data-stop]"),
+      status = q("[role=status]"),
+      out = q("[data-plan]"),
+      select = q("select");
+    const present = (plan) => {
+      select.value = plan.goal;
+      out.innerHTML =
+        plan.sections
+          .map(([title, items], i) =>
+            i
+              ? `<details><summary>${title}</summary>${lines(items.map(esc))}</details>`
+              : `<div class="aiFirst"><b>${title}</b>${lines(items.map(esc))}${plan.build ? `<a href="#hero/${Planner.encode(plan.build)}">Открыть вариант</a>` : ""}</div>`,
+          )
+          .join("") +
+        "<small>Разделы сравниваются с исходной сборкой отдельно. Эффекты нельзя складывать.</small>";
+    };
+    if (initial) present(initial);
+    let cancel = false;
+    const reset = () => {
+      out.replaceChildren();
+      if (r.diagnosis) {
+        r.complete = null;
+        r.refreshReport();
+      }
+    };
+    select.onchange = reset;
+    stop.onclick = () => (cancel = true);
+    btn.onclick = async () => {
+      reset();
+      cancel = false;
+      btn.disabled = select.disabled = true;
+      stop.hidden = false;
+      const check = async (text) => {
+        if (text) status.textContent = text;
+        await new Promise((ok) => setTimeout(ok, 1));
+        return !cancel && box.isConnected && !r.signal?.aborted;
+      };
+      try {
+        const result = await accountPlan(r, c, check, targets, select.value);
+        if (!result || cancel || !box.isConnected) {
+          status.textContent = "Остановлено";
+          return;
+        }
+        result.goal = select.value;
+        present(result);
+        status.textContent = "План готов";
+        if (r.diagnosis) {
+          r.complete = result;
+          r.refreshReport();
+        }
+      } catch (e) {
+        status.textContent = "Не удалось завершить расчёт.";
+        console.error(e);
+      } finally {
+        btn.disabled = select.disabled = false;
+        stop.hidden = true;
+      }
+    };
+  }
+  // Voluntary checkpoints contain numeric stats only, no video or player name.
+  function checkpoints(action, value) {
+    return new Promise((ok, fail) => {
+      const req = indexedDB.open("doodle-lab-progress", 1);
+      req.onupgradeneeded = () =>
+        req.result.createObjectStore("levels", { autoIncrement: true });
+      req.onerror = () => fail(req.error);
+      req.onblocked = () => fail(Error("blocked"));
+      req.onsuccess = () => {
+        const db = req.result,
+          tx = db.transaction("levels", "readwrite"),
+          store = tx.objectStore("levels");
+        if (action === "add") store.add(value);
+        if (action === "remove") store.delete(value);
+        const keys = store.getAllKeys(),
+          rows = store.getAll();
+        keys.onsuccess = () => {
+          for (const k of keys.result.slice(0, -24)) store.delete(k);
+        };
+        tx.oncomplete = () => {
+          db.close();
+          ok(
+            rows.result
+              .map((r, i) => ({ ...r, key: keys.result[i] }))
+              .slice(-24)
+              .reverse(),
+          );
+        };
+        tx.onabort = () => {
+          db.close();
+          fail(tx.error);
+        };
+      };
+    });
+  }
+  stages.push({
+    setup(env) {
+      const { $ } = env;
+      $("Drop").insertAdjacentHTML(
+        "beforebegin",
+        `<div class="aiNav"><button aria-pressed="true" data-tab="battle">Видео</button><button data-tab="account" aria-pressed="false">Аккаунт</button><button data-tab="history" aria-pressed="false">История</button></div><div id="aiDashboard" hidden><div id="aiAccount"></div><p><a href="#hero">Герой</a> · <a href="#inventory">Самоцветы</a> · <a href="#advisor">Бюджет</a></p><details id="aiDiary"><summary>Рост аккаунта</summary><p>До 24 снимков параметров на этом устройстве.</p><button id="aiRecord">Запомнить показатели</button><div id="aiTrend"></div></details></div>`,
+      );
+      const nav = $("Drop").parentElement.querySelector(".aiNav");
+      const diary = async (action, v) => {
+        const out = $("Trend");
+        if (!out) return;
+        try {
+          const rows = await checkpoints(action, v);
+          out.innerHTML = rows.length
+            ? `<h3>Изменение атаки</h3><div class="aiTrend">${rows
+                .slice()
+                .reverse()
+                .map(
+                  (x) =>
+                    `<span style="height:${Math.round((100 * x.attack) / Math.max(1, ...rows.map((v) => v.attack)))}%;background:var(--purple)"></span>`,
+                )
+                .join("")}</div>` +
+              rows
+                .map(
+                  (x, i) =>
+                    `<p>${new Date(x.date).toLocaleDateString()} · ${x.hm ? "ХМ" : "Этап"} ${+x.stage} · атака ${+x.attack} · HP ${+x.hp}${rows[i + 1] ? " · Δ атаки " + (x.attack - rows[i + 1].attack) : ""} <button data-erase="${+x.key}">Удалить</button></p>`,
+                )
+                .join("")
+            : "Снимков пока нет.";
+        } catch {
+          out.textContent = "Хранилище недоступно в этом браузере.";
+        }
+      };
+      $("Record").onclick = () => {
+        const b = Sim.bonuses(env.c);
+        diary("add", {
+          date: Date.now(),
+          attack: b.attack,
+          hp: b.hp,
+          hm: env.c.hm,
+          stage: env.c.stage,
+        });
+      };
+      $("Trend").onclick = (e) => {
+        if (e.target.dataset.erase) diary("remove", +e.target.dataset.erase);
+      };
+      $("Diary").ontoggle = () => {
+        if ($("Diary")?.open) diary();
+      };
+      const update = () =>
+        accountWidget(
+          env,
+          $("Account"),
+          env.c,
+          Expedition.chapter(env.c.stage, env.c.hm).ids.filter((x) =>
+            Sim.traits(x),
+          ),
+        );
+      env.accountChanged = () => {
+        if ($("Account").children.length) update();
+      };
+      nav.onclick = (e) => {
+        const tab = e.target.dataset.tab;
+        if (!tab) return;
+        for (const b of nav.children)
+          b.setAttribute(
+            "aria-pressed",
+            b.dataset.tab === tab ? "true" : "false",
+          );
+        $("Dashboard").hidden = tab !== "account";
+        $("Drop").hidden = tab !== "battle";
+        $("Archive").open = tab === "history";
+        if (tab === "account" && !$("Account").children.length) update();
+        if (tab === "history") $("Archive").scrollIntoView({ block: "start" });
+      };
+    },
+    render(r) {
+      if (!stageOf(r) || stageOf(r) > 100) return;
+      r.$("Hub").insertAdjacentHTML(
+        "afterend",
+        '<details id="aiAuto"><summary>Полный план по бою</summary><div></div></details>',
+      );
+      const box = r.$("Auto").querySelector("div");
+      const c = coachBuild(r);
+      const ids = [
+        ...new Set([
+          ...r.diagnosis.threats.map((t) => t.id),
+          ...Expedition.chapter(c.stage, c.hm).ids,
+        ]),
+      ].filter((i) => Sim.traits(i));
+      accountWidget(r, box, c, ids, r.complete);
+    },
+  });
+  Object.assign(api, { accountPlan });
+
+  // Render an anonymous 4:5 report without taking a frame from the player's recording.
+  function poster(r) {
+    const c = document.createElement("canvas");
+    c.width = 1080;
+    c.height = 1350;
+    const g = c.getContext("2d");
+    const font = (size, w = 700) =>
+      (g.font = `${w} ${size}px Manrope,Arial,sans-serif`);
+    const panel = (x, y, w, h, fill, radius = 30) => {
+      g.fillStyle = fill;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x, y, w, h, radius);
+      else g.rect(x, y, w, h);
+      g.fill();
+    };
+    const write = (s, x, y, color = "#1a213f") => {
+      g.fillStyle = color;
+      g.fillText(s, x, y);
+    };
+    const wrap = (s, y, n, step = 47) => {
+      const words = s.split(/\s+/);
+      let row = "";
+      while (words.length && n) {
+        const word = words[0];
+        if (row && g.measureText(row + " " + word).width > 866) {
+          write(row + (n === 1 ? "…" : ""), 95, y);
+          row = "";
+          y += step;
+          n--;
+        } else {
+          row += (row ? " " : "") + words.shift();
+        }
+      }
+      if (row && n) write(row, 95, y);
+    };
+    const d = r.diagnosis,
+      clean = r.summary.clean;
+    g.fillStyle = "#f1f0fc";
+    g.fillRect(0, 0, c.width, c.height);
+    panel(0, 0, 1080, 366, "#211951", 0);
+    font(32);
+    write("DOODLE LAB    /    AI COACH", 68, 88, "#bdb1ff");
+    font(74, 800);
+    write(
+      (d.config.hm ? "ХМ  " : "Этап  ") + (stageOf(r) || "?"),
+      68,
+      205,
+      "#ffffff",
+    );
+    font(42);
+    write(
+      (r.demo ? "Демо · " : "") +
+        ["Итог не указан", "Победа", "Поражение"][r.outcome || 0],
+      70,
+      277,
+      "#a3eed9",
+    );
+    panel(50, 319, 980, 335, "#ffffff");
+    font(34);
+    write("HP стены", 95, 385);
+    if (clean.length > 1) {
+      write(
+        Math.round(clean[0][1]) + "% → " + Math.round(clean.at(-1)[1]) + "%",
+        730,
+        385,
+        "#5a3fcb",
+      );
+      for (let i = 0; i < 3; i++) panel(95, 431 + i * 82, 890, 3, "#efeff6", 1);
+      g.beginPath();
+      clean.forEach(([at, hp], i) => {
+        const x = 95 + (890 * (at - r.start)) / r.len,
+          y = 595 - hp * 1.64;
+        if (!i || at - clean[i - 1][0] > Math.max(1.6, r.summary.step * 1.6))
+          g.moveTo(x, y);
+        else g.lineTo(x, y);
+      });
+      g.strokeStyle = "#6044d5";
+      g.lineWidth = 9;
+      g.lineJoin = "round";
+      g.stroke();
+    } else {
+      font(34, 500);
+      write("Не хватает замеров", 95, 503, "#686983");
+    }
+    panel(50, 679, 980, 230, "#ffffff");
+    font(28);
+    write(
+      d.observed.length ? "НАВЫКИ ПО КАРТАМ" : "НАВЫКИ ПРОФИЛЯ",
+      95,
+      741,
+      "#6252b5",
+    );
+    font(35);
+    wrap(d.config.skills.map(spell).join("  /  "), 797, 3, 43);
+    panel(50, 931, 980, 279, "#e0dbff");
+    font(28);
+    write("СЛЕДУЮЩИЙ ШАГ", 95, 992, "#5645b0");
+    font(36);
+    wrap(
+      r.complete?.sections[0][1][1] ||
+        practice(r)[0] ||
+        "Сверьте запись с результатом модели.",
+      1053,
+      4,
+      43,
+    );
+    font(27, 600);
+    write(
+      "Оценка модели  ·  konovar68.github.io/doodle-lab-site",
+      68,
+      1290,
+      "#585376",
+    );
+    return c;
+  }
+  stages.push({
+    render(r) {
+      const { $ } = r;
+      $("Text").insertAdjacentHTML(
+        "afterend",
+        '<button id="aiPoster">Карточка PNG</button>',
+      );
+      $("Poster").onclick = () => {
+        const card = poster(r);
+        card.setAttribute("aria-label", "Карточка со сводкой боя");
+        const out = $("Output");
+        out.replaceChildren(card);
+        if (!offline()) {
+          const a = document.createElement("a");
+          a.download = "Doodle-Lab-" + (stageOf(r) || "battle") + ".png";
+          a.href = card.toDataURL();
+          a.textContent = "Скачать PNG · 1080 × 1350";
+          out.append(a);
+        } else out.append("Сделайте снимок экрана, чтобы поделиться.");
+      };
+    },
+  });
   return api;
 })();

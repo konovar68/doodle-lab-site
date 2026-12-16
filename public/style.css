@@ -2275,3 +2275,43 @@ body:has(.startPanel) .quickbar{display:none}
 .aiTrend span{font-size:11px;font-weight:800;flex:1;max-width:36px;border-radius:4px 4px 0 0;text-align:center;min-height:18px;color:white}
 .aiMatch{border-left:3px solid var(--purple);background:var(--muted);padding:12px 14px;border-radius:4px 14px 14px 4px;margin:12px 0}
 .aiMatch p{margin:6px 0}
+
+/* Coach workspace */
+.aiNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--tint);margin:0 0 16px}
+#workbench .coach .aiNav button{background:transparent;color:var(--gray);border:0;border-radius:12px;margin:0;font-size:14px;min-height:44px;padding:6px;line-height:1.3}
+#workbench .coach .aiNav [aria-pressed=true]{background:var(--purple);color:white;box-shadow:0 3px 8px #40119423}
+#aiDashboard select,#aiAuto select{width:100%}
+#aiQueue [data-index]{text-align:left;padding:10px 14px;display:block;width:100%;margin:6px 0;max-width:100%}
+#aiQueue [aria-pressed=true]{border:2px solid var(--purple)}
+.aiFirst,.aiRoute{padding:14px;border:1px solid var(--border);border-radius:16px;background:var(--tint);margin:10px 0}
+.aiFirst b,.aiRoute h3{margin:0;color:var(--purple)}
+#aiGrid{max-height:384px;overflow:auto;max-width:100%}
+#aiGrid th,#aiGrid td,#cardRules td{text-align:left;overflow-wrap:normal;min-width:102px;padding:9px;font-size:14px}
+#aiGrid thead th{position:sticky;top:0;z-index:1;background:var(--paper)}
+#cardRules{margin:12px 0}
+#cardRules summary{font-weight:750;color:var(--purple);cursor:pointer}
+#cardRules table{min-width:0;width:100%;table-layout:fixed;margin:8px 0}
+#cardRules td{overflow-wrap:anywhere;min-width:0}
+#aiOutput canvas{max-height:none;border-radius:16px}
+#aiHub .aiTools{grid-template-columns:repeat(2,minmax(0,1fr))}
+#aiHub .aiTools button{font-size:14px;border-radius:12px}
+#aiAuto>summary{color:var(--purple)}
+#aiResult button[data-go]{min-height:42px}
+#aiQueue,#aiDashboard{margin:0 0 12px}
+@media(min-width:1050px){#aiHub .aiTools{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:480px){
+  #workbench:has(.coach)>.lead{font-size:14px;line-height:1.45;margin:6px 0 15px}
+  #workbench:has(.coach)>h1{font-size:26px;margin:10px 0 0}
+  .coach .sheet{padding:14px}
+  #aiDrop:not(.picked) #aiPicker{border:0;background:linear-gradient(125deg,#2c205a,#5140be);color:#e4dcff;padding:19px 12px;gap:12px}
+  #aiDrop:not(.picked) #aiPickText{background:#fbfaff;color:#463098;min-width:65%}
+  #aiDrop:not(.picked) #aiHint{color:#e7e2ff;font-size:13px}
+  #aiDrop:not(.picked) svg{width:34px;height:34px}
+  .coach #aiExample{margin:10px auto}
+  .coach #aiExample small{padding:3px}
+  #aiHub .aiTools button{font-size:13px}
+  .coach button,.coach select,.coach input:not([type=checkbox]){min-height:44px}
+  #aiHub .aiNext{font-size:15px}
+  .coach #aiJump{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .coach #aiJump button{margin:0;font-size:13px}
+}
