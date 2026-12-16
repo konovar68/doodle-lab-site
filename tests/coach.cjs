@@ -503,3 +503,25 @@ assert.equal(A.matchesDigits("55", new Uint8Array(64), 8), true);
     ],
   );
 }
+
+{
+  const build = Sim.config({ skills: [10], level: 21, limit: 10 });
+  const orig = ["10.1", "10.2", "10.3"];
+  const x = A.timelineSwap(build, orig, 0, "10.4");
+  assert.deepEqual(x.lost, ["10.2"]);
+  assert.deepEqual(x.path, ["10.4", "10.3"]);
+  assert.equal(A.timelineSwap(build, orig, 0, "10.5"), null);
+  assert.equal(
+    A.controlDetail({
+      frames: [
+        {
+          mobs: [
+            { id: 2, effects: ["stun"] },
+            { id: 2, effects: ["stun"] },
+          ],
+        },
+      ],
+    }),
+    "Оглушение · 1",
+  );
+}

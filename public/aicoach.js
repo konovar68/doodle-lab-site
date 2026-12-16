@@ -471,6 +471,7 @@ const AICoach = (() => {
             }<details id="aiHealthEdit"></details></section>`;
           corrections(run);
           for (const m of stages) m.render?.(run);
+          run.syncHub?.();
         };
         env.refresh = () => {
           if (!signal.aborted) {
@@ -2068,6 +2069,7 @@ const AICoach = (() => {
         r.purchases = null;
         r.replay = null;
         r.rating = null;
+        r.branches = null;
         r.trialKey = key;
       }
       $("Review").insertAdjacentHTML(
@@ -2134,7 +2136,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 64.0 · " + title,
+      "Doodle AI Coach 65.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2184,6 +2186,7 @@ const AICoach = (() => {
       "План на следующие бои",
       ...practice(r),
       ...(r.rating?.text || []),
+      ...(r.branches?.text || []),
       ...(r.kit?.text || []),
       ...(r.purchases?.text || []),
       ...(r.replay?.text || []),
@@ -2252,7 +2255,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 64.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 65.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2267,7 +2270,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-64.0.txt",
+            "Doodle-Coach-65.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -4470,7 +4473,9 @@ const AICoach = (() => {
               " · HP " +
               hp(b.frames.at(-1)).toFixed(1) +
               "% · урон " +
-              Math.round(b.damage),
+              Math.round(b.damage) +
+              " · целей под эффектами · " +
+              controlDetail(b),
           ),
         ];
         r.replay = { text };
@@ -4794,6 +4799,7 @@ const AICoach = (() => {
       ["Damage", "Урон", r.damage?.length],
       ["Risks", "Враги"],
       ["Replay", "Два повтора", r.replay],
+      ["Panelbranches", "Маршруты", r.branches],
       ["Panelkit", "Экипировка", r.kit],
       ["Panelpurchases", "Покупки", r.purchases],
       ["Learning", "Обучение"],
@@ -4830,7 +4836,6 @@ const AICoach = (() => {
         dest.scrollIntoView({ block: "start" });
       };
       r.syncHub = () => hub(r);
-      r.syncHub();
     },
   });
   Object.assign(api, { auditEffect });
@@ -4988,5 +4993,127 @@ const AICoach = (() => {
     return cuts;
   }
   Object.assign(api, { collapse, reel });
+
+  function timelineSwap(c, path, index, key) {
+    if (index < 0 || index >= path.length || path[index] === key) return null;
+    const next = path.slice(0, index),
+      lost = [];
+    if (!Sim.available(c, next).includes(key)) return null;
+    next.push(key);
+    for (const k of path.slice(index + 1)) {
+      if (Sim.available(c, next).includes(k)) next.push(k);
+      else lost.push(k);
+    }
+    return { path: next, lost };
+  }
+  function controlDetail(run) {
+    const tags = {
+      freeze: "Заморозка",
+      stun: "Оглушение",
+      pushed: "Отброс",
+      paralysis: "Паралич",
+      slow: "Замедление",
+    };
+    const counts = new Map();
+    for (const f of run.frames)
+      for (const m of f.mobs)
+        for (const tag of m.effects) {
+          if (!tags[tag]) continue;
+          if (!counts.has(tag)) counts.set(tag, new Set());
+          counts.get(tag).add(m.id);
+        }
+    return (
+      [...counts].map(([key, v]) => tags[key] + " · " + v.size).join(", ") ||
+      "Без контроля"
+    );
+  }
+  function swapOptions(c, offers) {
+    if (!offers.length || offers.some((o) => !o.confirmed)) return [];
+    const { path, problems } = confirmed(c, offers);
+    if (problems.length || !path.length) return [];
+    const picks = offers.filter((o) => !o.key.startsWith("s"));
+    const options = [];
+    for (const [i, pick] of picks.entries()) {
+      const available = Sim.available(c, path.slice(0, i));
+      if (!available.includes(pick.key)) return [];
+      for (const key of available) {
+        if (key === pick.key) continue;
+        options.push({
+          at: pick.at,
+          i,
+          key,
+          seen: pick.keys.includes(key),
+          path,
+          name: stamp(pick.at) + " · " + label(pick.key) + " → " + label(key),
+        });
+      }
+    }
+    return options.sort((a, b) => Number(b.seen) - Number(a.seen));
+  }
+  async function comparePaths(c, rows, check) {
+    const text = [];
+    if (!rows.length)
+      return {
+        text: ["Нет распознанных альтернатив. Выберите вариант вручную."],
+      };
+    const run = (path) => Planner.evaluate(c, 12, { fixed: true, path });
+    const base = run(rows[0].path);
+    const trials = [];
+    for (const x of rows.slice(0, 18)) {
+      if (!(await check(x.name))) return;
+      const swapped = timelineSwap(c, x.path, x.i, x.key);
+      if (!swapped) continue;
+      trials.push({ ...x, ...swapped, result: run(swapped.path) });
+    }
+    trials.sort((a, b) => Planner.compare(a.result, b.result));
+    text.push(
+      "Исходный маршрут · " + score(base),
+      "Проверено замен · " + trials.length,
+    );
+    for (const x of trials.slice(0, 4))
+      text.push(
+        (x.seen ? "По OCR · " : "Гипотеза · ") +
+          x.name +
+          " · " +
+          score(x.result) +
+          " · контроль " +
+          Math.round(x.result.control * 100) +
+          "%" +
+          (x.lost.length
+            ? " · стали недоступны · " + x.lost.map(label).join(", ")
+            : ""),
+      );
+    return { text };
+  }
+  stages.push({
+    render(r) {
+      const c = coachBuild(r),
+        rows = swapOptions(c, r.offers);
+      if (!rows.length) return;
+      analysisPanel(
+        r,
+        "branches",
+        "Замена с учётом дальнейших карт",
+        "Сравниваем конечные наборы в 12 парных боях. Сохраняем последующий порядок, пропускаем заблокированные карты. Время их получения не моделируется. Автопроверка охватывает до 18 распознанных вариантов.",
+        "Проверить маршрут",
+        (build, check, panel) => {
+          const i = +panel.querySelector("select").value;
+          return comparePaths(
+            build,
+            i < 0 ? rows.filter((x) => x.seen) : [rows[i]],
+            check,
+          );
+        },
+        (x) => lines(x.text.map(r.esc)),
+        `<label>Замена<select><option value="-1">Из меню на видео</option>${rows.map((x, i) => `<option value="${i}">${x.seen ? "OCR" : "Гипотеза"} · ${x.name}</option>`).join("")}</select></label>`,
+      );
+    },
+  });
+  Object.assign(api, {
+    timelineSwap,
+    controlDetail,
+    swapOptions,
+    comparePaths,
+  });
   return api;
 })();
