@@ -2256,3 +2256,8 @@ body:has(.startPanel) .quickbar{display:none}
 .coach button {overflow-wrap:anywhere;white-space:normal}
 #aiMoments p {margin:12px 0 2px}
 #aiSearch,#aiRisks {scroll-margin-top:80px}
+.coachTool {margin:14px 0;padding-top:12px;border-top:1px solid var(--border)}
+.coachTool summary {color:var(--purple);font-weight:750}
+.aiPair {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}
+.aiPair canvas {width:100%;height:auto;border-radius:12px;display:block;margin:6px 0}
+#aiScrub {width:100%;accent-color:var(--purple)}

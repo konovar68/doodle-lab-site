@@ -231,3 +231,11 @@ with sync_playwright() as pw:
     page.click("#aiPanelpurchases [data-run]")
     expect(page.locator("#aiPanelpurchases [data-out]")).to_contain_text("покуп")
     assert not errors,errors
+
+    page.click("#aiReplay summary")
+    page.click("#aiPlayPair")
+    page.click("#aiDelta")
+    page.click("#aiEnd")
+    assert page.input_value("#aiScrub")==page.get_attribute("#aiScrub","max")
+    assert "HP" in page.inner_text("#aiFrame1")
+    assert not errors,errors

@@ -375,3 +375,11 @@ assert.deepEqual(
 
 assert.equal(A.matchesDigits("99", new Uint8Array(64), 8), false);
 assert.equal(A.matchesDigits("55", new Uint8Array(64), 8), true);
+
+{
+  const row = A.replayChoices(Sim.config({ skills: [10] }), [])[0];
+  const [a, b] = A.replayPair(row);
+  assert.equal(a.chosen.length, 0);
+  assert.deepEqual(b.chosen, row.altPath);
+  assert.ok(a.frames.length && b.frames.length);
+}

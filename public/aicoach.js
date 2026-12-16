@@ -438,6 +438,7 @@ const AICoach = (() => {
           if (signal.aborted) return;
         }
         run.render = () => {
+          run.stopReplay?.();
           run.cancelChat?.();
           run.cancelClip?.();
           run.c = env.c;
@@ -2079,7 +2080,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 56.0 · " + title,
+      "Doodle AI Coach 57.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2114,6 +2115,7 @@ const AICoach = (() => {
       ...practice(r),
       ...(r.kit?.text || []),
       ...(r.purchases?.text || []),
+      ...(r.replay?.text || []),
       ...(r.ranked?.text || []),
       ...(r.missed?.values() || []),
       ...moments(r).map((x) => stamp(x.at) + " · " + x.text),
@@ -2178,7 +2180,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 56.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 57.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2201,7 +2203,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-56.0.txt",
+            "Doodle-Coach-57.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -4180,6 +4182,160 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { spending, matchesDigits });
+
+  function replayChoices(c, offers) {
+    const paths = [];
+    for (const [i, o] of offers.entries()) {
+      for (const row of cardAlternatives(c, offers, i)) {
+        paths.push({
+          ...row,
+          at: o.at,
+          name: stamp(o.at) + " · " + label(o.key) + " → " + label(row.key),
+        });
+      }
+    }
+    const { path, problems } = confirmed({ ...c, normalOnly: !c.hm }, offers);
+    if (!problems.length && path.length < c.limit) {
+      for (const id of Sim.available(c, path)) {
+        paths.push({
+          name: "Добавить · " + label(id),
+          build: c,
+          alt: c,
+          path,
+          altPath: [...path, id],
+        });
+      }
+    }
+    return paths;
+  }
+  function replayPair(row) {
+    return [
+      [row.build, row.path],
+      [row.alt, row.altPath],
+    ].map(([build, path]) =>
+      Sim.run(build, { fixed: true, path, capture: true }),
+    );
+  }
+  stages.push({
+    render(r) {
+      const { $ } = r;
+      if (!stageOf(r) || stageOf(r) > 100) return;
+      const paths = replayChoices(coachBuild(r), r.offers);
+      if (!paths.length) return;
+      $("Trials").insertAdjacentHTML(
+        "beforeend",
+        `<details class="coachTool" id="aiReplay"><summary>Что, если выбрать другую карту?</summary>
+    <p>Два расчёта на одинаковых волнах. Выбор в меню сравнивается с альтернативой до следующего улучшения. В варианте «Добавить» сравниваем сборку с новой картой и без неё. Время относится к модели.</p>
+    <label>Сценарий<select id="aiFork">${options(
+      paths.map((x) => x.name),
+      0,
+    )}</select></label><button id="aiPlayPair">Смоделировать</button>
+    <div id="aiTwin" hidden><div class="aiPair">${["A · Исходный", "B · Вариант"].map((x, i) => `<div><b>${x}</b><canvas width="620" height="410" aria-label="${x}"></canvas><p id="aiFrame${i}"></p></div>`).join("")}</div>
+    <label>Время модели <output id="aiTick"></output><input type="range" min="0" value="0" id="aiScrub"></label>
+    <div class="tokens"><button id="aiAnimate">Пуск</button><button id="aiDelta">Первое отличие HP</button><button id="aiEnd">Финал</button></div><p id="aiRecap"></p></div></details>`,
+      );
+      let timer, pair;
+      const scrub = $("Scrub"),
+        play = $("Animate"),
+        canvases = $("Twin").querySelectorAll("canvas");
+      function pause() {
+        clearInterval(timer);
+        timer = null;
+        play.textContent = "Пуск";
+      }
+      r.stopReplay = () => {
+        pause();
+        pair = null;
+        r.signal.removeEventListener("abort", r.stopReplay);
+      };
+      r.signal.addEventListener("abort", r.stopReplay, { once: true });
+      const frame = (b, i) => b.frames[Math.min(i, b.frames.length - 1)];
+      const hp = (f) => (100 * f.wall) / f.maxWall;
+      function draw(i) {
+        scrub.value = i;
+        $("Tick").textContent = ((i + 1) / 10).toFixed(1) + " с";
+        pair.forEach((b, j) => {
+          const f = frame(b, i);
+          Lab.paint(canvases[j], b, Math.min(i, b.frames.length - 1));
+          $("Frame" + j).textContent =
+            "Волна " +
+            f.wave +
+            " · HP " +
+            hp(f).toFixed(1) +
+            "% · убито " +
+            f.kills +
+            (i >= b.frames.length - 1
+              ? b.won
+                ? " · Победа"
+                : " · Поражение"
+              : "");
+        });
+      }
+      $("Fork").onchange = () => {
+        pause();
+        pair = null;
+        r.replay = null;
+        $("Twin").hidden = true;
+        r.refreshReport();
+      };
+      $("PlayPair").onclick = () => {
+        pause();
+        const row = paths[+$("Fork").value];
+        pair = replayPair(row);
+        scrub.max = Math.max(...pair.map((b) => b.frames.length)) - 1;
+        $("Twin").hidden = false;
+        const text = [
+          "Симуляция · " + row.name,
+          ...pair.map(
+            (b, i) =>
+              (i ? "B" : "A") +
+              " · HP " +
+              hp(b.frames.at(-1)).toFixed(1) +
+              "% · урон " +
+              Math.round(b.damage),
+          ),
+        ];
+        r.replay = { text };
+        $("Recap").textContent = text.join(" / ");
+        draw(0);
+        r.refreshReport();
+      };
+      scrub.oninput = () => {
+        pause();
+        draw(+scrub.value);
+      };
+      $("End").onclick = () => {
+        pause();
+        draw(+scrub.max);
+      };
+      $("Delta").onclick = () => {
+        pause();
+        let i = 0;
+        while (
+          i <= +scrub.max &&
+          hp(frame(pair[0], i)) === hp(frame(pair[1], i))
+        )
+          i++;
+        draw(Math.min(+scrub.max, i));
+        if (i > +scrub.max) $("Tick").textContent += " · HP совпало";
+      };
+      play.onclick = () => {
+        if (timer) return pause();
+        if (scrub.value === scrub.max) draw(0);
+        play.textContent = "Пауза";
+        timer = setInterval(() => {
+          if (
+            !play.isConnected ||
+            !$("Replay").open ||
+            +scrub.value >= +scrub.max
+          )
+            return pause();
+          draw(+scrub.value + 1);
+        }, 100);
+      };
+    },
+  });
+  Object.assign(api, { replayChoices, replayPair });
   // MORE
   return api;
 })();
