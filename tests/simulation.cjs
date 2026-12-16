@@ -200,3 +200,26 @@ for (const [id, g] of book.items.entries()) {
   }
   assert(found, "No effect in simulated battles for " + g.key);
 }
+const students = Sim.config({
+  ...c,
+  pupils: [
+    { skill: 10, talents: [1, 1, 6, 9, 47, -2], level: 0 },
+    { skill: 1, talents: [2] },
+  ],
+});
+assert.equal(students.pupils[0].level, 0);
+assert.deepEqual(Sim.talentEffects(students, { i: 10 }), {
+  cd: -0.83,
+  damage: 2,
+  fresh: 12,
+  boss: 13,
+  early: 0,
+});
+assert.equal(Sim.talentEffects(students, { i: 10, pupil: 1 }).damage, 0);
+assert.equal(Sim.talentEffects(students, { i: 1, pupil: 2 }).boss, 0);
+assert.equal(Sim.talentEffects(students, { i: 15 }).cd, 0);
+assert.notDeepEqual(
+  Sim.run(students).stats,
+  Sim.run({ ...students, pupils: [{ skill: 10, level: 0 }, { skill: 1 }] })
+    .stats,
+);

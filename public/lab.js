@@ -44,6 +44,7 @@ const Lab = (() => {
     hero: "Герой",
     analysis: "Анализ",
     growth: "Развитие",
+    pupils: "Планировщик",
     calibrate: "Сверка",
   };
   function change(v) {
@@ -56,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 5.1</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 5.2</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -329,8 +330,8 @@ const Lab = (() => {
       )
       .join("")}
     <small>Значения камней · <a href="https://www.reddit.com/r/Doodle_Magic/comments/1b2plzg/comment/ksp1jvr/">таблица сообщества 29.02.2024</a>. Версия игры неизвестна.</small></section></div>
-    <div><section class="sheet"><h2>Ученики</h2><p>Атакуют отдельно без карт. Множитель урона модели от 20% до 56%.</p>
-    ${c.pupils.map(({ skill, level }, i) => `<div class="fields">${select("pupils." + i + ".skill", "Ученик " + (i + 1), [[0, "Нет"], ...skillList().map((t) => [t.source, t.ru])], skill)}${num("pupils." + i + ".level", "Уровень · 1–19", 1, 19, level)}</div>`).join("")}</section>
+    <div><section class="sheet"><h2>Ученики</h2><a href="#pupils">Таланты и книги →</a><p>Атакуют отдельно без карт. Множитель урона модели от 18% до 56%.</p>
+    ${c.pupils.map(({ skill, level }, i) => `<div class="fields">${select("pupils." + i + ".skill", "Ученик " + (i + 1), [[0, "Нет"], ...skillList().map((t) => [t.source, t.ru])], skill)}${num("pupils." + i + ".level", "Шаг · 0–19", 0, 19, level)}</div>`).join("")}</section>
     <section class="sheet"><h2>Мои билды · ${list.length}/12</h2><p>${c.skills.map((i) => tree(i).ru).join(" · ")}</p>
     <label>Название<input id="buildname" maxlength="40" placeholder="Этап ${c.stage}"></label>
     ${btn("save", "Сохранить", "btn")} ${btn("share", "Ссылка")}<div id="output" role="status"></div>
@@ -1255,5 +1256,37 @@ const Lab = (() => {
         }),
     );
   }
-  return { calibrate, gems, enemies, growth, analysis, hero, battle, dispose };
+  function plan(tab) {
+    Planner.render(tab, {
+      c,
+      change,
+      read,
+      save,
+      select,
+      num,
+      btn,
+      each,
+      shell,
+      esc,
+      tree,
+      skillList,
+      scanBox,
+      gemName,
+      refresh: () => plan(tab),
+      onStop: (fn) => {
+        stop = fn;
+      },
+    });
+  }
+  return {
+    plan,
+    calibrate,
+    gems,
+    enemies,
+    growth,
+    analysis,
+    hero,
+    battle,
+    dispose,
+  };
 })();

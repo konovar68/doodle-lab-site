@@ -1895,3 +1895,32 @@ footer > div + div {
     padding: 9px 3px;
   }
 }
+.studio .planTabs {
+  margin: 0 0 16px;
+  flex-wrap: wrap;
+}
+.studio .talent {
+  display: block;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  margin: 0.55rem 0;
+  padding: 0.75rem;
+  line-height: 1.45;
+}
+.studio .talent small {
+  display: block;
+  margin: 4px 0 0;
+  color: inherit;
+}
+.studio .talent[aria-pressed="true"] {
+  background: #322768;
+  color: white;
+}
+.studio .labgrid {
+  align-items: start;
+}
+.studio .stat {
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}

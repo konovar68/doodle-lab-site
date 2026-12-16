@@ -498,6 +498,9 @@ function route() {
   const t = (page === "skill" ? allTrees : trees)[+key - 1] || trees[0];
   const id = t.nodes[+card - 1]?.id;
   const pages = {
+    ...Object.fromEntries(
+      Object.keys(Planner.tabs).map((k) => [k, () => Lab.plan(k)]),
+    ),
     atlas,
     lab: Lab.battle,
     calibrate: Lab.calibrate,
@@ -516,7 +519,13 @@ function route() {
   const active = Object.hasOwn(pages, page) ? page : "atlas";
   const name = ["skill", "hard"].includes(active)
     ? "atlas"
-    : ["growth", "hero", "analysis", "calibrate"].includes(active)
+    : [
+          ...Object.keys(Planner.tabs),
+          "growth",
+          "hero",
+          "analysis",
+          "calibrate",
+        ].includes(active)
       ? "lab"
       : active;
   for (const a of nav.children)

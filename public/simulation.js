@@ -155,6 +155,32 @@ const Sim = (() => {
   const integer = (n, min, max, fallback = min) =>
     Number.isInteger(n) && n >= min && n <= max ? n : fallback;
   const { slots, ranks, gems } = GemBook;
+  // Green tier, 2024-03-27, https://www.reddit.com/r/Doodle_Magic/comments/1boy6oj/
+  const talents = [
+    ["Arcane-", "cd", -0.83, [9, 11, 14]],
+    ["Ice-", "cd", -0.83, [10, 13]],
+    ["Blessings", "damage", 2],
+    ["Wind-", "cd", -0.83, [2, 7]],
+    ["Fire-", "cd", -0.83, [15]],
+    ["Thunder-", "cd", -0.83, [3]],
+    ["Suppression", "fresh", 12],
+    ["CD-", "cd", -0.83],
+    ["DMG+", "damage", 2],
+    ["Ruler", "boss", 13],
+    ["Physical-", "cd", -0.83, [4]],
+    ["Vanguard+", "early", 16],
+  ];
+  function talentEffects(c, p) {
+    const effects = { cd: 0, damage: 0, fresh: 0, boss: 0, early: 0 };
+    c.pupils.forEach(({ skill, talents: ids }, idx) => {
+      if (!skill || (p.pupil && p.pupil !== idx + 1)) return;
+      for (const id of ids) {
+        const [, key, value, skills] = talents[id];
+        if (!skills || skills.includes(p.i)) effects[key] += value;
+      }
+    });
+    return effects;
+  }
   function hero(obj) {
     return {
       attack: integer(obj.attack, 1, 100000, 100),
@@ -174,7 +200,16 @@ const Sim = (() => {
       }),
       pupils: [0, 1].map((i) => ({
         skill: integer(obj.pupils?.[i]?.skill, 0, obj.hm === true ? 23 : 15),
-        level: integer(obj.pupils?.[i]?.level, 1, 19),
+        level: integer(obj.pupils?.[i]?.level, 0, 19, 1),
+        talents: [
+          ...new Set(
+            Array.isArray(obj.pupils?.[i]?.talents)
+              ? obj.pupils[i].talents
+              : [],
+          ),
+        ]
+          .filter((n) => Number.isInteger(n) && n >= 0 && n < talents.length)
+          .slice(0, 7),
       })),
     };
   }
@@ -461,6 +496,7 @@ const Sim = (() => {
           ready: 0,
         });
     });
+    for (const p of skills) p.effects = talentEffects(c, p);
     for (const p of skills)
       stats[p.pupil ? "p" + p.pupil : p.i] = {
         damage: 0,
@@ -522,7 +558,12 @@ const Sim = (() => {
     function cast(p) {
       const stat = stats[p.pupil ? "p" + p.pupil : p.i];
       stat.casts++;
-      p.ready = tick + cooldown(p, b);
+      const t = p.effects;
+      // Preserve fractions across casts but never bank idle time.
+      const period =
+        Math.max(1, (cooldown(p, b) * (100 + t.cd)) / 100) + (p.fraction || 0);
+      p.ready = tick + Math.floor(period);
+      p.fraction = period % 1;
       const repeats = p.repeat * (b.again && gemRoll() < b.again / 100 ? 2 : 1);
       const control = gemControl(p.i, b);
       const limit = p.targets + gemTargets(p.i, b);
@@ -540,7 +581,7 @@ const Sim = (() => {
             (c.scale / 100) *
             stack(
               [
-                b.damage,
+                b.damage + t.damage,
                 b.learn || 0,
                 p.i === 11 || p.i === 14 ? b.laser || 0 : 0,
                 wall < maxWall * 0.3 ? b.lastStand || 0 : 0,
@@ -549,9 +590,9 @@ const Sim = (() => {
                   : 0,
                 b[schools[p.i]] || 0,
                 b["spell" + p.i] || 0,
-                m.boss ? b.boss : 0,
-                wave <= 5 ? b.early : 0,
-                m.hp > m.max * 0.7 ? b.fresh : 0,
+                m.boss ? b.boss + t.boss : 0,
+                wave <= 5 ? b.early + t.early : 0,
+                m.hp > m.max * 0.7 ? b.fresh + t.fresh : 0,
               ],
               c.stack,
             ) *
@@ -717,6 +758,8 @@ const Sim = (() => {
     ranks,
     gems,
     bonuses,
+    talents,
+    talentEffects,
     cooldown,
     gemControl,
     gemTargets,
