@@ -2080,7 +2080,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 58.0 · " + title,
+      "Doodle AI Coach 59.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2113,6 +2113,7 @@ const AICoach = (() => {
       ...causes(r).map((x) => x.text),
       "План на следующие бои",
       ...practice(r),
+      ...(r.rating?.text || []),
       ...(r.kit?.text || []),
       ...(r.purchases?.text || []),
       ...(r.replay?.text || []),
@@ -2150,9 +2151,10 @@ const AICoach = (() => {
             "coachHistory",
             items.filter((_, k) => k !== i),
           )
-        )
+        ) {
           history(env);
-        else env.info("Не удалось изменить историю.");
+          env.updateLearning?.();
+        } else env.info("Не удалось изменить историю.");
       };
       row.ontoggle = () => {
         if (row.open && !body.childElementCount)
@@ -2180,7 +2182,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 58.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 59.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2203,16 +2205,25 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-58.0.txt",
+            "Doodle-Coach-59.0.txt",
           );
         $("Keep").onclick = () => {
-          const entries = history(r).filter((t) => t.body !== result.body);
+          const training =
+            !!$("Teach")?.checked && !!r.outcome && !r.demo && !!stageOf(r);
+          const entries = history(r).filter(
+            (t) =>
+              t.body !== result.body &&
+              (!training || t.data?.example !== r.identity),
+          );
           const ok = r.save(
             "coachHistory",
             [
               {
                 ...result,
-                data: snapshot(r),
+                data: {
+                  ...snapshot(r),
+                  ...(training ? { example: r.identity } : {}),
+                },
                 title: new Date().toLocaleDateString() + " · " + result.title,
               },
               ...entries,
@@ -2221,7 +2232,12 @@ const AICoach = (() => {
           $("Saved").textContent = ok
             ? "Сохранено в «Мои отчёты»."
             : "Нет места. Получите текст отчёта.";
-          if (ok) history(r);
+          if (ok) {
+            history(r);
+            r.updateLearning?.();
+            if (training)
+              $("Saved").textContent = "Сохранено для локального обучения.";
+          }
         };
       };
       r.refreshReport();
@@ -3067,6 +3083,7 @@ const AICoach = (() => {
             return;
           }
           r.ranked = { ...ranking, pool, size };
+          r.updateLearning?.();
           show(ranking);
           r.refreshReport();
           state.textContent = "Подбор завершён.";
@@ -4367,6 +4384,174 @@ const AICoach = (() => {
         };
     },
   });
+
+  // Personal examples are opt-in. No file names, frames or final HP as predictors.
+  const factors = (x) => [
+    1,
+    x.stage / 100,
+    ...Sim.trees.map((t) => +x.skills.includes(t.source)),
+  ];
+  const logistic = (w, x) =>
+    1 / (1 + Math.exp(-x.reduce((s, z, i) => s + w[i] * z, 0)));
+  function localFit(rows) {
+    const inputs = rows.map(factors),
+      w = Array(25).fill(0);
+    for (let epoch = 0; epoch < 120; epoch++) {
+      const delta = w.map((v, i) => (i ? -0.09 * v : 0));
+      inputs.forEach((v, j) => {
+        const error = +(rows[j].result === 1) - logistic(w, v);
+        v.forEach((x, i) => (delta[i] += (error * x) / inputs.length));
+      });
+      w.forEach((_, i) => (w[i] += 0.45 * delta[i]));
+    }
+    return w;
+  }
+  function learn(history, c) {
+    const unique = new Map();
+    for (const entry of Array.isArray(history) ? history : []) {
+      const x = entry?.data;
+      if (
+        validRecord(x) &&
+        !x.demo &&
+        x.result &&
+        x.stage > 0 &&
+        x.stage <= 100 &&
+        x.hm === c.hm &&
+        Number.isInteger(x.example) &&
+        !unique.has(x.example)
+      )
+        unique.set(x.example, x);
+    }
+    const rows = [...unique.values()].slice(0, 30),
+      wins = rows.filter((x) => x.result === 1).length;
+    const ready = rows.length >= 8 && wins >= 3 && rows.length - wins >= 3;
+    if (!ready) return { n: rows.length, wins };
+    const w = localFit(rows);
+    let loss = 0,
+      base = 0;
+    rows.forEach((x, i) => {
+      const others = rows.filter((_, k) => k !== i),
+        actual = +(x.result === 1);
+      const y = logistic(localFit(others), factors(x));
+      loss += (y - actual) ** 2;
+      base += ((wins - actual) / others.length - actual) ** 2;
+    });
+    return {
+      n: rows.length,
+      wins,
+      w,
+      better: loss < base,
+      error: loss / rows.length,
+      baseline: base / rows.length,
+    };
+  }
+  function grade(x) {
+    const wins = (70 * x.wins) / x.count,
+      wall = 30 * x.wall;
+    return { score: Math.round(wins + wall), wins, wall };
+  }
+  async function forecastStages(c, check) {
+    const text = [];
+    for (let stage = c.stage; stage <= Math.min(c.stage + 3, 100); stage++) {
+      if (!(await check("Этап " + stage))) return;
+      const cfg =
+        stage === c.stage
+          ? c
+          : Sim.config({ ...c, stage, arena: null, trial: 0 });
+      const result = Planner.evaluate(cfg, 12),
+        rating = grade(result);
+      text.push(
+        "Этап " +
+          stage +
+          " · " +
+          rating.score +
+          "/100 · побед " +
+          score(result) +
+          " · баллы за победы " +
+          rating.wins.toFixed(1) +
+          " и HP " +
+          rating.wall.toFixed(1),
+      );
+    }
+    return { text };
+  }
+  stages.push({
+    init(r) {
+      r.identity = 2166136261;
+    },
+    frame(r, s, p, i) {
+      if (i % 5) return;
+      for (let j = 0; j < p.length; j += 4093)
+        r.identity = Math.imul(r.identity ^ p[j], 16777619) >>> 0;
+    },
+    render(r) {
+      const { $, diagnosis: d } = r;
+      if (!r.demo && r.outcome && stageOf(r) && stageOf(r) <= 100) {
+        $("Keep").parentNode.insertAdjacentHTML(
+          "beforebegin",
+          `<label class="aiConsent"><input id="aiTeach" type="checkbox"> Я проверил исход, этап и сборку. Учесть отчёт в локальном обучении</label>`,
+        );
+      }
+      $("Trials").insertAdjacentHTML(
+        "beforeend",
+        `<details class="coachTool" id="aiLearning"><summary>Личная модель результатов</summary><div id="aiLearnStats"></div><p>Обучается при сохранении проверенных отчётов только с вашего согласия. Учитывает этап и набор навыков в том же режиме. Повторный разбор того же отрывка заменяет пример. Чтобы удалить пример, удалите отчёт.</p></details>`,
+      );
+      r.updateLearning = () => {
+        if (!$("LearnStats")) return;
+        const c = d.config,
+          model = learn(r.read("coachHistory", []), c);
+        const msg = ["Примеров · " + model.n + " / 30 · побед " + model.wins];
+        if (!model.w)
+          msg.push(
+            "Нужно от восьми отчётов, включая хотя бы три победы и три поражения.",
+          );
+        else {
+          msg.push(
+            "Средняя квадратичная ошибка при исключении каждого боя по очереди · " +
+              model.error.toFixed(3) +
+              " у модели, " +
+              model.baseline.toFixed(3) +
+              " у средней доли побед. Меньше лучше.",
+          );
+          if (!model.better)
+            msg.push(
+              "Преимущество над средним не подтверждено. Персональный прогноз скрыт.",
+            );
+          else if (stageOf(r) && stageOf(r) <= 100) {
+            const index = (b) =>
+              Math.round(100 * logistic(model.w, factors(b)));
+            msg.push(
+              "Личный индекс · " +
+                index(c) +
+                "/100. Экспериментальная оценка сходства с победами, без учёта вещей и состава волн.",
+            );
+            if (r.ranked)
+              msg.push(
+                "Лидер подбора · " + index(r.ranked.rows[0].build) + "/100.",
+              );
+          }
+        }
+        $("LearnStats").innerHTML = lines(msg);
+      };
+      r.updateLearning();
+      analysisPanel(
+        r,
+        "rating",
+        "Оценка сборки и следующие этапы",
+        "От 0 до 100 баллов. До 70 за долю побед и до 30 за средний остаток HP в 12 боях. Для следующих этапов используются стандартные волны симулятора. Прогноз условный.",
+        "Оценить сборку",
+        forecastStages,
+        (result) =>
+          result.text
+            .map(
+              (t) =>
+                `<p>${t}</p><progress max="100" value="${t.match(/(\d+)\/100/)[1]}"></progress>`,
+            )
+            .join(""),
+      );
+    },
+  });
+  Object.assign(api, { learn, localFit, grade, forecastStages });
   // MORE
   return api;
 })();

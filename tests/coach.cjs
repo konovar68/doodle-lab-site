@@ -383,3 +383,26 @@ assert.equal(A.matchesDigits("55", new Uint8Array(64), 8), true);
   assert.deepEqual(b.chosen, row.altPath);
   assert.ok(a.frames.length && b.frames.length);
 }
+
+{
+  const rows = Array.from({ length: 12 }, (_, i) => ({
+    data: {
+      example: i,
+      stage: 14,
+      hm: false,
+      skills: [i % 2 ? 1 : 10],
+      path: [],
+      risks: [],
+      result: i % 2 ? 1 : 2,
+      hp: null,
+      drop: null,
+      len: 10,
+    },
+  }));
+  const m = A.learn([...rows, ...rows], Sim.config());
+  assert.equal(m.n, 12);
+  assert.ok(m.better);
+  assert.equal(A.learn(rows, Sim.config({ hm: true })).n, 0);
+  assert.equal(A.learn(rows.slice(0, 7), Sim.config()).w, undefined);
+  assert.equal(A.grade({ wins: 6, count: 12, wall: 0.5 }).score, 50);
+}

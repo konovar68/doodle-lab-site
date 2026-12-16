@@ -241,6 +241,12 @@ with sync_playwright() as pw:
     assert not errors,errors
 
     page.select_option("#aiOutcome","1")
+    page.check("#aiTeach")
+    page.click("#aiKeep")
+    assert "Примеров · 1" in page.text_content("#aiLearnStats")
+    page.click("#aiPanelrating summary")
+    page.click("#aiPanelrating [data-run]")
+    expect(page.locator("#aiPanelrating [data-out]")).to_contain_text("Этап 30",timeout=60000)
     page.click("#aiCommunity summary")
     page.click("#aiDraft")
     assert "DL60-WIN" in page.get_attribute("#aiPost a","href")
