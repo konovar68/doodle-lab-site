@@ -1,7 +1,7 @@
 const fs = require("fs"),
   assert = require("node:assert/strict");
 const { A, Sim } = Function(
-  ["catalog", "gemdata", "simulation", "aicoach"]
+  ["catalog", "gemdata", "simulation", "aimodel", "aicoach"]
     .map((x) => fs.readFileSync("public/" + x + ".js", "utf8"))
     .join("\n") + "\nreturn {A:AICoach,Sim}",
 )();
@@ -48,3 +48,5 @@ assert.deepEqual(A.region(-2, 230, 30, 100, 200, 0.1236, 3), {
   foe: 3,
 });
 assert.equal(A.region(2, 2, 7, 30, 30, 0, 99), null);
+
+assert.deepEqual(A.detect(new Uint8Array(240 * 480).fill(210), 480), []);

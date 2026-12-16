@@ -751,6 +751,152 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { region });
+  // 12 x 12 grayscale patch classifier. The score is not a calibrated probability.
+  function classify(gray, x, y, side, vec, hidden) {
+    let sum = 0,
+      sq = 0,
+      k = 0;
+    for (let j = 0; j < 12; j++)
+      for (let i = 0; i < 12; i++) {
+        const a =
+          Math.floor(y + ((j - 5.5) * side) / 12 - 0.5) * 240 +
+          Math.floor(x + ((i - 5.5) * side) / 12 - 0.5);
+        const value =
+          (gray[a] + gray[a + 1] + gray[a + 240] + gray[a + 241]) * 0.25;
+        sum += value;
+        sq += value * value;
+        vec[k++] = value;
+      }
+    const mean = sum / 144;
+    if (mean < 135 || sq / 144 - mean * mean < 165) return null;
+    for (let i = 0; i < 144; i++) vec[i] = (vec[i] - mean) / 48;
+    const [[weights, bias], [output, base]] = CoachModel.layers;
+    for (let i = 0; i < hidden.length; i++) {
+      const row = weights[i];
+      let val = bias[i];
+      for (let j = 0; j < 144; j++) val += row[j] * vec[j];
+      hidden[i] = Math.max(0, val);
+    }
+    const logits = base.slice();
+    let winner = 0;
+    for (let i = 0; i < base.length; i++) {
+      for (let j = 0; j < hidden.length; j++)
+        logits[i] += output[i][j] * hidden[j];
+      if (logits[i] > logits[winner]) winner = i;
+    }
+    if (!winner || (side === 36) !== (winner === 1)) return null;
+    const score =
+      1 / logits.reduce((s, v) => s + Math.exp(v - logits[winner]), 0);
+    return score >= 0.95
+      ? { foe: CoachModel.ids[winner], x, y, side, score }
+      : null;
+  }
+  function detect(gray, h) {
+    if (h < 310) return [];
+    const vec = new Float32Array(144),
+      hidden = new Float32Array(CoachModel.layers[0][1].length),
+      hits = [];
+    for (const side of [24, 36])
+      for (let y = Math.ceil(h * 0.14); y < h * 0.765; y += 4)
+        for (let x = side / 2; x <= 240 - side / 2; x += 4) {
+          const p = classify(gray, x, y, side, vec, hidden);
+          if (p) hits.push(p);
+        }
+    const found = [];
+    for (const obj of hits.sort((a, b) => b.score - a.score)) {
+      if (
+        found.some(
+          (b) => Math.hypot(obj.x - b.x, obj.y - b.y) < obj.side * 0.72,
+        )
+      )
+        continue;
+      if (
+        !hits.some(
+          (b) =>
+            b !== obj &&
+            obj.foe === b.foe &&
+            Math.hypot(obj.x - b.x, obj.y - b.y) <= 6,
+        )
+      )
+        continue;
+      found.push(obj);
+      if (found.length === 20) break;
+    }
+    return found;
+  }
+  stages.push({
+    setup({ $ }) {
+      $("Options").insertAdjacentHTML(
+        "beforeend",
+        `<label><input id="aiDetect" type="checkbox" checked> Искать мобов · бета</label>`,
+      );
+    },
+    init(r) {
+      r.detect = r.$("Detect").checked;
+      const cv = document.createElement("canvas");
+      cv.width = 240;
+      r.height = cv.height = Math.round((r.h * 240) / r.w);
+      r.small = cv.getContext("2d", { willReadFrequently: true });
+    },
+    frame(r, s) {
+      if (!r.detect || s.menu || r.height < 310) return;
+      const { small, height } = r;
+      small.drawImage(r.canvas, 0, 0, 240, height);
+      const data = small.getImageData(0, 0, 240, height).data,
+        gray = new Uint8Array(240 * height);
+      for (let i = 0, j = 0; i < gray.length; i++, j += 4)
+        gray[i] = Math.round(
+          data[j] * 0.299 + data[j + 1] * 0.587 + data[j + 2] * 0.114,
+        );
+      s.objects = detect(gray, height);
+    },
+    render(r) {
+      const { $, samples } = r;
+      if (!r.detect) return;
+      const candidates = CoachModel.ids
+        .slice(1)
+        .map((foe) => [
+          foe,
+          samples.filter((s) => s.objects?.some((o) => o.foe === foe)),
+        ]);
+      $("Result").insertAdjacentHTML(
+        "beforeend",
+        `<section class="sheet"><h2>Кандидаты · бета</h2><p>Модель ищет три силуэта на светлом поле. Это число кадров с совпадениями. Проверьте рамки перед выводами.</p>${candidates.map(([foe, frames]) => `<button data-seek="${frames[0]?.at || 0}" ${frames.length ? "" : "disabled"}>${Sim.monsters[foe - 1][0]} · ${frames.length}</button>`).join("")}<button id="aiInspect">Показать рамки на ближайшем кадре</button><canvas id="aiOverlay" style="display:none;max-height:none"></canvas></section>`,
+      );
+      $("Inspect").onclick = async () => {
+        const s = samples.reduce((a, b) =>
+          Math.abs(a.at - r.v.currentTime) < Math.abs(b.at - r.v.currentTime)
+            ? a
+            : b,
+        );
+        const box = $("Overlay");
+        r.v.pause();
+        try {
+          await seek(r.v, s.at, r.signal);
+        } catch {
+          return;
+        }
+        box.width = 480;
+        box.height = r.height * 2;
+        const ctx = box.getContext("2d");
+        ctx.drawImage(r.v, 0, 0, 480, box.height);
+        ctx.lineWidth = 3;
+        ctx.font = "bold 14px sans-serif";
+        for (const o of s.objects || []) {
+          const x = o.x * 2 - o.side,
+            y = o.y * 2 - o.side;
+          ctx.strokeStyle = "#8625f1";
+          ctx.strokeRect(x, y, o.side * 2, o.side * 2);
+          ctx.fillStyle = "#312048";
+          ctx.fillRect(x, y - 18, 124, 18);
+          ctx.fillStyle = "white";
+          ctx.fillText(Sim.monsters[o.foe - 1][0], x + 1, y - 4, 120);
+        }
+        box.style.display = "block";
+      };
+    },
+  });
+  Object.assign(api, { detect, classify });
   // MORE
   return api;
 })();

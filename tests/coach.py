@@ -37,3 +37,6 @@ with sync_playwright() as pw:
     labels=json.loads(page.input_value("#aiData textarea"))
     assert labels["boxes"][0]["foe"]==8 and "hp-drop" not in str(labels)
     assert not errors,errors
+
+    page.click("#aiInspect")
+    page.wait_for_selector("#aiOverlay:visible")
