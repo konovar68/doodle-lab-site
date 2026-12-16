@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 5.5</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 5.6</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -67,7 +67,7 @@ const Lab = (() => {
  ${body}<details class="sheet"><summary>Условия эксперимента</summary><p>Учебная модель Doodle Lab от 16.12.2026. Уровни, здоровье, базовый урон, дальность, скорость, критические удары и состав волн экспериментальные. Один шаг равен 0,1 с. Атаки выбирают ближайших к стене врагов. Площадь и пробивание меняют лимит целей. Полёт на рисунке показывает уже рассчитанное попадание. Множитель контроля босса · ${c.bossControl}%. В каждой второй волне появляется Страж.</p><p>Учитывается часть эффектов из атласа. Карты без правил расчёта не выпадают. При нехватке доступных карт выбор сокращается. Условия ХМ задаются вручную. Источник и точные формулировки смотрите в атласе. Результат относится только к симулятору.</p></details></section>`;
   }
   function settings() {
-    return `<section class="sheet"><div class="sub"><h2>Сценарий</h2><label class="inline"><input id="hm" type="checkbox" ${c.hm ? "checked" : ""}> ХМ</label></div>
+    return `<section class="sheet"><div class="sub"><h2>Сценарий</h2><a href="#stages">Подобрать билд →</a><label class="inline"><input id="hm" type="checkbox" ${c.hm ? "checked" : ""}> ХМ</label></div>
  <div class="fields">${num("stage", "Этап · 1–20", 1, 20)}${num("waves", "Волны · 2–12", 2, 12)}
  ${num("level", "Ур. навыков", 1, 40)}${num("seed", "Seed", 1, 99999999)}
  ${select("target", "Враги", [[-1, "Смешанные"], ...Sim.names.slice(0, 5).map((v, i) => [i, v])])}

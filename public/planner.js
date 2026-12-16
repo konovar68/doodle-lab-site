@@ -1,5 +1,6 @@
 const Planner = (() => {
   const tabs = {
+    stages: "Подбор билда",
     bestiary: "Бестиарий",
     inventory: "Инвентарь",
     equipment: "Вещи",
@@ -211,6 +212,33 @@ const Planner = (() => {
     ],
   ];
   const conflicts = (m, skills) => skills.filter((id) => m[4].includes(id));
+
+  async function search(c, pool, size, step) {
+    let beam = [[]],
+      trials = 0,
+      top = [];
+    for (let n = 1; n <= size; n++) {
+      const candidates = new Map();
+      for (const prev of beam)
+        for (const id of pool) {
+          if (prev.includes(id)) continue;
+          const skills = [...prev, id].sort((a, b) => a - b);
+          const key = skills.join(",");
+          if (candidates.has(key)) continue;
+          candidates.set(key, evaluate({ ...c, skills }));
+          if (++trials % 8 === 0 && !(await step(trials))) return null;
+        }
+      top = [...candidates.values()].sort(compare).slice(0, 6);
+      beam = top.map((r) => r.build.skills);
+    }
+    if (
+      c.skills.length === size &&
+      c.skills.every((k) => pool.includes(k)) &&
+      !beam.some((b) => b.join() === c.skills.join())
+    )
+      top.push(evaluate(c));
+    return { results: top.sort(compare).slice(0, 3), trials };
+  }
 
   function render(tab, ctx) {
     const {
@@ -474,6 +502,90 @@ const Planner = (() => {
       filter();
     }
 
+    if (tab === "stages") {
+      show(`<div class="labgrid"><section class="sheet"><div class="sub"><h2>Подбор под этап</h2><a href="#lab">Настройки боя →</a></div>
+ <p>Учебные этапы 1–20. Волны, противники и баланс заданы моделью. Выберите ограничения своего этапа вручную.</p>
+ <div class="fields">${select(
+   "hm",
+   "Режим",
+   [
+     [0, "Обычный"],
+     [1, "ХМ"],
+   ],
+   +c.hm,
+ )}${num("stage", "Этап", 1, 20)}
+ ${num("waves", "Волн", 2, 12)}${num("size", "Навыков в билде", 1, 5, c.skills.length)}
+ ${select("target", "Профиль", [[-1, "Смешанные"], ...Sim.names.slice(0, 5).map((s, i) => [i, s])])}
+ ${select("foe", "Исключить по иммунитету", [[-1, "Без исключений"], ...monsters.map((m, i) => [i, m[0]])], -1)}
+ </div><div class="fields" id="caps">${num("reduction", "Срез ХМ, %", 0, 85, c.hm ? c.reduction : 20)}${num("limit", "Лимит карт ХМ", 0, 11, c.hm ? c.limit : 4)}</div>
+ <p id="banned"></p>
+ <details><summary>Доступные навыки</summary><p>Снимите отметки с недоступных навыков.</p>${Sim.trees.map((t) => `<label class="inline"><input type="checkbox" checked value="${t.source}" data-allow>${t.ru}</label>`).join("")}</details>
+ ${btn("search", "Подобрать билд", "btn")}
+ </section><section class="sheet"><h2>Сравнение</h2><div id="result" aria-live="polite"></div><small>Проверяем 3 одинаковых seed для каждого варианта. На каждом шаге оставляем 6 лучших по победам, остатку стены, убийствам и скорости. Иммунитет из бестиария исключает известные конфликты из поиска по базовым навыкам. Профиль волн задаётся отдельно.</small></section></div>`);
+      const panel = $("#result");
+      let generation = 0;
+      const display = () => {
+        generation++;
+        panel.textContent = "Выберите параметры и запустите поиск.";
+        const hm = +field("hm").value;
+        $("#caps").style.display = hm ? "" : "none";
+        const exclude = monsters[+field("foe").value]?.[4] || [];
+        $("#banned").textContent = exclude.length
+          ? "Исключены · " + exclude.map((k) => tree(k).ru).join(", ")
+          : "";
+        each("[data-allow]", (el) => {
+          el.disabled = (!hm && +el.value > 15) || exclude.includes(+el.value);
+          el.parentNode.style.display = !hm && +el.value > 15 ? "none" : "";
+        });
+        $("[data-act=search]").disabled = false;
+      };
+      each("[data-option],[data-allow]", (el) => (el.oninput = display));
+      display();
+      action("search", async (e) => {
+        const hm = !!+field("hm").value;
+        const base = { ...c, hm };
+        for (const k of [
+          "stage",
+          "waves",
+          "target",
+          "size",
+          ...(hm ? ["reduction", "limit"] : []),
+        ]) {
+          if (!valid(field(k))) return field(k).reportValidity();
+          base[k] = +field(k).value;
+        }
+        base.slots = base.size;
+        const pool = [
+          ...main.querySelectorAll("[data-allow]:checked:enabled"),
+        ].map((el) => +el.value);
+        if (pool.length < base.size) {
+          panel.textContent = "Недостаточно доступных навыков.";
+          return;
+        }
+        const gen = ++generation;
+        e.target.disabled = true;
+        const model = Sim.config(base);
+        const out = await runTask(panel, (step) =>
+          search(model, pool, base.size, (n) => gen === generation && step(n)),
+        );
+        if (!out || gen !== generation) return;
+        panel.innerHTML =
+          `<h3>Исходный набор в выбранном режиме</h3><p>${model.skills.map((k) => tree(k).ru).join(" · ")}</p><p>${score(evaluate(model))}</p><small>Проверено наборов · ${out.trials}</small>` +
+          out.results
+            .map(
+              (r, j) =>
+                `<h3>${j + 1}. ${r.build.skills.map((k) => tree(k).ru).join(" + ")}</h3><p>${score(r)}</p>${btn("battle" + j, "Применить и открыть бой")}`,
+            )
+            .join("");
+        out.results.forEach((r, j) =>
+          action("battle" + j, () => {
+            change(r.build);
+            location.hash = "lab";
+          }),
+        );
+      });
+    }
+
     if (tab === "pupils") {
       const i = read("student", 0) === 1 ? 1 : 0,
         p = c.pupils[i];
@@ -556,6 +668,7 @@ const Planner = (() => {
   return {
     monsters,
     conflicts,
+    search,
     evaluate,
     compare,
     score,

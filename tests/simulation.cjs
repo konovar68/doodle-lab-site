@@ -278,3 +278,18 @@ assert.deepEqual(
 
 assert.deepEqual(Plan.conflicts(Plan.monsters[0], [1, 3, 4, 5]), [1, 3]);
 for (const m of Plan.monsters) assert.deepEqual(Plan.conflicts(m, m[5]), []);
+
+(async () => {
+  const c = Sim.config({ hm: true, slots: 2, skills: [16, 3], limit: 0 });
+  const { results } = await Plan.search(c, [1, 5, 16], 2, async () => true);
+  assert.equal(results.length, 3);
+  for (const r of results) {
+    assert.equal(r.build.limit, 0);
+    assert.equal(new Set(r.build.skills).size, 2);
+    assert(!r.build.skills.includes(3));
+  }
+  assert(Plan.compare(results[0], results[1]) <= 0);
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});
