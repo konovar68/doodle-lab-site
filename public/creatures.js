@@ -2,6 +2,9 @@
 // Sightings are reports of a particular encounter, never an exhaustive spawn table.
 const Creatures = (() => {
   const sightings = [
+    [26, [3], "1ars8ox/comment/kqodzsn", "16.02.24"],
+    [43, [4], "1be13u1/comment/kuqgqe1", "13.03.24"],
+    [66, [7], "1d54ow7", "31.05.24"],
     [14, [16, 17, 18], "18bgf65/comment/kc5wc7f", "06.12.23"],
     [1, [19], "1bpho19/comment/kwzwn21", "28.03.24", true],
     [35, [5], "1be13u1/comment/kur5fcj", "13.03.24"],

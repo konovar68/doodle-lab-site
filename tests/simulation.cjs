@@ -942,3 +942,7 @@ assert.equal(
   ])[0].score,
   2,
 );
+
+assert.equal(X.lower(84, 3)[0], "+3");
+assert.equal(X.evidenceCounts().flat().filter(Boolean).length, 289);
+assert(X.chapter(43, false).ids.includes(4));

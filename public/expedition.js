@@ -121,7 +121,7 @@ const Expedition = (() => {
       .join("") || "Вид противников не установлен."
   }
   ${!hm && n === 41 ? `<p>Игрок описывает первого босса как огненного. Точный вид не установлен. ${link("1c4z4z1/comment/kzum1dx", "16.04.2024")}</p>` : ""}
-  <h3>Волны</h3>${pass ? a.events.map(([at, w, time, txt]) => `<p><b>${w} · ${clock(time)}</b> ${txt} · <a href="https://v.redd.it/${pass.video}/DASH_720.mp4#t=${at}">Видео ${clock(at)}</a></p>`).join("") : "Записи этой волны пока нет."}
+  ${!hm && n === 26 ? `<p>Другой игрок назвал невосприимчивых к электричеству врагов слизнями. Вид требует проверки. ${link("187x0z4", "30.11.2023")}</p>` : ""}<h3>Волны</h3>${pass ? a.events.map(([at, w, time, txt]) => `<p><b>${w} · ${clock(time)}</b> ${txt} · <a href="https://v.redd.it/${pass.video}/DASH_720.mp4#t=${at}">Видео ${clock(at)}</a></p>`).join("") : !hm && n === 66 ? `Волна 15 · игрок сообщил о паучках. Число неизвестно. ${link("1dfxol8/comment/l929ukf", "17.06.2024")}` : "Записи этой волны пока нет."}
   <a href="#arena">Настроить учебные волны</a></section>
   <section class="sheet"><h2>Мои наблюдения</h2><form id="notes">
   <label>Состав волн, босс и источник<textarea maxlength="1200" rows="3" id="waveMemo">${esc(String(prior?.memo || ""))}</textarea></label>
@@ -205,7 +205,17 @@ const Expedition = (() => {
     ...Sim.ranks,
   ];
   function lower(id, tier) {
+    if (tier === 3 && id === 84)
+      return ["+3", "1bdv4sb/comment/kupilpc", "13.03.2024"];
+    if (tier === 3 && id === 40)
+      return [
+        "+800 HP · защита неизвестна",
+        "1azu4zv/comment/ks7hwcr",
+        "26.02.2024",
+      ];
     if (tier === 2) {
+      if (id === 47) return ["+60%", "18wu7e3", "02.01.2024"];
+      if (id === 31) return ["50%", "1aq2cq9/comment/kqdgxjg", "14.02.2024"];
       if (id === 48) return ["3 HP", "1o3ncnz/comment/nn74yrz", "05.11.2025"];
       if (id === 52)
         return ["Урон −60%, залп +1", "18usy19/comment/kfulb3y", "01.01.2024"];
@@ -213,7 +223,7 @@ const Expedition = (() => {
     }
     if (id === 1 && (tier === 2 || tier === 3))
       return [
-        tier === 2 ? "Атака +30" : "Атака +50",
+        tier === 2 ? "Атака +30" : "Атака +40 / +50 · спорно",
         "1b0tdiu/comment/ksa9q5i",
         "26.02.2024",
       ];
@@ -235,7 +245,14 @@ const Expedition = (() => {
   api.lower = lower;
   function gemSource(g, tier) {
     const r = lower(g.id, tier);
-    if (r) return link(r[1], "Игрок · " + r[2]);
+    if (r)
+      return (
+        link(r[1], "Игрок · " + r[2]) +
+        (g.id === 1 && tier === 3
+          ? " · " +
+            link("1as6npp/comment/kqqwiu1", "Другое наблюдение · 16.02.2024")
+          : "")
+      );
     return tier >= 4 && g.values[tier - 4] != null
       ? `<a href="${g.source}">Таблица · 29.02.2024 ↗</a>`
       : "";
@@ -1216,6 +1233,110 @@ const Expedition = (() => {
       }
       q("loadArchive").onclick = () => load(1);
       q("nextArchive").onclick = () => load(cursor);
+    },
+  ];
+
+  const evidenceCounts = () =>
+    GemBook.rows.map((g) =>
+      Array.from({ length: 7 }, (_, i) => !!gemSource(g, i)),
+    );
+  api.evidenceCounts = evidenceCounts;
+  const persisted = (read, key) => {
+    const a = read(key, []);
+    return Array.isArray(a) ? a : [];
+  };
+  pages.intel = [
+    "Проверка данных",
+    (root, { read, save, esc, c }) => {
+      const counts = evidenceCounts(),
+        known = counts.flat().filter(Boolean).length;
+      const subjects = [
+        ...Sim.trees.flatMap((t) =>
+          t.nodes.map((n) => [`${t.source}.${n.id}`, t.ru + " · " + n.ru]),
+        ),
+        ...Sim.monsters.map((m, i) => ["m" + (i + 1), m[0]]),
+        ...GemBook.rows.map((g) => ["g" + g.id, "№" + g.id + " · " + g.name]),
+      ];
+      const q = mount(
+        root,
+        "Проверка данных",
+        "Источники проверены 16.12.2026. Сведения игроков могут расходиться. Указывайте версию игры для каждого наблюдения.",
+        `
+    <div class="labgrid"><section class="sheet"><h2>Самоцветы · ${known} / 693</h2><progress max="693" value="${known}"></progress>
+    ${rarities.map((r, t) => `<p>${r} · ${counts.filter((row) => row[t]).length} / 99</p>`).join("")}
+    <a href="#jeweltable">Таблица и пропуски</a><p>Атака · эпический камень. ${gemSource(GemBook.rows[0], 3)} · +50 и +40. Оба значения вне расчёта.</p>
+    <h2>Встречи и боссы</h2>${select(
+      "Противник",
+      "enemyInfo",
+      Sim.monsters.map((m, i) => [i + 1, m[0]]),
+      7,
+    )}<div id="dossierInfo"></div>
+    <p>Волна 15 · игрок описывает дальнего босса с иммунитетом к оглушению, параличу и заморозке. Этап неизвестен. ${link("1akl8of", "06.02.2024")}</p>
+    <a href="#campaign/66/0">Этап 66 · волна 15</a> · <a href="#physics">Сверка с видео ХМ</a></section>
+    <section class="sheet"><h2>История по версиям</h2><form id="evidenceForm">${select("Объект", "refItem", subjects, "10.6")}<div id="initial"></div>
+    <label>Версия игры<input id="gamePatch" maxlength="40" required></label><label>Наблюдение<textarea id="finding" required maxlength="600"></textarea></label><label>Ссылка на источник<input type="url" pattern="https://.+" id="evidenceURL" required maxlength="600"></label><button>Записать</button></form>
+    <p>Личные записи хранятся на устройстве. Они не меняют расчёты.</p>
+    <label>Фильтр по версии<input id="versionSearch"></label><div id="versions"></div></section></div>`,
+      );
+      const showEnemy = () => {
+        const id = +q("enemyInfo").value,
+          m = Sim.monsters[id - 1];
+        q("dossierInfo").innerHTML =
+          `<p>${m[3]} ${link(m[6], m[7])}</p>${Creatures.dossier(id, c.skills)}`;
+      };
+      showEnemy();
+      q("enemyInfo").onchange = showEnemy;
+      const path = () => q("refItem").value;
+      function render() {
+        const k = path(),
+          n = k.includes(".") ? Sim.card(k) : null;
+        q("initial").innerHTML = n
+          ? `<p>${n.detail}</p><a href="#archive/${k.replace(".", "/")}">Источники и история</a>`
+          : `<a href="#${k.startsWith("m") ? "bestiary" : "gems"}/${+k.slice(1)}">Справочник</a>`;
+        const rows = persisted(read, "facts26");
+        q("versions").innerHTML =
+          rows
+            .map((r, i) =>
+              r &&
+              r.key === k &&
+              typeof r.patch === "string" &&
+              r.patch.includes(q("versionSearch").value) &&
+              /^https:\/\//i.test(r.url)
+                ? `<article class="entry"><b translate="no">${esc(r.patch)}</b> · ${esc(r.date)}<p translate="no">${esc(r.note)}</p><a href="${esc(r.url)}" rel="noreferrer">Источник</a> <button data-drop-fact="${i}">Удалить</button></article>`
+                : "",
+            )
+            .join("") || "Нет записей";
+        for (const b of root.querySelectorAll("[data-drop-fact]"))
+          b.onclick = () => {
+            save(
+              "facts26",
+              rows.filter((_, i) => i !== +b.dataset.dropFact),
+            );
+            render();
+          };
+      }
+      q("refItem").onchange = render;
+      q("versionSearch").oninput = render;
+      render();
+      q("evidenceForm").onsubmit = (e) => {
+        e.preventDefault();
+        const patch = q("gamePatch").value.trim(),
+          note = q("finding").value.trim(),
+          url = q("evidenceURL").value.trim();
+        if (!patch || !note || !/^https:\/\//i.test(url)) return;
+        save("facts26", [
+          {
+            key: path(),
+            patch,
+            note,
+            url,
+            date: new Date().toISOString().slice(0, 10),
+          },
+          ...persisted(read, "facts26"),
+        ]);
+        q("finding").value = q("versionSearch").value = "";
+        render();
+      };
     },
   ];
 
