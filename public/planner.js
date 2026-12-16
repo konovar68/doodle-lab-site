@@ -217,6 +217,34 @@ const Planner = (() => {
     const available = Sim.trees.slice(0, c.hm ? 23 : 15);
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
+      const stat = line.match(
+        /^(атака|attack|atk|крит|crit|стена|wall|броня|armor)[: ]+(\d{1,6})%?$/,
+      );
+      if (stat) {
+        const key = ["атака", "attack", "atk"].includes(stat[1])
+          ? "attack"
+          : ["крит", "crit"].includes(stat[1])
+            ? "crit"
+            : ["стена", "wall"].includes(stat[1])
+              ? "rampart"
+              : "guard";
+        if (
+          Sim.config({ [key]: +stat[2] })[key] === +stat[2] &&
+          (!line.endsWith("%") || key === "crit")
+        )
+          record(key, +stat[2]);
+      }
+      const spell = line.match(
+        /^(.+?)\s+(?:уровень|ур|level|lvl|lv)\.?\s*(\d{1,2})$/,
+      );
+      if (spell && +spell[2] >= 1 && +spell[2] <= 40) {
+        const t = Sim.trees.find((t) =>
+          [norm(t.ru), norm(t.en), t.source === 10 ? "сосулька" : ""].includes(
+            spell[1],
+          ),
+        );
+        if (t) record("levels." + t.source, +spell[2]);
+      }
       for (const [j, names] of labels.entries()) {
         const m = line.match(
           new RegExp("^(" + names.join("|") + ")(?=$|[ :])[: ]*(.*)$"),
@@ -278,7 +306,9 @@ const Planner = (() => {
     const next = Sim.config(c);
     for (const [path, v] of entries) {
       const [k, i, key] = path.split(".");
-      if (key === "socket")
+      if (i === undefined) next[k] = v;
+      else if (k === "levels") next.levels[i] = v;
+      else if (key === "socket")
         Object.assign(next.gear[i], { gem: Math.floor(v / 3), rank: v % 3 });
       else next[k][i][key] = v;
     }
@@ -819,9 +849,9 @@ const Planner = (() => {
     }
 
     if (tab === "scan") {
-      show(`<div class="labgrid"><section class="sheet"><h2>Вещи и ученики</h2><p>Сверьте подписи после распознавания. Каждая строка должна содержать один предмет или один параметр ученика. Значение можно перенести на следующую строку.</p>
+      show(`<div class="labgrid"><section class="sheet"><h2>Профиль со скриншота</h2><p>Укажите по одному значению на строку. Сверьте распознанные параметры перед применением. Значение можно перенести на следующую строку.</p>
  ${ctx.scanBox()}${btn("parse", "Проверить", "btn")}
- <details><summary>Примеры подписей</summary><p>Посох ур. 67<br>Кольцо 30<br>Посох Крит. шанс легендарный<br>Ring #14 Mythic<br>Hood Lv. 14<br>Ученик 1 Сосулька<br>Ученик 1 шаг 5<br>Apprentice 2 Lightning Strike</p></details>
+ <details><summary>Примеры подписей</summary><p>Атака 450<br>Крит 15%<br>Стена 27<br>Броня 5<br>Сосулька ур. 12<br>Посох ур. 67<br>Кольцо 30<br>Посох Крит. шанс легендарный<br>Ring #14 Mythic<br>Hood Lv. 14<br>Ученик 1 Сосулька<br>Ученик 1 шаг 5<br>Apprentice 2 Lightning Strike</p></details>
  <small>Шаг — число открытий за книги. Уровень персонажа, иконки без подписей, конфликтующие цифры и неизвестные названия пропускаются. Текст и фото не сохраняются.</small>
  </section><section class="sheet"><h2>Проверка изменений</h2><div id="preview" aria-live="polite">Здесь появятся найденные значения.</div><a href="#hero">Открыть героя →</a></section></div>`);
       const box = $("#scan"),
@@ -834,13 +864,29 @@ const Planner = (() => {
           ? entries
               .map(([path, value], j) => {
                 const [k, i, key] = path.split("."),
-                  old = key === "socket" ? codeOf(c.gear[i]) : c[k][i][key];
+                  old =
+                    i === undefined
+                      ? c[k]
+                      : k === "levels"
+                        ? (c.levels[i] ?? c.level)
+                        : key === "socket"
+                          ? codeOf(c.gear[i])
+                          : c[k][i][key];
                 const label =
-                  k === "gear"
-                    ? Sim.slots[i]
-                    : "Ученик " +
-                      (+i + 1) +
-                      (key === "skill" ? " · навык" : " · шаг");
+                  i === undefined
+                    ? {
+                        attack: "Атака",
+                        guard: "Броня",
+                        crit: "Крит",
+                        rampart: "Стена",
+                      }[k]
+                    : k === "levels"
+                      ? tree(+i).ru
+                      : k === "gear"
+                        ? Sim.slots[i]
+                        : "Ученик " +
+                          (+i + 1) +
+                          (key === "skill" ? " · навык" : " · шаг");
                 const name = (id) =>
                   key === "socket"
                     ? id >= 3

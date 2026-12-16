@@ -2041,3 +2041,15 @@ footer > div + div {
  .toolnav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;margin:12px auto}
  .toolnav a{justify-content:center;min-height:37px;line-height:1.2;font-size:clamp(11px,3vw,13px);padding:4px 2px}
 }
+.entry{border-top:1px solid var(--border);padding:16px 0}
+#workbench .tokens a{padding:7px 10px;background:var(--surface,white);border-radius:9px;font-weight:700}
+#workbench .sheet{margin-bottom:16px}
+#workbench .sheet p{margin:8px 0}
+#workbench .sheet button{max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere}
+#workbench textarea{width:100%;overflow-wrap:anywhere}
+#workbench .sheet input[type=number]{min-width:0}
+#workbench .sheet form button{margin-top:14px}
+#workbench .sheet article h3{margin:0}
+.toolnav{height:auto;align-content:start}
+.toolnav a{white-space:normal;text-align:center;line-height:1.2}
+@media(min-width:601px){.toolnav a{padding:9px 13px}}

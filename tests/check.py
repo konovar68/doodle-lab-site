@@ -257,7 +257,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-10.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-10.1-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -603,12 +603,35 @@ def check(page, base):
     print('Passed atlas, navigation, diagrams, calculator, bookmarks and layout checks')
 
 
+def check_journey(page, base):
+    page.set_viewport_size(dict(width=360,height=808))
+    page.goto(base+'#profiles')
+    expect(page.locator('#savePerson')).to_be_visible()
+    page.fill('#alias','Маг 1')
+    page.fill('[data-skill-level="10"]','17')
+    page.click('#savePerson')
+    page.click('#exportPerson')
+    backup = page.locator('#backup').input_value()
+    assert 'Маг 1' in backup
+    page.fill('#backup','{}')
+    page.click('#importPerson')
+    expect(page.locator('#notice')).to_contain_text('Проверьте')
+    page.fill('#backup',backup)
+    page.click('#importPerson')
+    expect(page.locator('[data-restore]')).to_have_count(2)
+    page.click('[data-restore="0"]')
+    expect(page.locator('[data-skill-level="10"]')).to_have_value('17')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    # JOURNEY
+    page.close()
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
     server = ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory='.'))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         base = os.getenv('SITE_URL', f'http://127.0.0.1:{server.server_port}/public/')
+        check_journey(browser.new_page(), base)
         check_planner(browser.new_page(), base)
         check(browser.new_page(), base)
         check_offline(browser.new_page(), base)

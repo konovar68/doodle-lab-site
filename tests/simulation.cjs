@@ -557,3 +557,41 @@ assert.deepEqual(
 console.log(
   "Spatial impacts, chain range, repeated seeds, burn and 23 spell profiles passed",
 );
+const journey = Function(
+  ["catalog", "gemdata", "simulation", "upgrades", "planner", "journey"]
+    .map((x) => fs.readFileSync("public/" + x + ".js", "utf8"))
+    .join("\n") + "\nreturn Journey",
+)();
+assert.throws(() => journey.clean({}));
+const profile = Sim.config({
+  hm: true,
+  stage: 35,
+  skills: [16],
+  spatial: true,
+});
+const scanned = Plan.applyFields(
+  profile,
+  Plan.scan(
+    "Сосулька ур. 17\nАтака 381\nСтена 65\nБроня 2\nКрит 27%\nПосох 11",
+    profile,
+  ),
+);
+assert.deepEqual(
+  [
+    scanned.levels[10],
+    scanned.attack,
+    scanned.rampart,
+    scanned.guard,
+    scanned.crit,
+    scanned.gear[0].level,
+  ],
+  [17, 381, 65, 2, 27, 11],
+);
+assert.deepEqual(
+  journey.clean({ schema: 1, c: scanned, name: "маг" }).c,
+  scanned,
+);
+assert.deepEqual(
+  Plan.scan("Crit 101%\nArmor 72\nАтака 455\nАтака 182", profile),
+  [],
+);

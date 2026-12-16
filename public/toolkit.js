@@ -2,6 +2,7 @@
 // in the owning tree, even if several routes need the same card.
 const Toolkit = (() => {
   const pages = {
+    ...Journey.pages,
     buildpath: ["Конструктор", buildpath],
     mission: ["Прохождение", guide],
     library: ["Билды", library],
