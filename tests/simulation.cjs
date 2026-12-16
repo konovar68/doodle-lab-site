@@ -757,3 +757,16 @@ const abyssRun = Sim.run(abyss, { capture: true });
 assert.equal(abyssRun.frames[0].trial, 4);
 assert.equal(abyssRun.damage, 0);
 assert.equal(abyssRun.escaped, 3);
+const roles = Sim.run({
+  ...abyss,
+  arena: {
+    mode: 2,
+    rows: [
+      [4, 5, 100, 100, 1, 2],
+      [4, 2, 100, 100, 1, 3],
+    ],
+  },
+});
+assert.equal(roles.events.ranged, 1);
+assert.equal(roles.events.summons, 1);
+assert.equal(roles.escaped, 3);

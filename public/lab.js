@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 17.5</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 18.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -183,6 +183,14 @@ const Lab = (() => {
       ctx.save();
       ctx.translate(x, y + 2 * Math.sin(f.tick * 0.4 + m.id));
       if (m.type === 5) ctx.scale(1.35, 1.35);
+      if (m.fired) {
+        ctx.strokeStyle = "#ffab61";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 354 - y);
+        ctx.stroke();
+      }
       dot(0, 4, 20, "#0f142c85");
       if (result.spatial || f.trial) {
         Creatures.paint(
@@ -1486,7 +1494,36 @@ const Lab = (() => {
       $("#result").hidden = $("#picks").hidden = !end;
       if (!end) return;
       pause();
-      $("#result").innerHTML = breakdown(r) + report(r);
+      $("#result").innerHTML =
+        (manual && r.chosen.length
+          ? '<button id="undoPick">Изменить последнюю карту</button>'
+          : "") +
+        (c.arena
+          ? `<p>Дальние удары · ${r.events.ranged} / призывы · ${r.events.summons}</p>`
+          : "") +
+        (c.arena?.mode === 3 && c.arena.floor < 999 && r.won
+          ? `<button id="repeatWave">Раунд ${c.arena.floor + 1}</button>`
+          : "") +
+        breakdown(r) +
+        report(r);
+      if ($("#repeatWave"))
+        $("#repeatWave").onclick = () => {
+          change({
+            arena: { ...c.arena, floor: c.arena.floor + 1 },
+            seed: (c.seed % 99999999) + 1,
+          });
+          battle();
+        };
+      if ($("#undoPick"))
+        $("#undoPick").onclick = () => {
+          r = Sim.run(c, {
+            capture: true,
+            manual: true,
+            choices: r.chosen.slice(0, -1),
+          });
+          plot = timeline(r, seek);
+          seek(r.frames.length - 1);
+        };
       const review = $("#reviewWave");
       if (review)
         review.onclick = () => {
@@ -1506,6 +1543,7 @@ const Lab = (() => {
               choices: [...r.chosen, el.dataset.pick],
             });
             plot = timeline(r, seek);
+            slider.max = r.frames.length - 1;
             resume();
           }),
       );

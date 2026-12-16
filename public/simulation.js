@@ -1,4 +1,4 @@
-// Doodle Lab 17.5 • independent experimental model, 2026-12-16.
+// Doodle Lab 18.0 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -817,6 +817,8 @@ const Sim = (() => {
     const events = {
       blocked: 0,
       restored: 0,
+      ranged: 0,
+      summons: 0,
       pulses: 0,
       launches: 0,
       misses: 0,
@@ -888,6 +890,7 @@ const Sim = (() => {
           type: m.type,
           hp: m.hp / m.max,
           shield: m.shield,
+          fired: m.fired === tick,
           fire: !!m.fire,
           cc: m.stop > tick || m.slow > tick,
           effects: [
@@ -929,6 +932,7 @@ const Sim = (() => {
           : catalog.enemies[type];
       const hp = Math.round(
         (((90 + c.stage * 29 + wave * 23) * e.hp) / 100) *
+          (c.arena?.mode === 3 ? 1 + 0.15 * (c.arena.floor - 1) : 1) *
           ((row?.[2] ?? 100) / 100) *
           (boss ? 3 : 1) *
           (c.hm ? 1.32 : 1) *
@@ -1380,14 +1384,20 @@ const Sim = (() => {
     for (wave = 1; wave <= c.waves; wave++) {
       row = c.arena?.rows[wave - 1];
       profile = row ? traits(row[0]) : baseProfile;
-      const count = row?.[1] ?? 6 + wave + Math.floor(c.stage / 2),
+      const count =
+          c.arena?.mode === 2
+            ? 1
+            : (row?.[1] ?? 6 + wave + Math.floor(c.stage / 2)),
         gap = Math.max(5, 13 - Math.floor(c.stage / 3));
       flying.length = 0;
       let next = 0;
       for (let t = 0; t < 1500; t++) {
         tick++;
         if (next < count && t % gap === 0) {
-          spawn(++next === count && (row ? row[4] === 1 : wave % 2 === 0));
+          spawn(
+            ++next === count &&
+              (c.arena?.mode === 2 || (row ? row[4] === 1 : wave % 2 === 0)),
+          );
         }
         if (c.fort?.pulse && t % 50 === 49) {
           for (const m of mobs)
@@ -1409,7 +1419,39 @@ const Sim = (() => {
             else
               m.y +=
                 m.speed * (tick < m.rageUntil ? 2 : tick < m.slow ? 0.35 : 1);
-            if (m.y >= 1) {
+            if (row?.[5] === 1 && tick >= m.stop) {
+              m.center ??= m.x;
+              m.x = Math.min(
+                0.97,
+                Math.max(0.03, m.center + 0.095 * Math.sin(m.y * 11)),
+              );
+            }
+            if (
+              row?.[5] === 3 &&
+              !m.child &&
+              !m.called &&
+              m.y >= 0.45 &&
+              tick >= m.stop
+            ) {
+              m.called = true;
+              spawn(false);
+              const child = mobs.at(-1);
+              child.child = true;
+              child.max = child.hp = Math.max(1, Math.round(child.hp / 2));
+              child.y = m.y * 0.5;
+              events.summons++;
+            }
+            const ranged =
+              row?.[5] === 2 &&
+              !m.fired &&
+              m.y >= 0.55 &&
+              m.y < 1 &&
+              tick >= m.stop;
+            if (m.y >= 1 || ranged) {
+              if (ranged) {
+                m.fired = tick;
+                events.ranged++;
+              }
               const oldWall = wall;
               const raw = Math.max(
                 0,
@@ -1420,9 +1462,11 @@ const Sim = (() => {
               shield -= absorb;
               events.blocked += reduced + absorb;
               wall = Math.max(0, wall - (raw - reduced - absorb));
-              escaped++;
+              if (!ranged) {
+                escaped++;
+                m.hp = 0;
+              }
               wallLoss += oldWall - wall;
-              m.hp = 0;
             }
           }
         mobs = mobs.filter((m) => m.hp > 0);

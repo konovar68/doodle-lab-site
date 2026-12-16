@@ -265,7 +265,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-17.5-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-18.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -490,6 +490,9 @@ def check(page, base):
     page.locator('#timeline').evaluate("e => { e.value=e.max; e.dispatchEvent(new Event('input')) }")
     expect(page.locator('[data-pick]')).to_have_count(3)
     page.click('[data-pick]:first-child')
+    page.locator('#timeline').evaluate("e => { e.value=e.max; e.dispatchEvent(new Event('input')) }")
+    page.click('#undoPick')
+    expect(page.locator('[data-pick]')).to_have_count(3)
     page.goto(base+'#hero')
     page.click('[data-slot="0"] summary')
     page.select_option('[data-option="gear.0.gem"]','11')
