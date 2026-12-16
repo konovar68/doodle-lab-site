@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 7.0</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 8.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -297,7 +297,7 @@ const Lab = (() => {
       : [];
   };
   const scanBox = () =>
-    `<label>Текст со скриншота<textarea id="scan" rows="3" maxlength="6000" placeholder="Текст на русском или английском"></textarea></label>${location.hostname === "doodlelab.invalid" && location.pathname === "/ocr" ? '<a class="btn" href="lab-ocr://pick">Выбрать скриншот</a>' : "<small>Вставьте распознанный текст. Загрузка фото доступна в полной версии Android.</small>"}`;
+    `<label>Текст со скриншота<textarea id="scan" rows="3" maxlength="6000" placeholder="Текст на русском или английском"></textarea></label>${location.hostname === "doodlelab.invalid" && location.pathname === "/ocr" ? '<a class="btn" href="lab-ocr://pick">Выбрать скриншот</a>' : Reader.picker()}`;
   function hero(code) {
     const b = Sim.bonuses(c),
       list = builds();
@@ -704,6 +704,25 @@ const Lab = (() => {
     const groups = [...new Set(rows.map((g) => g.group))];
     const slotOptions = slots.map((x, i) => [i, x]),
       rankOptions = ranks.map((x, i) => [i, x]);
+    const lower = ["Обычный", "Улучшенный", "Редкий", "Эпический"];
+    const epic = {
+      7: "+16%",
+      11: "+16%",
+      14: "+12%",
+      24: "+40%",
+      39: "Огненная сфера",
+      42: "+20% в пределах 400",
+      50: "9% HP",
+      52: "Урон −30%, залп +1",
+      85: "Поле на 1 с",
+      91: "Есть",
+    };
+    const lowerData = (id, r) =>
+      r === 6 ? epic[id] : r === 5 && id === 48 ? "3 HP" : null;
+    const lowerSource = (r) =>
+      r === 5 ? "1o3ncnz/comment/nn74yrz" : "1awd2oc";
+    const noteKey = (id) => "gemNote." + id + "." + rank();
+    const ranksAll = [...lower.map((v, i) => [i + 3, v]), ...rankOptions];
     const singles = rows.filter((g) => String(g.id) === key);
     const saved = read("gemFavorites", []),
       favorites = new Set(Array.isArray(saved) ? saved : []);
@@ -727,7 +746,7 @@ const Lab = (() => {
       <div class="jewelHead"><div><h1>Самоцветы</h1><p>${rows.length} свойств · ${items.length - 1} в симуляторе</p></div><a href="#hero">Мой герой →</a></div>
       <section class="sheet jewelTools">
       <div class="jewelSearch">${icon("search", 21)}<input type="search" aria-label="Поиск самоцветов" placeholder="Название, навык или №" id="gemQuery" value="${singles.length ? "№" + singles[0].id : ""}"></div>
-      <div class="fields">${select("slot", "Предмет", [[-1, "Все"], ...slotOptions], -1)}${select("rank", "Редкость", rankOptions, 0)}${select("group", "Раздел", [[-1, "Все"], ...groups.map((x, i) => [i, x])], -1)}${select(
+      <div class="fields">${select("slot", "Предмет", [[-1, "Все"], ...slotOptions], -1)}${select("rank", "Редкость", ranksAll, 0)}${select("group", "Раздел", [[-1, "Все"], ...groups.map((x, i) => [i, x])], -1)}${select(
         "bySpell",
         "Навык",
         [
@@ -740,7 +759,7 @@ const Lab = (() => {
         -1,
       )}</div>
       <div class="jewelBtns"><button data-toggle="usable" aria-pressed="false">Для боя</button><button data-toggle="favorite" aria-pressed="false">${icon("bookmark", 16)} Избранное</button>${btn("resetGems", "Сбросить")}</div>
-      <small>Выберите предмет, чтобы примерить камень. Прочерк означает, что в таблице нет значения.</small>
+      <small>Для четырёх младших редкостей известны только отдельные наблюдения. При выборе такой редкости можно записать свой эффект. Записи хранятся на устройстве и не участвуют в расчёте.</small><small>Выберите предмет, чтобы примерить камень. Прочерк означает, что в таблице нет значения.</small>
       <details><summary>Источники и правила расчёта</summary>
       <p>Таблицы игроков от 29.02.2024 · <a href="${pages[0]}">№ 1–66 ↗</a> и <a href="${pages[1]}">№ 67–99 ↗</a>. Версия игры неизвестна. Номера относятся к строкам таблиц.</p>
       <p>В лаборатории на каждом предмете одна ячейка. Одинаковые бонусы суммируются. Для разных усилений урона доступен выбор в разделе <a href="#calibrate">«Сверка»</a>. Например, при +20% и +30% удар в 100 единиц даст 150 или 156. Шансы контроля проверяются на каждом попадании с уроном. Эти правила экспериментальные.</p></details></section>
@@ -758,6 +777,7 @@ const Lab = (() => {
       <div><small>№ ${g.id} · ${g.skill ? `<a href="#skill/${g.skill}">${tree(g.skill).ru}</a>` : g.group}</small><h2><a href="#gems/${g.id}">${g.name}</a></h2></div>
       <button data-star="${g.id}" aria-pressed="${favorites.has(g.id)}" aria-label="В избранное · ${g.name}">${icon("bookmark", 20)}</button></div>
       <p>${g.detail}</p><small class="gemSlots">${g.parts ? g.parts.map((i) => slots[i]).join(" · ") : "Все предметы"}</small>
+      ${rank() >= 3 ? `<div class="kit"><b>${lower[rank() - 3]} · ${lowerData(g.id, rank()) || "Нет данных"}</b> ${lowerData(g.id, rank()) ? `<a href="https://www.reddit.com/r/Doodle_Magic/comments/${lowerSource(rank())}/">Игрок · ${rank() === 5 ? "05.11.2025" : "21.02.2024"}</a>` : ""}<label>Моя подсказка<input maxlength="120" data-personal="${g.id}" value="${esc(read(noteKey(g.id), ""))}"></label></div>` : ""}
       <div class="rarities">${ranks.map((name, i) => `<div class="r${i} ${rank() === i ? "focusRank" : ""}"><span>${name}</span><b>${value(g, i)}</b></div>`).join("")}</div>
       <div class="jewelBtns"><a href="${g.source}" title="Открыть источник">${usable ? "В модели" : k > 0 ? "Нет значения" : "Справочно"} ↗</a>
       ${slot() >= 0 && usable ? btn("try" + k, "Примерить") + btn("equip" + k, "Надеть", "btn") : ""}</div></article>`;
@@ -781,6 +801,10 @@ const Lab = (() => {
         found.map(cardHtml).join("") ||
         '<p class="sheet">Совпадений нет. Измените фильтры или сбросьте поиск.</p>';
     }
+    list.addEventListener("input", (e) => {
+      if (e.target.dataset.personal)
+        save(noteKey(e.target.dataset.personal), e.target.value.slice(0, 120));
+    });
     function equip(k, r) {
       if (slot() < 0 || !available(k, slot(), r)) return;
       change({

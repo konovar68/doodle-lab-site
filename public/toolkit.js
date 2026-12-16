@@ -1,7 +1,10 @@
 // A target is a pair of stable atlas IDs. Cross-tree references cost one card
 // in the owning tree, even if several routes need the same card.
 const Toolkit = (() => {
-  const pages = { buildpath: ["Конструктор", buildpath] };
+  const pages = {
+    buildpath: ["Конструктор", buildpath],
+    workshop: ["Мастерская", workshop],
+  };
   function menu(active) {
     return `<nav class="toolnav" aria-label="Инструменты">${Object.entries(
       pages,
@@ -140,5 +143,111 @@ const Toolkit = (() => {
     };
     draw();
   }
-  return { pages, show, menu, assemble };
+  function diagnose(c) {
+    const skills = [...c.skills, ...c.pupils.map((p) => p.skill)].filter(
+      Boolean,
+    );
+    const keys = c.gear.map((v) => GemBook.items[v.gem]?.key);
+    const map = {
+      paralyze: [9],
+      freeze: [9],
+      deepFreeze: [13],
+      pulseStun: [11],
+      laser: [11, 14],
+      chain: [1],
+      hurricane: [2],
+    };
+    return keys.map((k, j) => {
+      if (!k) return "Пустая ячейка";
+      const match = k.match(/^(?:cd|spell)(\d+)$/);
+      const required = match ? [+match[1]] : map[k];
+      const warnings = [];
+      if (
+        (required && !skills.some((i) => required.includes(i))) ||
+        (["ice", "fire", "wind", "bolt"].includes(k) &&
+          !skills.some((i) => Sim.schools[i] === k))
+      )
+        warnings.push("Нет подходящего навыка");
+      if (keys.indexOf(k) !== j)
+        warnings.push("Повтор свойства · в модели бонусы складываются");
+      if (k === "crit" && Sim.bonuses(c).crit > 100)
+        warnings.push("Шанс выше 100%");
+      if (k === "freeze" && keys.includes("paralyze"))
+        warnings.push("В модели паралич имеет приоритет");
+      return warnings.join(". ") || "Подходит по условиям модели";
+    });
+  }
+  function workshop(root, { c, change, read, save, esc, onStop }) {
+    const saved = read("builds", []);
+    const sets = (Array.isArray(saved) ? saved : [])
+      .filter((v) => v?.c && typeof v.name === "string")
+      .slice(0, 12);
+    const messages = diagnose(c);
+    const label = (gear, i) => {
+      const { gem, rank, level } = gear[i],
+        item = GemBook.items[gem];
+      return `${Sim.slots[i]} · ур. ${level}<small>${item ? item.name + " " + GemBook.value(item, rank) + " · " + Sim.ranks[rank] : "Без камня"}</small>`;
+    };
+    root.innerHTML =
+      heading(
+        "Мастерская",
+        "Сравните снаряжение на одинаковых волнах. Навыки, ученики и параметры героя остаются текущими.",
+      ) +
+      `<div class="tokens"><a class="btn" href="#inventory">Подбор из запаса</a><a class="btn" href="#scan">По скриншоту</a><a class="btn" href="#advisor">Что улучшить</a><a class="btn" href="#gems">99 свойств</a></div>
+ <div class="labgrid"><section class="sheet"><h2>Проверка комплекта</h2>${messages.map((m, i) => `<div class="kit"><b>${label(c.gear, i)}</b><small class="${m.startsWith("Подходит") ? "" : "warn"}">${m}</small></div>`).join("")}<a href="#hero">Изменить экипировку →</a></section>
+ <section class="sheet"><h2>Сравнение на 30 боях</h2><label>Второй комплект<select id="kitB"><option value="-1">Снять все камни</option>${sets.map((x, j) => `<option value="${j}">${esc(x.name)}</option>`).join("")}<option value="-2">Лучший из инвентаря</option></select></label><p>Для сравнения двух своих комплектов сохраните один в разделе «Герой».</p>
+ <button class="btn" id="compareGear">Сравнить</button><div id="gearReport" aria-live="polite"></div></section></div>`;
+    const out = $("#gearReport"),
+      pick = $("#kitB"),
+      start = $("#compareGear");
+    let live = true;
+    onStop(() => (live = false));
+    pick.onchange = () => out.replaceChildren();
+    start.onclick = async () => {
+      const j = +pick.value;
+      let gear =
+        j >= 0
+          ? Sim.config(sets[j].c).gear
+          : c.gear.map((v) => ({ ...v, gem: 0, rank: 0 }));
+      if (j === -2) {
+        const stock = Planner.stock(read("inventory", {}));
+        if (!stock.length) {
+          out.textContent = "Добавьте камни в инвентарь.";
+          return;
+        }
+        start.disabled = pick.disabled = true;
+        const top = await Planner.optimize(c, stock, async (n) => {
+          out.textContent = "Проверено наборов · " + n;
+          await new Promise((r) => setTimeout(r, 0));
+          return live;
+        });
+        if (!live || !top) return;
+        start.disabled = pick.disabled = false;
+        gear = top.results[0].build.gear;
+      }
+      const a = Planner.evaluate(c, 30),
+        b = Planner.evaluate({ ...c, gear }, 30);
+      out.innerHTML = `<h3>Сейчас</h3>${Planner.score(a)}<h3>Второй комплект</h3>${Planner.score(b)}<p>Разница побед · ${b.wins - a.wins}. Изменение остатка стены · ${((b.wall - a.wall) * 100).toFixed(1)} п. п.</p>
+ ${gear.map((v, i) => (JSON.stringify(v) !== JSON.stringify(c.gear[i]) ? `<div class="kit">${label(gear, i)}</div>` : "")).join("") || "Комплекты совпадают."}
+ <button id="takeKit">Применить второй комплект</button>`;
+      $("#takeKit").onclick = () => {
+        save("previousGear", c.gear);
+        change({ gear });
+        location.hash = "hero";
+      };
+    };
+    const prev = read("previousGear", null);
+    if (Array.isArray(prev) && prev.length === 6) {
+      root.insertAdjacentHTML(
+        "beforeend",
+        '<button id="undoKit">Вернуть предыдущую экипировку</button>',
+      );
+      $("#undoKit").onclick = () => {
+        change({ gear: prev });
+        save("previousGear", null);
+        location.hash = "hero";
+      };
+    }
+  }
+  return { diagnose, pages, show, menu, assemble };
 })();

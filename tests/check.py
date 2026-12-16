@@ -257,7 +257,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-7.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-8.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -343,6 +343,15 @@ def check(page, base):
     assert not audit['differences'], audit
     print('Ordered pairs including prerequisites', audit['tested'])
     check_catalog(page)
+    page.goto(base+'#gems/14')
+    page.select_option('[data-option=rank]','6')
+    expect(page.locator('.gemCard')).to_contain_text('Эпический · +12%')
+    page.fill('[data-personal="14"]','Тест')
+    page.select_option('[data-option=rank]','3')
+    expect(page.locator('[data-personal="14"]')).to_have_value('')
+    page.goto(base+'#workshop')
+    page.click('#compareGear')
+    expect(page.locator('#gearReport')).to_contain_text('/30 побед')
     page.goto(base+'#buildpath/10/6')
     page.click('[data-target="10.5"]')
     expect(page.locator('#planresult')).to_contain_text('Карт · 5')

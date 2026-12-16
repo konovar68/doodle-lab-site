@@ -219,6 +219,29 @@ const Planner = (() => {
           new RegExp("^(" + names.join("|") + ")(?=$|[ :])[: ]*(.*)$"),
         );
         if (!m) continue;
+        // Keep the rank and gem atomic when previewing / accepting OCR.
+        const match = m[2].match(
+          /^(?:камень |gem )?(.*) (легендарный|legendary|несравненный|nonpareil|мифический|mythic)$/,
+        );
+        if (match) {
+          const rank = Math.floor(
+            [
+              "легендарный",
+              "legendary",
+              "несравненный",
+              "nonpareil",
+              "мифический",
+              "mythic",
+            ].indexOf(match[2]) / 2,
+          );
+          const which = GemBook.items.findIndex(
+            (g) =>
+              g && [norm(g.name), "№" + g.id, "#" + g.id].includes(match[1]),
+          );
+          if (which > 0 && GemBook.available(which, j, rank))
+            record("gear." + j + ".socket", codeOf({ gem: which, rank }));
+          continue;
+        }
         const value = (m[2] || lines[i + 1] || "").match(level);
         if (value && +value[1] <= 200)
           record("gear." + j + ".level", +value[1]);
@@ -252,7 +275,9 @@ const Planner = (() => {
     const next = Sim.config(c);
     for (const [path, v] of entries) {
       const [k, i, key] = path.split(".");
-      next[k][i][key] = v;
+      if (key === "socket")
+        Object.assign(next.gear[i], { gem: Math.floor(v / 3), rank: v % 3 });
+      else next[k][i][key] = v;
     }
     return Sim.config(next);
   }
@@ -792,7 +817,7 @@ const Planner = (() => {
     if (tab === "scan") {
       show(`<div class="labgrid"><section class="sheet"><h2>Вещи и ученики</h2><p>Сверьте подписи после распознавания. Каждая строка должна содержать один предмет или один параметр ученика. Значение можно перенести на следующую строку.</p>
  ${ctx.scanBox()}${btn("parse", "Проверить", "btn")}
- <details><summary>Примеры подписей</summary><p>Посох ур. 67<br>Кольцо 30<br>Hood Lv. 14<br>Ученик 1 Сосулька<br>Ученик 1 шаг 5<br>Apprentice 2 Lightning Strike</p></details>
+ <details><summary>Примеры подписей</summary><p>Посох ур. 67<br>Кольцо 30<br>Посох Крит. шанс легендарный<br>Ring #14 Mythic<br>Hood Lv. 14<br>Ученик 1 Сосулька<br>Ученик 1 шаг 5<br>Apprentice 2 Lightning Strike</p></details>
  <small>Шаг — число открытий за книги. Уровень персонажа, иконки без подписей, конфликтующие цифры и неизвестные названия пропускаются. Текст и фото не сохраняются.</small>
  </section><section class="sheet"><h2>Проверка изменений</h2><div id="preview" aria-live="polite">Здесь появятся найденные значения.</div><a href="#hero">Открыть героя →</a></section></div>`);
       const box = $("#scan"),
@@ -805,7 +830,7 @@ const Planner = (() => {
           ? entries
               .map(([path, value], j) => {
                 const [k, i, key] = path.split("."),
-                  old = c[k][i][key];
+                  old = key === "socket" ? codeOf(c.gear[i]) : c[k][i][key];
                 const label =
                   k === "gear"
                     ? Sim.slots[i]
@@ -813,7 +838,17 @@ const Planner = (() => {
                       (+i + 1) +
                       (key === "skill" ? " · навык" : " · шаг");
                 const name = (id) =>
-                  key === "skill" ? (id ? tree(id).ru : "Нет") : id;
+                  key === "socket"
+                    ? id >= 3
+                      ? ctx.gemName(Math.floor(id / 3), id % 3) +
+                        " · " +
+                        Sim.ranks[id % 3]
+                      : "Пусто"
+                    : key === "skill"
+                      ? id
+                        ? tree(id).ru
+                        : "Нет"
+                      : id;
                 return `<label class="inline"><input type="checkbox" data-keep="${j}" checked>${label} · ${name(old)} → ${name(value)}</label>`;
               })
               .join("") + btn("importStats", "Применить отмеченные", "btn")

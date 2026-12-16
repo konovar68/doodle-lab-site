@@ -468,3 +468,17 @@ assert.deepEqual(
 assert.equal(rayHits[0].dealt, baseHits[0].dealt);
 assert(rayHits[2].dealt > baseHits[2].dealt);
 console.log("Crescent projectile count and pulse-only damage bonus passed");
+const sockets = Plan.scan(
+  "Staff #2 Legendary\nКольцо Урон навыков мифический",
+  equipped,
+);
+assert.deepEqual(sockets, [
+  ["gear.0.socket", 3],
+  ["gear.5.socket", 8],
+]);
+assert.equal(Plan.applyFields(equipped, sockets).gear[5].rank, 2);
+assert.deepEqual(
+  Plan.scan("Staff #14 Mythic\nStaff #2 Legendary", equipped),
+  [],
+);
+assert.deepEqual(Plan.scan("Staff #99 Mythic", equipped), []);
