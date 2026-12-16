@@ -1,4 +1,4 @@
-// Doodle Lab 6.2 • independent experimental model, 2026-12-16.
+// Doodle Lab 6.3 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -86,7 +86,13 @@ const Sim = (() => {
       2: { power: 50 },
       3: { power: 60 },
       4: { power: 30, FREEZE: 20 },
+      5: { icePick: 1 },
+      6: { volley: 1 },
       8: { repeat: 1 },
+      9: { PUSH: 3, targets: 2 },
+      10: { shards: 3 },
+      11: { shardPower: 80 },
+      12: { shardPierce: 4 },
     },
     11: {
       1: { power: 60 },
@@ -456,7 +462,8 @@ const Sim = (() => {
           n.levelStatus !== "unclear" &&
           !(n.level > (c.levels?.[i] ?? c.level)) &&
           n.incoming.every(has) &&
-          !n.excludes.some(has)
+          !n.excludes.some(has) &&
+          !n.blockedAfter?.some(has)
         )
           options.push(id);
       }
@@ -491,6 +498,7 @@ const Sim = (() => {
         else p[key] = (p[key] || 0) + v;
       }
     }
+    p.projectiles = 1 + (p.volley || 0);
     p.hit = power * (1 + ((c.levels?.[i] ?? c.level) - 1) * 0.025);
     p.cooldown = Math.max(1, Math.round(cd * p.cd));
     p.targets = Math.ceil(p.targets * p.area);
@@ -772,8 +780,12 @@ const Sim = (() => {
       p.fraction = period % 1;
       const repeats = p.repeat * (b.again && gemRoll() < b.again / 100 ? 2 : 1);
       const limit = p.targets + gemTargets(p.i, b);
-      for (let r = 0; r < repeats; r++) {
-        strike(p, stat, limit);
+      for (let r = 0; r < repeats * p.projectiles; r++) {
+        const firstHit = strike(p, stat, limit);
+        if (firstHit && p.shards) {
+          const shard = { ...p, power: p.power + (p.shardPower || 0), PUSH: 0 };
+          extra(shard, stat, p.shards, 1 + (p.shardPierce || 0));
+        }
         // Secondary hits belong to the triggering card. They cannot roll
         // another release, trigger a nested spell, or reset the cast clock.
         if (p.extraHits) extra(p, stat, p.extraHits, 1);
@@ -799,7 +811,8 @@ const Sim = (() => {
     function strike(p, stat, limit) {
       const t = p.effects,
         control = gemControl(p.i, b);
-      let count = 0;
+      let count = 0,
+        firstHit = false;
       for (const m of mobs) {
         if (m.hp <= 0) continue;
         if (count >= limit) break;
@@ -855,6 +868,7 @@ const Sim = (() => {
             Math.min(m.hp, potential) -
             Math.min(m.hp, mitigate(raw, c.reduction, 0));
         const dealt = m.shield ? 0 : Math.min(m.hp, potential);
+        if (first) firstHit = dealt > 0;
         if (m.shield) m.shield--;
         stat.blocked +=
           Math.max(0, Math.round(raw) - potential) + (dealt ? 0 : potential);
@@ -939,6 +953,7 @@ const Sim = (() => {
           stat.control++;
         }
       }
+      return firstHit;
     }
     for (wave = 1; wave <= c.waves; wave++) {
       const count = 6 + wave + Math.floor(c.stage / 2),

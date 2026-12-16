@@ -250,8 +250,13 @@ function pathTo(t, id, ids = new Set()) {
   return ids;
 }
 function blocked(t, ids, level) {
+  const earlier = new Set();
   for (const id of ids) {
     const n = t.nodes[id - 1];
+    const prior = n.blockedAfter?.find((k) => earlier.has(k));
+    if (prior)
+      return `«${n.ru}» нужно взять до карты «${t.nodes[prior - 1].ru}». Снимите её, чтобы поменять порядок.`;
+    earlier.add(id);
     if (n.levelStatus === "unclear")
       return `Уровень карты «${n.ru}» не подтверждён`;
     if (n.level > level) return `Нужен уровень ${n.level} для карты «${n.ru}»`;
@@ -375,6 +380,9 @@ function calculator(t, id) {
       (cards.length
         ? `<ol class="route">${cards.map((n) => `<li><a href="#skill/${i}/${n.id}">${n.ru}</a>${n.level ? ` · Ур. ${n.level}` : ""}</li>`).join("")}</ol>`
         : "<p>Отметьте улучшение, чтобы увидеть путь к нему.</p>") +
+      (cards.some((n) => n.blockedAfter?.some((k) => ids.has(k)))
+        ? "<p>Соблюдайте порядок в списке. Уже выбранный Залп сохраняется после Ледоруба.</p>"
+        : "") +
       (firePair(t, ids)
         ? `<p>Совместимость с уровня 25 по допущению калькулятора.</p>`
         : gate
@@ -458,11 +466,11 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="files/DoodleLab-6.2-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="files/DoodleLab-6.3-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "Версия 6.2.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "Версия 6.3.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
@@ -535,6 +543,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>6.3 · Ледяная сосулька</h2><p><a href="#skill/10/10">Расщепление сосульки</a> открывает ветку осколков. По уточнению игрока Залп добавляет один снаряд. Сначала возьмите Залп, затем Ледоруб. Пробивание и серия совместимы с Залпом. <a href="#calc/10/6">Проверить порядок →</a></p></section>
     <section class="sheet"><h2>6.2 · Навыки ХМ и сверка</h2><p><a href="#hmplan/19/11">Проверить сочетания и стоимость</a> по схемам ХМ. В лаборатории доступны 20 волн, дополнительные попадания пилы, Огненной бури и Метели. <a href="#calibrate">Сравнить с записями ХМ 15 и 19 →</a></p></section>
     <section class="sheet"><h2>6.1 · Бестиарий</h2><p>15 противников для пробного боя. Уклонения, иммунитеты и уязвимости видны в отчёте. Характеристики и допущения указаны в карточках.</p><a href="#bestiary">Выбрать противника →</a></section>
     <section class="sheet"><h2>6.0 · Помощник</h2><p>Подбор билда под этап, импорт экипировки и учеников, планирование затрат и сравнение по QR-коду.</p><a href="#advisor">Открыть помощника →</a></section><section class="sheet"><h2>5.2–5.5 · Планировщик</h2><p>Ученики, затраты на усиление, инвентарь самоцветов и проверка уязвимостей.</p><a href="#pupils">В планировщик →</a></section><section class="sheet"><h2>5.1 · Самоцветы</h2><p>В справочнике 99 свойств из двух таблиц игроков от 29.02.2024. В лаборатории можно сравнить два камня на одном предмете. Поддерживаются 37 свойств.</p><a href="#gems">Подобрать самоцвет →</a></section>

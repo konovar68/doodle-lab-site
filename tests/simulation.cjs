@@ -403,3 +403,32 @@ for (const sample of Sim.samples) {
   );
 }
 console.log("Hard Mode extra hits and gameplay comparisons passed");
+
+const iceBuild = Sim.config({ skills: [10], level: 13 });
+const prerequisites = ["10.1", "10.3", "10.4"];
+assert(Sim.available(iceBuild, [...prerequisites, "10.8"]).includes("10.6"));
+assert(
+  !Sim.available({ ...iceBuild, level: 12 }, prerequisites).includes("10.6"),
+);
+assert(!Sim.available(iceBuild, [...prerequisites, "10.5"]).includes("10.6"));
+assert(Sim.available(iceBuild, [...prerequisites, "10.6"]).includes("10.5"));
+for (const id of ["10.1", "10.8"])
+  assert(Sim.available(iceBuild, ["10.4", "10.6"]).includes(id));
+const bothIce = Sim.params(10, iceBuild, [
+  ...prerequisites,
+  "10.6",
+  "10.5",
+  "10.8",
+]);
+assert.equal(bothIce.projectiles, 2);
+assert.equal(bothIce.repeat, 2);
+assert.equal(Sim.params(10, iceBuild, ["10.8"]).projectiles, 1);
+assert.equal(Sim.params(10, iceBuild, ["10.10"]).PUSH, undefined);
+assert.equal(Sim.params(10, iceBuild, ["10.9"]).shards, undefined);
+const splitRun = Sim.run(
+  { ...iceBuild, hm: true, limit: 1, attack: 10, stage: 14 },
+  { initial: "10.10" },
+);
+assert(splitRun.stats[10].extras > 0);
+assert.equal(splitRun.stats[10].extras, splitRun.stats[10].casts * 3);
+console.log("Icicle volley order, compatibility and split passed");

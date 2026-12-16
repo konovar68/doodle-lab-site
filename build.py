@@ -57,6 +57,9 @@ def build(refresh=False):
         for idx, node in enumerate(tree['nodes'], 1):
             assert node['id'] == idx
             validate(node)
+            for peer in node.get("blockedAfter", []):
+                assert 1 <= peer <= len(tree["nodes"]) and peer != idx
+                assert peer not in node["excludes"] and peer not in node["incoming"]
             if tree.get('hard'):
                 if node['incoming'] or node['excludes'] or node['levelStatus'] == 'community':
                     assert node['pathRef'] in node['refs']
