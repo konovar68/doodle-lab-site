@@ -53,3 +53,37 @@ assert(
 );
 assert.equal(Sim.mitigate(200, 20, 50), 80);
 assert.equal(Sim.mitigate(200, 0, -20), 240);
+assert.equal(Sim.stack([20, 30], 0), 1.5);
+assert.equal(Sim.stack([20, 30], 1), 1.56);
+assert.equal(Sim.defense(-20, 80, true), -20);
+assert.equal(Sim.defense(60, 40, false), 20);
+assert.equal(Sim.defense(60, 0, true), 0);
+const records = [1, 2, 3].map((seed) => {
+  const v = {
+    source: "test-" + seed,
+    version: "synthetic",
+    date: "2026-12-16",
+    c: Sim.config({ ...c, seed, stage: 14 }),
+  };
+  const r = Sim.run({ ...v.c, scale: 130 });
+  return {
+    ...v,
+    wall: (100 * r.wall) / r.maxWall,
+    kills: r.kills,
+    seconds: r.tick / 10,
+  };
+});
+const f = Sim.fit(records);
+assert.equal(f.scale, 130);
+assert.equal(f.after, 0);
+assert(f.before > f.after);
+const changed = Sim.fit([
+  ...records.slice(0, 2),
+  { ...records[2], wall: 0, seconds: 10 },
+]);
+assert.equal(changed.scale, f.scale);
+assert.throws(() => Sim.fit(records.slice(0, 2)));
+assert.throws(() => Sim.records([records[0], records[0]]));
+assert.throws(() =>
+  Sim.fit([...records.slice(0, 2), { ...records[2], version: "other" }]),
+);

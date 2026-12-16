@@ -163,7 +163,7 @@ def check_hard_mode(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-3.1-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-5.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     check_catalog(page)
@@ -293,6 +293,21 @@ def check(page, base):
     page.click('#night')
     expect(page.locator('html')).to_have_class('night')
     page.click('#night')
+    page.goto(base+'#calibrate')
+    page.fill('[data-option=scale]','130')
+    page.click('[data-act=model]')
+    expect(page.locator('[data-option=scale]')).to_have_value('130')
+    for i in range(3):
+        for k,v in dict(source=f'test{i}',version='sample',date='2024-02-29',wall=10,kills=55,seconds=86).items():
+            page.fill(f'#record [name={k}]',str(v))
+        page.click('#record button')
+    page.click('[data-act=fit]')
+    expect(page.locator('#validation')).to_contain_text('Проверка · test2')
+    page.click('details:has(#records) summary')
+    page.click('[data-act=copy]')
+    page.click('[data-act=import]')
+    expect(page.locator('#message')).to_contain_text('уже есть')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     for route in ['calc','gems','enemies','download','updates','atlas']:
         page.goto(base+'#'+route)
         page.wait_for_function("document.title.startsWith(document.querySelector('h1').textContent) && location.hash === '#'+current.split('/')[0]")

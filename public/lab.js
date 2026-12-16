@@ -44,6 +44,7 @@ const Lab = (() => {
     hero: "Герой",
     analysis: "Анализ",
     growth: "Развитие",
+    calibrate: "Сверка",
   };
   function change(v) {
     c = Sim.config({ ...c, ...v });
@@ -55,14 +56,14 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 4.3</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 5.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
        `<a href="#${k}" ${tab === k ? 'aria-current="page"' : ""}>${name}</a>`,
    )
    .join("")}</div>
- ${body}<details class="sheet"><summary>Условия эксперимента</summary><p>Учебная модель Doodle Lab от 16.12.2026. Уровни, здоровье, базовый урон, дальность, скорость, критические удары и состав волн экспериментальные. Один шаг равен 0,1 с. Атаки выбирают ближайших к стене врагов. Площадь и пробивание меняют лимит целей. Полёт на рисунке показывает уже рассчитанное попадание. Контроль боссов короче. В каждой второй волне появляется Страж.</p><p>Учитывается часть эффектов из атласа. Карты без правил расчёта не выпадают. При нехватке доступных карт выбор сокращается. Условия ХМ задаются вручную. Источник и точные формулировки смотрите в атласе. Результат относится только к симулятору.</p></details></section>`;
+ ${body}<details class="sheet"><summary>Условия эксперимента</summary><p>Учебная модель Doodle Lab от 16.12.2026. Уровни, здоровье, базовый урон, дальность, скорость, критические удары и состав волн экспериментальные. Один шаг равен 0,1 с. Атаки выбирают ближайших к стене врагов. Площадь и пробивание меняют лимит целей. Полёт на рисунке показывает уже рассчитанное попадание. Множитель контроля босса · ${c.bossControl}%. В каждой второй волне появляется Страж.</p><p>Учитывается часть эффектов из атласа. Карты без правил расчёта не выпадают. При нехватке доступных карт выбор сокращается. Условия ХМ задаются вручную. Источник и точные формулировки смотрите в атласе. Результат относится только к симулятору.</p></details></section>`;
   }
   function settings() {
     return `<section class="sheet"><div class="sub"><h2>Сценарий</h2><label class="inline"><input id="hm" type="checkbox" ${c.hm ? "checked" : ""}> ХМ</label></div>
@@ -265,12 +266,12 @@ const Lab = (() => {
   }
   function report(r) {
     return `<section class="sheet"><h2>${r.offers.length ? "Промежуточный итог" : r.won ? "Победа" : "Стена пала"} · ${(r.tick / 10).toFixed(1)} с</h2><p>${r.kills} уничтожено · ${r.escaped} прорвалось · ${r.damage} урона</p>
- <div class="scroll"><table><thead><tr><th>Навык</th><th>Урон</th><th>DPS</th><th>Убито</th><th>Контроль</th></tr></thead><tbody>${Object.entries(
+ <div class="scroll"><table><thead><tr><th>Навык</th><th>Урон</th><th>DPS</th><th>Убито</th><th>Контроль</th><th>Отражено</th><th>Атак</th></tr></thead><tbody>${Object.entries(
    r.stats,
  )
    .map(
      ([i, v]) =>
-       `<tr><td>${i.startsWith("p") ? "Ученик " + i[1] + " · " + tree(c.pupils[+i[1] - 1].skill).ru : tree(i).ru}</td><td>${v.damage}</td><td>${((10 * v.damage) / r.tick).toFixed(1)}</td><td>${v.kills}</td><td>${v.control}</td></tr>`,
+       `<tr><td>${i.startsWith("p") ? "Ученик " + i[1] + " · " + tree(c.pupils[+i[1] - 1].skill).ru : tree(i).ru}</td><td>${v.damage}</td><td>${((10 * v.damage) / r.tick).toFixed(1)}</td><td>${v.kills}</td><td>${v.control}</td><td>${v.blocked}</td><td>${v.casts}</td></tr>`,
    )
    .join("")}</tbody></table></div>
  <small>Контроль — число наложенных эффектов. Остановки суммарно по целям · ${(r.stopped / 10).toFixed(1)} с.</small>
@@ -283,7 +284,7 @@ const Lab = (() => {
       : [];
   };
   const scanBox = () =>
-    `<label>Текст со скриншота<textarea id="scan" rows="3" maxlength="6000" placeholder="Атака 120, Крит 15%"></textarea></label>${location.hostname === "doodlelab.invalid" && location.pathname === "/ocr" ? '<a class="btn" href="lab-ocr://pick">Выбрать скриншот</a>' : "<small>Вставьте распознанный текст. Загрузка фото доступна в полной версии Android.</small>"}`;
+    `<label>Текст со скриншота<textarea id="scan" rows="3" maxlength="6000" placeholder="Текст на русском или английском"></textarea></label>${location.hostname === "doodlelab.invalid" && location.pathname === "/ocr" ? '<a class="btn" href="lab-ocr://pick">Выбрать скриншот</a>' : "<small>Вставьте распознанный текст. Загрузка фото доступна в полной версии Android.</small>"}`;
   function hero(code) {
     const b = Sim.bonuses(c),
       list = builds();
@@ -462,6 +463,11 @@ const Lab = (() => {
             stage: c.stage,
             waves: c.waves,
             reduction: c.reduction,
+            scale: c.scale,
+            stack: c.stack,
+            pierce: c.pierce,
+            bypass: c.bypass,
+            bossControl: c.bossControl,
             limit: c.limit,
             target: c.target,
           },
@@ -720,7 +726,7 @@ const Lab = (() => {
       "Навык",
       skillList().map((t) => [t.source, t.ru]),
       c.skills[0],
-    )}${num("power", "Урон до защиты", 1, 100000, 100)}</div><p>Один удар после снятия щитов. Учтены сопротивление и текущий срез ХМ (${c.reduction}%). Без крита и самоцветов.</p><div id="versus"></div></section>`;
+    )}${num("power", "Урон до защиты", 1, 100000, 100)}</div><p>Один удар после снятия щитов. Учтены пробитие (${c.pierce} п. п.), сопротивление и текущий срез ХМ (${c.reduction}%). Без крита и самоцветов.</p><div id="versus"></div></section>`;
     main.insertBefore(el, main.querySelector(".grid"));
     function update() {
       const i = +$("[data-option=skill]").value,
@@ -732,7 +738,11 @@ const Lab = (() => {
       $("#versus").innerHTML = catalog.enemies
         .map((m, k) => {
           const resist = Sim.resistance(m, i),
-            total = Sim.mitigate(+hit.value, c.reduction, resist);
+            total = Sim.mitigate(
+              +hit.value,
+              c.reduction,
+              Sim.defense(resist, c.pierce, false),
+            );
           return `<div class="stat"><div>${Sim.names[k]} · ${schoolNames[Sim.schools[i]]}<small>${m.shields ? "Щит поглотит ударов · " + m.shields : "Без щита"}</small></div><b>${total}</b>${k === 5 ? "Босс" : btn("target" + k, "В бой")}</div>`;
         })
         .join("");
@@ -822,6 +832,135 @@ const Lab = (() => {
         }),
     );
     $('[data-lvl="19"]').click();
+  }
+  function calibrate() {
+    let rows = [];
+    try {
+      rows = Sim.records(read("records", []));
+    } catch {}
+    const demo = Sim.run(c),
+      loss = (v) => (v * 100).toFixed(1) + "%";
+    shell(
+      "calibrate",
+      `<div class="labgrid"><div><section class="sheet"><div class="sub"><h2>Параметры модели</h2><a href="#lab">К бою →</a></div>
+    <div class="fields">${num("scale", "Урон · 50–200%", 50, 200)}${select(
+      "stack",
+      "Бонусы камней",
+      [
+        [0, "Сложение"],
+        [1, "Умножение"],
+      ],
+    )}
+    ${num("pierce", "Пробитие, п. п.", 0, 100)}${num("bypass", "Обход иммунитета, %", 0, 100)}${num("bossControl", "Контроль босса, %", 0, 100)}</div>
+    ${btn("model", "Применить", "btn")} ${btn("resetModel", "По умолчанию")}
+    <details><summary>Как считается урон</summary><p>Базовый удар с уровнем и бонусами карт умножается на долю атаки, коэффициент урона, усиления от камней, крит и уязвимость. Два разных бонуса +20% и +30% дают ×1,50 или ×1,56. Копии одного свойства сначала суммируются.</p>
+    <p>Пробитие уменьшает положительное сопротивление до нуля. Обход иммунитета влияет только на контроль. У босса длительность умножается на указанный процент, ноль отключает контроль. Срез ХМ и сопротивление перемножаются. Итог округляется до ближайшего целого. Щит поглощает попадание целиком.</p></details></section>
+    <section class="sheet"><h2>Сверить бой</h2><p>Сначала настройте <a href="#lab">этап</a> и <a href="#hero">героя</a> по записи. Сейчас этап ${c.stage} · ${c.waves} волн · seed ${c.seed}. Первая карта выбирается автоматически.</p>
+    <div class="stat">Прогноз<b>${Math.round((100 * demo.wall) / demo.maxWall)}% стены · ${demo.kills} уб. · ${demo.tick / 10} с</b></div>
+    <form id="record">
+    <label>Ссылка или уникальный код боя<input name="source" required maxlength="180"></label>
+    <div class="fields"><label>Версия игры<input name="version" required maxlength="40"></label><label>Дата боя<input type="date" name="date" required></label>
+    <label>Осталось стены, %<input type="number" step="0.1" min="0" max="100" name="wall" required></label>
+    <label>Убито<input type="number" min="0" max="100000" name="kills" required></label>
+    <label>Время, с<input type="number" step="0.1" min="0.1" max="36000" name="seconds" required></label></div>
+    <button class="btn">Добавить запись</button></form>
+    <small>Данные хранятся на устройстве. Включайте только сопоставимые бои одной версии. Различия в волнах и выборе карт влияют на вывод.</small>
+    </section></div>
+    <div><section class="sheet"><h2>Журнал · ${rows.length}/30</h2>
+    <p>Для подбора коэффициента нужны минимум два боя и ещё один для проверки. Последняя добавленная запись остаётся контрольной.</p>
+    ${btn("fit", "Подобрать урон", "btn")}<div id="validation" role="status"></div>
+    <small>Ошибка — среднее из абсолютной разницы долей HP и относительных ошибок по времени и убийствам. Для нуля убийств делитель равен 1. Меньше — лучше. Подбор от 60 до 140% с шагом 10.</small>
+    <details><summary>Перенос журнала</summary><label>JSON с параметрами боёв<textarea id="records" rows="4" maxlength="120000"></textarea></label>${btn("copy", "Экспорт")} ${btn("import", "Добавить из JSON")}</details>
+    <div id="message" role="alert"></div>
+    ${rows
+      .slice()
+      .reverse()
+      .map((v, index) => {
+        const r = Sim.observation(v);
+        return `<details><summary>${esc(v.source)} · ${loss(r.loss)}</summary><small>${esc(v.version)} · ${esc(v.date)} · этап ${v.c.stage} · урон ${v.c.scale}%</small>
+      <p>Запись · ${v.wall}% стены · ${v.kills} уб. · ${v.seconds} с</p><p>Модель · ${r.wall.toFixed(1)}% стены · ${r.kills} уб. · ${r.seconds} с</p>
+      ${btn("restore" + index, "Повторить")} ${btn("forget" + index, "Удалить")}</details>`;
+      })
+      .join("")}
+    </section></div></div>`,
+    );
+    function persist(next) {
+      try {
+        if (!save("records", Sim.records(next)))
+          throw Error("Хранилище недоступно");
+        calibrate();
+      } catch (e) {
+        $("#message").textContent = e.message;
+        $("#message").scrollIntoView();
+      }
+    }
+    $("#record").onsubmit = (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(e.target));
+      for (const k of ["kills", "seconds", "wall"]) v[k] = Number(v[k]);
+      persist([...rows, { ...v, c }]);
+    };
+    $("[data-act=model]").onclick = () => {
+      const inputs = [...main.querySelectorAll("[data-option]")];
+      if (inputs.some((el) => !el.value || !el.reportValidity())) return;
+      change(
+        Object.fromEntries(inputs.map((el) => [el.dataset.option, +el.value])),
+      );
+      calibrate();
+    };
+    $("[data-act=resetModel]").onclick = () => {
+      change({ scale: 100, pierce: 0, bypass: 0, bossControl: 45, stack: 0 });
+      calibrate();
+    };
+    $("[data-act=fit]").onclick = () => {
+      const box = $("#validation");
+      try {
+        const f = Sim.fit(rows);
+        box.innerHTML = `<h3>Урон · ${f.scale}%</h3><p>Подбор · ${loss(f.base)} → ${loss(f.error)}</p><p>Проверка · ${esc(f.source)} · ${loss(f.before)} → ${loss(f.after)}</p>${f.after < f.before ? btn("applyScale", "Применить к текущему бою") : "На контрольном бое улучшения нет."}`;
+        if (f.after < f.before)
+          $("[data-act=applyScale]").onclick = () => {
+            change({ scale: f.scale });
+            calibrate();
+          };
+      } catch (e) {
+        box.textContent = e.message;
+      }
+    };
+    $("[data-act=copy]").onclick = () => {
+      const el = $("#records");
+      el.value = JSON.stringify(rows);
+      el.select();
+      navigator.clipboard?.writeText(el.value).catch(() => {});
+    };
+    $("[data-act=import]").onclick = () => {
+      try {
+        persist([...rows, ...Sim.records(JSON.parse($("#records").value))]);
+      } catch (e) {
+        $("#message").textContent = e.message;
+      }
+    };
+    each(
+      "[data-act^=forget]",
+      (e) =>
+        (e.onclick = () => {
+          if (confirm("Удалить запись?"))
+            persist(
+              rows.filter(
+                (_, k) =>
+                  k !== rows.length - 1 - Number(e.dataset.act.slice(6)),
+              ),
+            );
+        }),
+    );
+    each(
+      "[data-act^=restore]",
+      (e) =>
+        (e.onclick = () => {
+          change(rows[rows.length - 1 - Number(e.dataset.act.slice(7))].c);
+          manual = false;
+          location.hash = "lab";
+        }),
+    );
   }
   function battle() {
     shell(
@@ -915,5 +1054,5 @@ const Lab = (() => {
         }),
     );
   }
-  return { gems, enemies, growth, analysis, hero, battle, dispose };
+  return { calibrate, gems, enemies, growth, analysis, hero, battle, dispose };
 })();

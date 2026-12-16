@@ -398,14 +398,16 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="files/DoodleLab-3.1-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="files/DoodleLab-5.0-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "Версия 3.1.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "Версия 5.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
-    `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · 8,5 МБ")}${file("armeabi-v7a.apk", "ARM 32 · 8,2 МБ")}
- <p class="hint">В APK 3.1 остались экспериментальные прибавки. Обновлённые описания доступны на сайте и в файлах справочника. Тестовая сборка с отладочной подписью. Устанавливается отдельно от основной версии. Включено распознавание текста.</p></section>
+    `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
+${file("lite.apk", "Lite · без распознавания")}
+ <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
+ <p>На телефоне можно установить сайт из меню браузера. После первой загрузки и завершения кеширования лаборатория работает без интернета.</p></section>
  <section class="sheet"><h2>Схемы и описания</h2>${file("diagrams.pdf", "Все схемы · PDF")}${file("PNG.zip", `${allTrees.length} изображений · ZIP`)}${file("guide.html", "Офлайн-справочник · HTML")}</section>
  <section class="sheet"><h2>Проверка файлов</h2><p>Сравните контрольную сумму скачанного файла со значением из списка.</p><a href="files/SHA256SUMS">Суммы SHA-256 ↗</a></section></div>`;
 }
@@ -474,6 +476,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>5.0 · Лаборатория</h2><p>Тренировочные бои, герой, сравнение билдов и журнал для проверки расчётов. Баланс экспериментальный. Реальная точность пока не измерена.</p><a href="#lab">Открыть лабораторию →</a></section>
     <section class="sheet"><h2>3.1 · Атлас навыков</h2><p>В веб-справочнике пересмотрены 174 улучшения. Вместо экспериментальных прибавок показаны описания с источниками. В разделе ХМ добавлены пути развития пяти навыков и записи ещё о трёх. Калькулятор считает затраты на прокачку и проверяет сочетания карт. Противники и самоцветы остаются примерами из симулятора.</p>
     <h2>3.0 · Исследования</h2><p>Появились повторы боёв, сравнение билдов и распознавание текста на устройстве.</p>
     <h2>2.0 · Противники</h2><p>Добавлены шесть видов противников, сопротивления, щиты и ограничения сложного режима.</p></section>`;
@@ -496,6 +499,7 @@ function route() {
   const pages = {
     atlas,
     lab: Lab.battle,
+    calibrate: Lab.calibrate,
     analysis: Lab.analysis,
     hero: () => Lab.hero(key),
     hard: () => atlas(true),

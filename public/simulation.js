@@ -1,4 +1,4 @@
-// Doodle Lab 4.0 • independent experimental model, 2026-12-16.
+// Doodle Lab 5.0 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -239,6 +239,11 @@ const Sim = (() => {
     if (!skills.length) skills.push(10);
     return {
       ...hero(obj),
+      scale: integer(obj.scale, 50, 200, 100),
+      stack: integer(obj.stack, 0, 1),
+      pierce: integer(obj.pierce, 0, 100),
+      bypass: integer(obj.bypass, 0, 100),
+      bossControl: integer(obj.bossControl, 0, 100, 45),
       hm,
       slots,
       skills,
@@ -333,6 +338,98 @@ const Sim = (() => {
         ),
       )
       .slice(0, 3);
+  }
+  // Fit only the damage scale. The last independent source stays out of training.
+  function records(values) {
+    if (!Array.isArray(values) || values.length > 30)
+      throw Error("Допустимо до 30 записей");
+    const seen = new Set();
+    return values.map((v) => {
+      if (
+        !v ||
+        typeof v.source !== "string" ||
+        !v.source.trim() ||
+        v.source.length > 180 ||
+        typeof v.version !== "string" ||
+        !v.version.trim() ||
+        v.version.length > 40 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(v.date) ||
+        !Number.isFinite(Date.parse(v.date)) ||
+        ![v.wall, v.kills, v.seconds].every(Number.isFinite) ||
+        v.wall < 0 ||
+        v.wall > 100 ||
+        !Number.isInteger(v.kills) ||
+        v.kills < 0 ||
+        v.kills > 100000 ||
+        v.seconds <= 0 ||
+        v.seconds > 36000 ||
+        !v.c ||
+        !Array.isArray(v.c.skills)
+      )
+        throw Error("Проверьте источник, версию, дату, параметры и итог боя");
+      const source = v.source.trim(),
+        id = source.toLowerCase();
+      if (seen.has(id))
+        throw Error(
+          "Эта запись уже есть. Укажите уникальный идентификатор боя.",
+        );
+      seen.add(id);
+      return {
+        source,
+        version: v.version.trim(),
+        date: v.date,
+        wall: v.wall,
+        kills: v.kills,
+        seconds: v.seconds,
+        c: config(v.c),
+      };
+    });
+  }
+  function observation(v, scale = v.c.scale) {
+    const r = run({ ...v.c, scale });
+    const wall = (100 * r.wall) / r.maxWall,
+      kills = r.kills,
+      seconds = r.tick / 10;
+    const loss =
+      (Math.abs(wall - v.wall) / 100 +
+        Math.abs(kills - v.kills) / Math.max(1, v.kills) +
+        Math.abs(seconds - v.seconds) / v.seconds) /
+      3;
+    return { wall, kills, seconds, loss };
+  }
+  function fit(values) {
+    const rows = records(values);
+    if (rows.length < 3 || rows.some((v) => v.version !== rows[0].version))
+      throw Error("Нужно не менее трёх записей одной версии");
+    const check = rows.pop();
+    const loss = (s) =>
+      rows.reduce((sum, v) => sum + observation(v, s).loss, 0) / rows.length;
+    const base = loss(100);
+    let scale = 100,
+      error = base;
+    for (const n of [90, 110, 80, 120, 70, 130, 60, 140]) {
+      const l = loss(n);
+      if (l < error) {
+        error = l;
+        scale = n;
+      }
+    }
+    return {
+      scale,
+      base,
+      error,
+      source: check.source,
+      before: observation(check, 100).loss,
+      after: observation(check, scale).loss,
+    };
+  }
+  function stack(values, mode) {
+    return mode
+      ? values.reduce((a, v) => a * (1 + v / 100), 1)
+      : 1 + values.reduce((a, v) => a + v, 0) / 100;
+  }
+  function defense(resist, pierce, ignore) {
+    return resist <= 0 ? resist : ignore ? 0 : Math.max(0, resist - pierce);
   }
   const resistance = (e, i) => e.resistance[elementsBySchool[schools[i]]] || 0;
   const mitigate = (raw, reduction, resist) =>
@@ -448,20 +545,28 @@ const Sim = (() => {
             ((p.hit * (p.power + (first ? p.first : p.splash))) / 100) *
             (p.scale || 1) *
             (b.attack / 100) *
-            (1 +
-              (b.damage +
-                (b[schools[p.i]] || 0) +
-                (b["spell" + p.i] || 0) +
-                (m.boss ? b.boss : 0) +
-                (wave <= 5 ? b.early : 0) +
-                (m.hp > m.max * 0.7 ? b.fresh : 0)) /
-                100) *
+            (c.scale / 100) *
+            stack(
+              [
+                b.damage,
+                b[schools[p.i]] || 0,
+                b["spell" + p.i] || 0,
+                m.boss ? b.boss : 0,
+                wave <= 5 ? b.early : 0,
+                m.hp > m.max * 0.7 ? b.fresh : 0,
+              ],
+              c.stack,
+            ) *
             (random() < b.crit / 100 ? 1 + b.critDamage / 100 : 1) *
             (tick < m.vulnerable ? 1.25 : 1);
           const potential = mitigate(
             raw,
             c.reduction,
-            resist > 0 && b.ignore && random() < b.ignore / 100 ? 0 : resist,
+            defense(
+              resist,
+              c.pierce,
+              resist > 0 && b.ignore && random() < b.ignore / 100,
+            ),
           );
           const dealt = m.shield ? 0 : Math.min(m.hp, potential);
           if (m.shield) m.shield--;
@@ -482,13 +587,19 @@ const Sim = (() => {
           if (p.vulnerable) m.vulnerable = tick + p.vulnerable;
           if (random() > p.chance) continue;
           for (const mode of ["FREEZE", "STUN", "SLOW", "PUSH"]) {
-            if (!p[mode] || (!p.deep && m.e.immune.includes(mode))) continue;
+            if (!p[mode] || (m.boss && !c.bossControl)) continue;
+            if (
+              !p.deep &&
+              m.e.immune.includes(mode) &&
+              (!c.bypass || random() >= c.bypass / 100)
+            )
+              continue;
             const len = Math.max(
               1,
               Math.round(
                 p[mode] *
                   (mode === "PUSH" ? 1 : 1 + b.duration / 100) *
-                  (m.boss ? 0.45 : 1),
+                  (m.boss ? c.bossControl / 100 : 1),
               ),
             );
             if (mode === "PUSH") m.y = Math.max(0, m.y - len * p.push * 0.008);
@@ -587,6 +698,11 @@ const Sim = (() => {
     config,
     card,
     params,
+    fit,
+    observation,
+    records,
+    stack,
+    defense,
     resistance,
     mitigate,
     matchCards,

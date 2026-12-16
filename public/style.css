@@ -1552,3 +1552,20 @@ footer > div + div {
 .night .limits [aria-pressed="true"] {
   background: #6944d7;
 }
+.studio summary,
+.studio #validation,
+.studio #message {
+  overflow-wrap: anywhere;
+}
+.studio #record label {
+  margin: 8px 0;
+}
+.studio #record input {
+  min-height: 44px;
+}
+.studio .fields label {
+  min-width: 0;
+}
+.studio [hidden] {
+  display: none;
+}
