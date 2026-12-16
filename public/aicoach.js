@@ -2079,7 +2079,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 55.0 · " + title,
+      "Doodle AI Coach 56.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2113,6 +2113,7 @@ const AICoach = (() => {
       "План на следующие бои",
       ...practice(r),
       ...(r.kit?.text || []),
+      ...(r.purchases?.text || []),
       ...(r.ranked?.text || []),
       ...(r.missed?.values() || []),
       ...moments(r).map((x) => stamp(x.at) + " · " + x.text),
@@ -2177,7 +2178,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 55.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 56.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2200,7 +2201,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-55.0.txt",
+            "Doodle-Coach-56.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -3704,7 +3705,12 @@ const AICoach = (() => {
       result.push({
         original,
         skill: 0,
-        value: amount(raw) != null && amount(raw) === amount(repeat) ? raw : "",
+        value:
+          amount(raw) != null &&
+          amount(raw) === amount(repeat) &&
+          matchesDigits(raw, ink)
+            ? raw
+            : "",
       });
     }
     r.damageInput = result;
@@ -4081,6 +4087,99 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { kitPool, fitKit });
+
+  // A 9 must enclose a counter. OCR can confuse an outlined 5 with a 9.
+  function matchesDigits(raw, ink, w = 420) {
+    const min = [...raw].reduce(
+      (n, c) => n + (c === "8" ? 2 : /[069]/.test(c) ? 1 : 0),
+      0,
+    );
+    if (!min) return true;
+    const seen = new Uint8Array(ink.length);
+    let count = 0;
+    for (let i = 0; i < ink.length; i++) {
+      if (ink[i] || seen[i]) continue;
+      let edge = false;
+      const q = [i];
+      seen[i] = 1;
+      for (const j of q) {
+        if (j < w || j >= ink.length - w || j % w === 0 || j % w === w - 1)
+          edge = true;
+        for (const d of [1, -1, w, -w])
+          if (ink[j + d] === 0 && !seen[j + d]) {
+            seen[j + d] = 1;
+            q.push(j + d);
+          }
+      }
+      if (!edge && q.length >= 16) count++;
+    }
+    return count >= min;
+  }
+  const walletText = (values) =>
+    Object.entries(values)
+      .filter(([, n]) => n > 0)
+      .map(([k, n]) => Planner.units[k] + " " + n.toLocaleString("ru"))
+      .join(", ") || "0";
+  async function spending(c, wallet, daily, days, check) {
+    const plan = await Expedition.returnsPlan(c, wallet, daily, days, check);
+    if (!plan) return;
+    const seed = 1 + ((c.seed + 6500) % 99995000);
+    const test = (build) => Planner.evaluate({ ...build, seed }, 12);
+    const text = plan.log.map(
+      (x) => `День ${x.day} · ${x.name} · ${walletText(x.cost)}`,
+    );
+    if (plan.log.length) {
+      const base = test(c),
+        after = test(plan.now);
+      text.push(
+        "Исходная сборка · " + score(base),
+        "После покупок · " + score(after),
+        "Остаток в день последней покупки · " + walletText(plan.balance),
+      );
+      if (!significant(after, base))
+        text.push(
+          "Выигрыш в победах или HP на проверочной серии не подтверждён. Сохраните ресурсы.",
+        );
+    } else {
+      const next = plan.all.find(
+        (x) => Object.keys(x.missing).length && x.val >= 0,
+      );
+      text.push("На этом горизонте модель не нашла выгодной покупки.");
+      if (next)
+        text.push(
+          next.name + " · сейчас не хватает · " + walletText(next.missing),
+        );
+    }
+    return { days, text, build: plan.log.length ? plan.now : null };
+  }
+  stages.push({
+    render(r) {
+      const wallet = Planner.budget(r.read("wallet", {})),
+        daily = Planner.budget(r.read("daily", {}));
+      analysisPanel(
+        r,
+        "purchases",
+        "Куда вложить ресурсы",
+        `Запас · ${walletText(wallet)}. Доход в день · ${walletText(daily)}. До восьми шагов по приросту побед, HP и урона. Цены из справочника. <a href="#advisor">Изменить запас</a> · <a href="#economy">Доходы</a>`,
+        "Сравнить покупки",
+        (c, check, panel) =>
+          spending(
+            c,
+            wallet,
+            daily,
+            +panel.querySelector("select").value,
+            check,
+          ),
+        (result) =>
+          lines(result.text.map(r.esc)) +
+          (result.build
+            ? `<a href="#hero/${Planner.encode(result.build)}">Открыть расчётный вариант</a>`
+            : ""),
+        `<label>Срок<select>${[0, 7, 30].map((n) => `<option value="${n}" ${n === (r.purchases?.days ?? 0) ? "selected" : ""}>${n ? n + " дней" : "Только имеющиеся ресурсы"}</option>`).join("")}</select></label>`,
+      );
+    },
+  });
+  Object.assign(api, { spending, matchesDigits });
   // MORE
   return api;
 })();

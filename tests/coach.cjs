@@ -372,3 +372,6 @@ assert.deepEqual(
   battle.summary.clean[0][0] = 1;
   assert.equal(A.causes(battle)[0].level, 0);
 }
+
+assert.equal(A.matchesDigits("99", new Uint8Array(64), 8), false);
+assert.equal(A.matchesDigits("55", new Uint8Array(64), 8), true);

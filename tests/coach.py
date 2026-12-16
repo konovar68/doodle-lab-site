@@ -226,3 +226,8 @@ with sync_playwright() as pw:
     page.click("#aiPanelkit [data-run]")
     expect(page.locator("#aiPanelkit [data-out]")).to_contain_text("/12")
     assert not errors,errors
+
+    page.click("#aiPanelpurchases summary")
+    page.click("#aiPanelpurchases [data-run]")
+    expect(page.locator("#aiPanelpurchases [data-out]")).to_contain_text("покуп")
+    assert not errors,errors
