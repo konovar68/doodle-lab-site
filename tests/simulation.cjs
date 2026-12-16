@@ -770,3 +770,20 @@ const roles = Sim.run({
 assert.equal(roles.events.ranged, 1);
 assert.equal(roles.events.summons, 1);
 assert.equal(roles.escaped, 3);
+
+const thermalTest = Sim.run(
+  { stage: 20, spatial: true, skills: [10, 13, 15] },
+  { capture: true },
+);
+for (const [k, v] of [
+  ["dealt", thermalTest.damage],
+  ["lost", thermalTest.wallLoss],
+  [
+    "blocked",
+    Object.values(thermalTest.stats).reduce((a, s) => a + s.blocked, 0),
+  ],
+])
+  assert.equal(
+    U.heat(thermalTest, 0, k).reduce((a, n) => a + n, 0),
+    v,
+  );

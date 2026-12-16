@@ -587,6 +587,152 @@ const Ultimate = (() => {
       };
     },
   ];
+
+  function heat(r, wave, key) {
+    const values = Array(72).fill(0);
+    for (const f of r.frames)
+      if (!wave || f.wave === wave) {
+        const samples =
+          key === "lost" ? f.impacts : key === "held" ? f.mobs : f.fx;
+        for (const m of samples) {
+          const i =
+            bounded(Math.floor(m.x * 12), 0, 11) +
+            12 * bounded(Math.floor(m.y * 6), 0, 5);
+          values[i] += key === "held" ? +m.cc : m[key] || 0;
+        }
+      }
+    return values;
+  }
+  api.heat = heat;
+  pages.heat = [
+    "Разбор",
+    (root, { c }) => {
+      const code = Planner.encode(c),
+        chosen = api.review?.code === code ? api.review.chosen : [],
+        r = Sim.run(c, { capture: true, choices: chosen });
+      const layers = [
+        ["dealt", "Урон по целям"],
+        ["blocked", "Срез и щиты"],
+        ["over", "Избыточный урон"],
+        ["lost", "Потери стены"],
+        ["held", "Шаги контроля"],
+      ];
+      const q = draw(
+        root,
+        "heatView",
+        "Карта боя",
+        `Этап ${c.stage} · ${r.won ? "победа" : "поражение"} · ${chosen.length ? "последний просмотренный бой" : "автовыбор карт"}. Ярче участки с большей суммой. Стена внизу.`,
+        `<div class="labgrid">
+    <section class="sheet"><div class="fields">${select("Карта", "layer", layers, "dealt")}${select("Период", "moment", [[0, "Весь бой"], ...r.history.map((h) => [h.wave, "Волна " + h.wave])], 0)}</div>
+    <canvas id="thermal" width="984" height="760" style="width:100%" aria-label="Карта показателей и состав"></canvas>
+    <p id="totals"></p><small>Промахи и уклонения без попаданий не входят в срез. Избыточный урон превышает оставшиеся HP. Контроль измеряется в шагах цели по 0,1 с.</small>
+    ${location.hostname === "doodlelab.invalid" ? "Сохраните снимок экрана." : '<button id="saveMap">Скачать PNG</button> <button id="printMap">Печать / PDF</button>'}</section>
+    <section class="sheet"><h2>Если выбрать иначе</h2><p>До выбранной карты повторяем бой. После неё автоматически выбираем первый вариант. Сравнение на одном seed.</p>
+    ${
+      r.decisions.length
+        ? select(
+            "Момент выбора",
+            "branch",
+            r.decisions.map((d, i) => [i, i + 1 + " · " + Sim.card(d.pick).ru]),
+            0,
+          )
+        : "В этом бою карт не было."
+    }
+    <div id="alternatives"></div><h2>Вклад навыков</h2>${Object.entries(r.stats)
+      .map(
+        ([k, s]) =>
+          `<p>${tree(+k)?.ru || "Ученик " + k.slice(1)} · ${s.damage} урона / ${s.kills} убийств</p>`,
+      )
+      .join("")}<a href="#lab">К бою</a></section></div>`,
+      );
+      const canvas = q("thermal"),
+        ctx = canvas.getContext("2d");
+      function paint() {
+        const key = q("layer").value,
+          vals = heat(r, +q("moment").value, key),
+          max = Math.max(...vals),
+          total = vals.reduce((s, n) => s + n, 0);
+        ctx.fillStyle = "#101e36";
+        ctx.fillRect(0, 0, 984, 760);
+        function label(x, y, t, col = "#eefffa", size = 23, width = 930) {
+          ctx.fillStyle = col;
+          ctx.font = "bold " + size + "px Manrope, sans-serif";
+          ctx.fillText(t, x, y, width);
+        }
+        label(
+          25,
+          45,
+          "DOODLE LAB   /   " +
+            q("layer").selectedOptions[0].text +
+            "   •   " +
+            q("moment").selectedOptions[0].text,
+          "#80edd2",
+          30,
+        );
+        const note = `Сумма ${total} · максимум ${max} · этап ${c.stage} · seed ${c.seed}`;
+        label(25, 87, note);
+        q("totals").textContent = note;
+        vals.forEach((v, i) => {
+          const x = 25 + 78 * (i % 12),
+            y = 112 + 69 * Math.floor(i / 12),
+            z = Math.sqrt(v / Math.max(1, max));
+          ctx.fillStyle = `hsl(${224 - 61 * z} 65% ${20 + 47 * z}%)`;
+          ctx.fillRect(x, y, 74, 65);
+          if (v)
+            label(x + 6, y + 38, v, z > 0.49 ? "#0c1734" : "white", 19, 62);
+        });
+        ctx.fillStyle = "#ffc96b";
+        ctx.fillRect(25, 533, 932, 8);
+        label(
+          25,
+          586,
+          `Стена ${r.wall} / ${r.maxWall} · прорывы ${r.escaped} · убийства ${r.kills}`,
+        );
+        label(
+          25,
+          630,
+          c.skills
+            .map((id) => tree(id).ru + " " + (c.levels[id] ?? c.level))
+            .join(" / "),
+        );
+        label(
+          25,
+          674,
+          Sim.slots.map((s, i) => s + " " + c.gear[i].level).join(" / "),
+        );
+        label(
+          25,
+          722,
+          "Учебная модель   •   konovar68.github.io/doodle-lab-site",
+          "#bcb9ff",
+        );
+      }
+      q("moment").onchange = q("layer").onchange = paint;
+      paint();
+      if (q("saveMap")) {
+        q("saveMap").onclick = () => {
+          const a = document.createElement("a");
+          a.href = canvas.toDataURL();
+          a.download = "DoodleLab-" + c.seed + ".png";
+          a.click();
+        };
+        q("printMap").onclick = () => window.print();
+      }
+      if (q("branch"))
+        (q("branch").onchange = () => {
+          const i = +q("branch").value,
+            d = r.decisions[i];
+          q("alternatives").innerHTML = d.offers
+            .map((id) => {
+              const alt = Sim.run(c, {
+                choices: [...r.chosen.slice(0, i), id],
+              });
+              return `<p><b>${id === d.pick ? "✓ " : ""}${Sim.card(id).ru}</b><br>Стена ${alt.wall} HP · побеждено ${alt.kills} · прорывы ${alt.escaped}</p>`;
+            })
+            .join("");
+        })();
+    },
+  ];
   // MORE
   return api;
 })();

@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 18.0</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 18.5</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -1524,6 +1524,13 @@ const Lab = (() => {
           plot = timeline(r, seek);
           seek(r.frames.length - 1);
         };
+      if (!r.offers.length) {
+        Ultimate.review = { code: Planner.encode(c), chosen: r.chosen };
+        $("#result").insertAdjacentHTML(
+          "afterbegin",
+          '<a class="btn" href="#heat">Карта боя и варианты выбора</a>',
+        );
+      }
       const review = $("#reviewWave");
       if (review)
         review.onclick = () => {

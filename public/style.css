@@ -2074,3 +2074,8 @@ footer > div + div {
 #workbench h1{overflow-wrap:anywhere}
 #tools .toolnav{margin-bottom:0}
 @media(max-width:600px){#tools .toolnav{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media print {
+  body:has(#heatView) :is(header, footer, #tools, #sourcesBar, button) { display:none !important; }
+  #heatView .labgrid {display:block}
+  #heatView canvas {max-width:170mm}
+}

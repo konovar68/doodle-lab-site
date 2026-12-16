@@ -1,4 +1,4 @@
-// Doodle Lab 18.0 • independent experimental model, 2026-12-16.
+// Doodle Lab 18.5 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -811,6 +811,7 @@ const Sim = (() => {
           : [],
       decisions = [],
       stats = {},
+      impacts = [],
       trail = [],
       history = [];
     const b = bonuses(c);
@@ -909,6 +910,7 @@ const Sim = (() => {
           vx: s.vx,
           vy: s.vy,
         })),
+        impacts: impacts.splice(0),
         fx: trail.splice(0),
       });
     }
@@ -1121,6 +1123,7 @@ const Sim = (() => {
             i: fire.i,
             x: m.x,
             y: m.y,
+            over: fire.amount - loss,
             dealt: loss,
             kill: !m.hp,
             burning: true,
@@ -1269,6 +1272,10 @@ const Sim = (() => {
             x: m.x,
             y: m.y,
             dealt,
+            blocked:
+              Math.max(0, Math.round(raw) - potential) +
+              (dealt ? 0 : potential),
+            over: dealt ? potential - dealt : 0,
             shielded: !dealt && potential > 0,
             kill: m.hp === 0,
             radius: first ? radius : 0,
@@ -1466,6 +1473,8 @@ const Sim = (() => {
                 escaped++;
                 m.hp = 0;
               }
+              if (capture)
+                impacts.push({ x: m.x, y: m.y, lost: oldWall - wall });
               wallLoss += oldWall - wall;
             }
           }
