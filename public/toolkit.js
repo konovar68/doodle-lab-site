@@ -10,7 +10,7 @@ const Toolkit = (() => {
         ([k, [name]]) =>
           `<a href="#${k}" ${active === k ? 'aria-current="page"' : ""}>${name}</a>`,
       )
-      .join("")}</nav>`;
+      .join("")}<a href="#bestiary">Бестиарий</a></nav>`;
   }
   function show(k, key, card) {
     main.innerHTML =

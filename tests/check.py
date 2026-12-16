@@ -212,6 +212,11 @@ def check_planner(page, base):
     expect(page.locator('[data-option="pupils.0.level"]')).to_have_value('0')
     visit('bestiary')
     expect(page.locator('#beasts article')).to_have_count(15)
+    assert page.evaluate("new Set([...document.querySelectorAll('[data-beast]')].map(c=>c.toDataURL())).size") == 15
+    page.select_option('#sighting',label='ХМ 10')
+    expect(page.locator('#beasts article')).to_have_count(1)
+    expect(page.locator('#beasts')).to_contain_text('Паучок')
+    page.select_option('#sighting','')
     page.click('[data-trial="6"]')
     expect(page.locator('[data-option=trial]')).to_have_value('6')
     page.select_option('[data-option=trial]','0')
@@ -252,7 +257,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-6.5-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-7.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.

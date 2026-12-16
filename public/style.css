@@ -2020,3 +2020,7 @@ footer > div + div {
 #workbench h2{margin-bottom:10px}
 #workbench .route button{min-width:34px;padding:3px}
 #workbench .route li{margin:9px 0}
+.portrait{width:104px;display:block;margin:12px auto;background:radial-gradient(circle,#cdedea,#e7f2fe);border-radius:50%}
+.matrix{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px;padding:12px 0;border-block:1px solid var(--border)}
+.matrix b{text-align:right}
+#beasts .sheet p{margin:8px 0}

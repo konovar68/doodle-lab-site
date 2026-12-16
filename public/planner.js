@@ -644,8 +644,8 @@ const Planner = (() => {
 
     if (tab === "bestiary") {
       show(`<section class="sheet"><div class="sub"><h2>Противники · ${monsters.length}</h2><a href="#enemies">Профили симулятора →</a></div>
- <p>Выберите противника для пробного боя. Все цели получат его свойства поверх нейтрального профиля. Иммунитеты ХМ определены по школе базового навыка. Здоровье, скорость и состав волн остаются учебными. Призывы, коррозия стены и дальность не моделируются. Версия игры неизвестна.</p>
- <div class="fields"><label>Поиск<input type="search" id="monster" placeholder="Например, голем"></label>
+ <p>Иллюстрации Doodle Lab. Встречи отмечены по сообщениям игроков, список неполный. Рекомендации камней учитывают школу атаки.</p><p>Выберите противника для пробного боя. Все цели получат его свойства поверх нейтрального профиля. Иммунитеты ХМ определены по школе базового навыка. Здоровье, скорость и состав волн остаются учебными. Призывы, коррозия стены и дальность не моделируются. Версия игры неизвестна.</p>
+ <div class="fields"><label>Этап<select id="sighting"><option value="">Все встречи</option>${[...new Set(Creatures.sightings.map(([stage, , , , hm]) => (hm ? "ХМ " : "Обычный ") + stage))].map((s) => `<option>${s}</option>`).join("")}</select></label><label>Поиск<input type="search" id="monster" placeholder="Например, голем"></label>
  ${select(
    "trait",
    "Особенность",
@@ -660,6 +660,13 @@ const Planner = (() => {
               const [name, en, trait, info, block, good, id, date] = m,
                 risks = conflicts(m, c.skills);
               if (
+                ($("#sighting").value &&
+                  !Creatures.sightings.some(
+                    ([stage, ids, , , hm]) =>
+                      ids.includes(i + 1) &&
+                      $("#sighting").value ===
+                        (hm ? "ХМ " : "Обычный ") + stage,
+                  )) ||
                 ($("#risk").checked && !risks.length) ||
                 (+field("trait").value &&
                   field("trait").selectedOptions[0].textContent !== trait) ||
@@ -672,7 +679,7 @@ const Planner = (() => {
                 ids
                   .map((k) => `<a href="#skill/${k}">${tree(k).ru}</a>`)
                   .join(" · ");
-              return `<article class="sheet"><small>${en} · ${trait}</small><h2>${name}</h2><p>${info}</p>
+              return `<article class="sheet"><small>${en} · ${trait}</small><h2>${name}</h2><p>${info}</p>${Creatures.dossier(i + 1, c.skills)}
  ${risks.length ? `<p><b>Под риском</b> · ${links(risks)}</p>` : "<p>Для выбранных атак нет известного запрета на урон.</p>"}
  ${good.length ? `<p>Рекомендуют · ${links(good)}</p>` : ""}
  <details><summary>Что учитывается в бою</summary><p>${trialInfo(i + 1)}</p></details>
@@ -680,7 +687,9 @@ const Planner = (() => {
  <button data-trial="${i + 1}">Проверить в бою →</button></article>`;
             })
             .join("") || "<p>Совпадений нет.</p>";
+        Creatures.mount();
       };
+      $("#sighting").onchange = filter;
       $("#beasts").onclick = (e) => {
         const el = e.target.closest("[data-trial]");
         if (el) {
