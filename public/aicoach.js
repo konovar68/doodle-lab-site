@@ -193,7 +193,7 @@ const AICoach = (() => {
     };
     if (r.editOpen) panel.open = true;
   }
-  function show(root, { c, esc, read, save, onStop }) {
+  function show(root, { c, esc, read, save, onStop, scanBox, gemName }) {
     root.innerHTML =
       heading(
         "Doodle AI Coach",
@@ -224,7 +224,7 @@ const AICoach = (() => {
         <progress id="aiProgress" value="0" max="1" hidden></progress>
         <div id="aiOptions"></div>
       </div>
-      <div id="aiEditor"></div>
+      <details id="aiLoadout"><summary>Загрузить сборку со скриншотов</summary></details><div id="aiEditor"></div>
       <a href="#film">Ручной разбор</a>
       </section>
       <div id="aiResult"><section class="sheet"><h2>Как получить совет</h2>
@@ -308,7 +308,7 @@ const AICoach = (() => {
       if (url) URL.revokeObjectURL(url);
     });
     const info = (t) => ($("State").textContent = t);
-    const env = { $, v, c, esc, read, save, info };
+    const env = { $, v, c, esc, read, save, info, scanBox, gemName };
     for (const m of stages) m.setup?.(env);
     function loadVideo(file, isExample = false) {
       if (file && file.type && !file.type.startsWith("video/"))
@@ -438,6 +438,8 @@ const AICoach = (() => {
           if (signal.aborted) return;
         }
         run.render = () => {
+          run.c = env.c;
+          run.imported = env.imported;
           run.points = measurements(original, run.edits);
           const { clean, rows, gaps } = (run.summary = Expedition.filmSummary(
             run.points,
@@ -465,7 +467,11 @@ const AICoach = (() => {
           for (const m of stages) m.render?.(run);
         };
         env.refresh = () => {
-          if (!signal.aborted) run.render();
+          if (!signal.aborted) {
+            run.c = env.c;
+            run.imported = env.imported;
+            run.render();
+          }
         };
         run.render();
         info("Разбор готов.");
@@ -1949,7 +1955,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 42.0 · " + title,
+      "Doodle AI Coach 43.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -1957,6 +1963,7 @@ const AICoach = (() => {
         scenarios[d.scenario],
       (d.config.hm ? "ХМ" : "Обычный режим") + " · " + sceneInfo(r),
       "Замеры HP · " + s.clean.length + " / " + r.samples.length,
+      r.imported ? "Сборка со снимка · " + r.imported : "Сборка из профиля",
       "Подтверждено карт · " + count + " / " + offers.length,
       (d.observed.length ? "Навыки по картам" : "Навыки из профиля") +
         " · " +
@@ -2032,7 +2039,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 42.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 43.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2052,7 +2059,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-42.0.txt",
+            "Doodle-Coach-43.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -2247,6 +2254,82 @@ const AICoach = (() => {
     }
   }
   Object.assign(api, { train, features, matchPatch });
+
+  stages.push({
+    setup(env) {
+      const { $, c, scanBox, gemName, esc } = env;
+      $("Loadout").insertAdjacentHTML(
+        "beforeend",
+        `<p>Параметры мага, вещи, надетые камни и два ученика. Применяется до ухода со страницы. Пример строки «Посох ур. 20 №2 Легендарный».</p>${scanBox()}<label><input id="aiNet" type="checkbox"> В атаке уже учтена экипировка</label><button id="aiParse">Проверить</button><div id="aiFields"></div><p role="status" id="aiGearStatus">Используется текущий профиль</p><button id="aiRestore" hidden>Вернуть профиль</button>`,
+      );
+      const input = $("Loadout").querySelector("#scan");
+      input.oninput = () => $("Fields").replaceChildren();
+      function use(build, labels) {
+        env.c = build;
+        env.imported = labels.join(", ");
+        $("GearStatus").textContent = labels.length
+          ? "Для анализа · " + env.imported
+          : "Используется текущий профиль";
+        $("Restore").hidden = !labels.length;
+        env.refresh?.();
+      }
+      $("Restore").onclick = () => use(c, []);
+      $("Parse").onclick = () => {
+        const { entries, stock, skipped } = Expedition.captureWizard(
+          input.value,
+          c,
+        );
+        const names = entries.map(([key, v]) => {
+          const [k, i, field] = key.split(".");
+          const name =
+            k === "gear"
+              ? Sim.slots[i]
+              : k === "levels"
+                ? spell(+i)
+                : k === "pupils"
+                  ? "Ученик " + (+i + 1)
+                  : {
+                      attack: "Атака",
+                      guard: "Защита",
+                      crit: "Крит",
+                      rampart: "Стена",
+                    }[k] || k;
+          const value =
+            field === "socket"
+              ? gemName(Math.floor(v / 3), v % 3) + " · " + Sim.ranks[v % 3]
+              : field === "skill"
+                ? spell(v)
+                : i != null
+                  ? "ур. " + v
+                  : v;
+          return name + " · " + value;
+        });
+        $("Fields").innerHTML =
+          `<p>Выберите параметры для подстановки. Остальные возьмём из профиля.</p>${names.map((n, i) => `<label><input type="checkbox" checked value="${i}"> ${esc(n)}</label>`).join("") || "Параметры не найдены."}${Object.keys(stock).length || skipped ? '<p>Запасы камней не меняются. Для учёта запасов откройте <a href="#mirror">импорт</a>.</p>' : ""}${names.length ? '<button id="aiApplyGear">Применить для анализа</button>' : ""}`;
+        if ($("ApplyGear"))
+          $("ApplyGear").onclick = () => {
+            const ids = [...$("Fields").querySelectorAll(":checked")].map(
+              (x) => +x.value,
+            );
+            const chosen = ids.map((i) => entries[i]);
+            let patch = Planner.applyFields(c, chosen);
+            const attack = chosen.find(([k]) => k === "attack")?.[1];
+            if (attack && $("Net").checked) {
+              patch = Sim.config({
+                ...patch,
+                attack: attack - patch.gear.reduce((n, x) => n + x.level, 0),
+              });
+              if (Sim.bonuses(patch).attack !== attack)
+                return env.info("Проверьте итоговую атаку и уровни вещей.");
+            }
+            use(
+              patch,
+              ids.map((i) => names[i]),
+            );
+          };
+      };
+    },
+  });
   // MORE
   return api;
 })();

@@ -131,3 +131,14 @@ with sync_playwright() as pw:
     page.select_option("#aiMode","2")
     assert page.input_value("#aiMode")=="2"
     assert page.input_value("#aiStage")=="57"
+
+    page.click("#aiLoadout summary")
+    page.fill("#scan","Посох ур. 20 №2 Легендарный\nУченик 1 Сосулька шаг 8")
+    page.click("#aiParse")
+    assert page.locator("#aiFields input").count()==4
+    page.uncheck("#aiFields label:first-of-type input")
+    page.click("#aiApplyGear")
+    assert "Ученик 1" in page.inner_text("#aiGearStatus")
+    page.click("#aiRestore")
+    assert page.locator("#aiRestore").is_hidden()
+    assert not errors,errors
