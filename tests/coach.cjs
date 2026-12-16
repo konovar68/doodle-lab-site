@@ -352,3 +352,23 @@ assert.deepEqual(
   ]),
   [],
 );
+
+{
+  const battle = {
+    diagnosis: { threats: [], peak: { at: 5, drop: 17 } },
+    summary: {
+      clean: [
+        [4, 80],
+        [5, 63],
+      ],
+      rows: [],
+    },
+    height: 500,
+    outcome: 2,
+    tracks: [{ path: [{ at: 4, y: 400 }] }],
+    notes: [{ foe: 3, at: 4, h: 500, y: 390, side: 24 }],
+  };
+  assert.equal(A.causes(battle)[0].level, 2);
+  battle.summary.clean[0][0] = 1;
+  assert.equal(A.causes(battle)[0].level, 0);
+}

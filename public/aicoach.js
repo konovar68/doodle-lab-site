@@ -2075,7 +2075,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 53.0 · " + title,
+      "Doodle AI Coach 54.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2105,6 +2105,7 @@ const AICoach = (() => {
         .filter((o) => o.confirmed && o.body)
         .map((o) => stamp(o.at) + " · OCR выбранной позиции · " + o.body),
       ...damageLines(r),
+      ...causes(r).map((x) => x.text),
       "План на следующие бои",
       ...practice(r),
       ...(r.ranked?.text || []),
@@ -2171,7 +2172,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 53.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 54.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2183,6 +2184,7 @@ const AICoach = (() => {
         }
       };
       r.refreshReport = () => {
+        if ($("Reasons")) r.showReasons?.();
         const result = personal(r);
         $("Title").textContent = result.title;
         if ($("Tasks")) $("Tasks").innerHTML = taskList(r);
@@ -2193,7 +2195,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-53.0.txt",
+            "Doodle-Coach-54.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -3661,15 +3663,39 @@ const AICoach = (() => {
       );
       const img = cx.getImageData(0, 0, 420, 100),
         pixels = img.data;
+      const original = document.createElement("canvas");
+      original.width = c.width;
+      original.height = c.height;
+      original.getContext("2d").drawImage(c, 0, 0);
+      // Retain bright components inside the dark outline, excluding the grey panel.
+      const seen = new Uint8Array(42000),
+        ink = new Uint8Array(42000);
+      for (let i = 0; i < seen.length; i++) {
+        if (seen[i] || pixels[4 * i + 1] < 130) continue;
+        const q = [i];
+        seen[i] = 1;
+        let peak = 0;
+        for (const j of q) {
+          peak = Math.max(peak, pixels[4 * j + 1]);
+          for (const d of [1, -1, 420, -420])
+            if (!seen[j + d] && pixels[4 * (j + d) + 1] >= 130) {
+              seen[j + d] = 1;
+              q.push(j + d);
+            }
+        }
+        if (q.length > 9 && q.length < 5000 && peak > 220)
+          for (const j of q) ink[j] = 1;
+      }
       for (let i = 0; i < pixels.length; i += 4)
-        pixels[i] =
-          pixels[i + 1] =
-          pixels[i + 2] =
-            pixels[i + 1] < 162 ? 0 : 255;
+        pixels[i] = pixels[i + 1] = pixels[i + 2] = ink[i / 4] ? 0 : 255;
       cx.putImageData(img, 0, 0);
       const { data } = await localOCR(worker.recognize(c), r.signal);
       const raw = data.text.trim();
-      result.push({ skill: 0, value: amount(raw) != null ? raw : "" });
+      result.push({
+        original,
+        skill: 0,
+        value: amount(raw) != null ? raw : "",
+      });
     }
     r.damageInput = result;
   }
@@ -3701,6 +3727,10 @@ const AICoach = (() => {
           .join("");
         [...$("Numbers").children].forEach((el, i) => {
           const [skill, value, remove] = el.children;
+          if (rows[i].original) {
+            rows[i].original.style.width = "150px";
+            el.prepend(rows[i].original);
+          }
           skill.onchange = () => {
             rows[i].skill = +skill.value;
             invalidate();
@@ -3747,6 +3777,113 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { amount, breakdown });
+
+  function causes(r) {
+    const d = r.diagnosis,
+      p = d.peak,
+      items = [];
+    const add = (level, title, why, at) =>
+      items.push({
+        level,
+        at,
+        text:
+          title +
+          " · опора на данные " +
+          ["слабая", "средняя", "сильная"][level] +
+          ". " +
+          why,
+      });
+    if (p) {
+      const samples = r.summary.clean.filter(([t]) => t <= p.at).slice(-2);
+      const full = samples.length === 2 && p.at - samples[0][0] <= 1.5;
+      const near = (t) => t <= p.at && t >= p.at - 3;
+      const marked = (r.notes || []).filter(
+        (n) => n.foe && near(n.at) && (n.y + n.side / 2) / n.h >= 0.65,
+      );
+      const moving = (r.tracks || []).some(
+        (t) =>
+          !t.still && t.path.some((q) => near(q.at) && q.y >= 0.69 * r.height),
+      );
+      const burst = r.summary.rows.filter(
+        (x) => x.at <= p.at && x.at >= p.at - 6,
+      ).length;
+      if (marked.length || moving)
+        add(
+          full && marked.length && moving ? 2 : full && marked.length ? 1 : 0,
+          "Возможный прорыв у стены",
+          [
+            "Потеря " + p.drop + " п. п.",
+            marked.length ? "Есть отметка игрока." : "",
+            moving ? "Есть траектория у стены." : "",
+            full ? "" : "Между замерами есть пропуск.",
+          ]
+            .filter(Boolean)
+            .join(" "),
+          p.at,
+        );
+      if (burst >= 3)
+        add(
+          full ? 1 : 0,
+          "Серия попаданий",
+          burst + " спадов за шесть секунд. Проверьте плотность волны.",
+          p.at,
+        );
+      if (!items.length)
+        add(
+          0,
+          "Источник урона не установлен",
+          "Сверьте повтор, дальние атаки и шкалу стены.",
+          p.at,
+        );
+    }
+    for (const risk of d.threats.filter((x) => x.bad.length)) {
+      const amount = (r.damage || [])
+        .filter((x) => risk.bad.includes(x.skill))
+        .reduce((s, x) => s + x.share, 0);
+      add(
+        d.observed.length ? 1 : 0,
+        "Неудачное сочетание",
+        Sim.monsters[risk.id - 1][0] +
+          " · " +
+          risk.bad.map(spell).join(", ") +
+          ". " +
+          (amount
+            ? "На них пришлось " +
+              amount.toFixed(1) +
+              "% учтённого урона по всем противникам."
+            : "Сверьте тип урона и цель."),
+      );
+    }
+    if (!items.length && r.outcome === 2)
+      add(
+        0,
+        "Недостаточно данных",
+        "Нужны последние секунды со шкалой HP и подтверждённые цели.",
+      );
+    return items.sort((a, b) => b.level - a.level);
+  }
+  stages.push({
+    render(r) {
+      const { $, diagnosis: d } = r;
+      const stage = stageOf(r);
+      const ids = stage ? Expedition.chapter(stage, d.config.hm).ids : [];
+      const anti = ids
+        .map((i) => enemyRisk(i, d.config))
+        .filter((x) => x.bad.length);
+      $("Review").insertAdjacentHTML(
+        "beforeend",
+        `<div id="aiReasons"></div>${stage ? `<details><summary>Риски сборки на этапе ${stage}</summary><p>По сообщениям сообщества. Противники из справочника могут отсутствовать в этом бою.</p>${lines(anti.map((x) => x.text)) || "Нет известных конфликтов или сведений об этом этапе."}<p><a href="#campaign/${stage}/${+d.config.hm}">Проверить источники этапа</a></p></details>` : ""}`,
+      );
+      r.showReasons = () => {
+        const rows = causes(r);
+        $("Reasons").innerHTML = rows.length
+          ? `<h3>${r.outcome === 2 ? "Гипотезы о поражении" : "Что могло повлиять на бой"}</h3>${rows.map((x) => `<p>${x.at != null ? `<button data-seek="${x.at}">${stamp(x.at)}</button>` : ""} ${x.text}</p>`).join("")}<small>Сила наблюдений зависит от полноты замеров и совпадения отметок. Причина требует проверки.</small>`
+          : "";
+      };
+      r.showReasons();
+    },
+  });
+  Object.assign(api, { causes });
   // MORE
   return api;
 })();
