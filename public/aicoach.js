@@ -2097,7 +2097,7 @@ const AICoach = (() => {
     return { best, base };
   }
   function score(result) {
-    return result.wins + "/12 · HP " + Math.round(result.wall * 100) + "%";
+    return result.wins + "/" + (result.count||12) + " · HP " + Math.round(result.wall * 100) + "%";
   }
   function simulationText({ current, better, next }) {
     return [
@@ -6389,7 +6389,7 @@ const AICoach = (() => {
         el.append(box);
       }
       el.open = !!r.handOpen;
-      r.$("Cards").prepend(el);
+      r.$("Cards").after(el);
     },
     setup(env) {
       const { $ } = env;
