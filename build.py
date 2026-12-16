@@ -60,13 +60,25 @@ def build(refresh=False):
             for peer in node.get("blockedAfter", []):
                 assert 1 <= peer <= len(tree["nodes"]) and peer != idx
                 assert peer not in node["excludes"] and peer not in node["incoming"]
-            if tree.get('hard'):
-                if node['incoming'] or node['excludes'] or node['levelStatus'] == 'community':
-                    assert node['pathRef'] in node['refs']
-                for peer in node['excludes']:
-                    assert 1 <= peer <= len(tree['nodes']) and peer != idx
-                    assert idx in tree['nodes'][peer-1]['excludes']
-                assert not set(node['incoming']).intersection(node['excludes'])
+            if tree.get('hard') and (node['incoming'] or node['excludes'] or node['levelStatus'] == 'community'):
+                assert node['pathRef'] in node['refs']
+            for peer in node['excludes']:
+                assert 1 <= peer <= len(tree['nodes']) and peer != idx
+                assert idx in tree['nodes'][peer-1]['excludes']
+            assert not set(node['incoming']).intersection(node['excludes'])
+        # Validate complete routes before the browser recursively expands them.
+        routes = {}
+        def route(idx, trail):
+            assert 1 <= idx <= len(tree['nodes']) and idx not in trail, (number, idx, trail)
+            if idx not in routes:
+                path = {idx}
+                for parent in tree['nodes'][idx-1]['incoming']:
+                    path.update(route(parent, trail | {idx}))
+                assert not any(path.intersection(tree['nodes'][k-1]['excludes']) for k in path), (number, idx)
+                routes[idx] = path
+            return routes[idx]
+        for node in tree['nodes']:
+            route(node['id'], set())
         kind = tree['kind']
         assert kind not in charts
         path = public / 'charts' / (kind.lower() + '.svg')

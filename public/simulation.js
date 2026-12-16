@@ -1,4 +1,4 @@
-// Doodle Lab 6.3 • independent experimental model, 2026-12-16.
+// Doodle Lab 6.4 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -116,7 +116,7 @@ const Sim = (() => {
       4: { power: 120 },
       6: { repeat: 1 },
       8: { targets: 8, power: 30 },
-      9: { targets: 3 },
+      9: { volley: 3 },
     },
     17: { 1: { power: 60 } },
     18: {
@@ -851,7 +851,7 @@ const Sim = (() => {
             c.stack,
           ) *
           (random() < b.crit / 100 ? 1 + b.critDamage / 100 : 1) *
-          (tick < m.vulnerable ? 1.25 : 1);
+          (p.i === 11 && tick < m.vulnerable ? 1.25 : 1);
         const potential = mitigate(
           raw,
           c.reduction,

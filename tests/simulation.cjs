@@ -432,3 +432,9 @@ const splitRun = Sim.run(
 assert(splitRun.stats[10].extras > 0);
 assert.equal(splitRun.stats[10].extras, splitRun.stats[10].casts * 3);
 console.log("Icicle volley order, compatibility and split passed");
+
+const crescent = Sim.config({ skills: [16], hm: true });
+const volleyPulse = Sim.params(16, crescent, ["16.9", "16.6"]);
+assert.equal(volleyPulse.targets, Sim.params(16, crescent, []).targets);
+assert.equal(volleyPulse.repeat, 2);
+assert.equal(volleyPulse.projectiles, 4);

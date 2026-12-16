@@ -76,8 +76,8 @@ def check_costs(page, base):
 def check_sources(page, base):
     page.goto(base+'#updates')
     page.goto(base+'#updates/pending')
-    expect(page.locator('#pending[open] a')).to_have_count(28)
-    expect(page.locator('#by-name a')).to_have_count(16)
+    expect(page.locator('#pending[open] a')).to_have_count(29)
+    expect(page.locator('#by-name a')).to_have_count(15)
     expect(page.locator('#hard-branches a')).to_have_count(24)
     expect(page.locator('#pending a[href="#skill/4/9"]')).to_have_count(0)
     expect(page.locator('#pending a[href="#skill/6/8"]')).to_have_count(1)
@@ -252,9 +252,29 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-6.3-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-6.4-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
+    # Enumerate ordered goals with their prerequisites, separately from level gates.
+    audit = page.evaluate("""() => {
+      const differences = [];
+      let tested = 0;
+      for (const t of allTrees) {
+        for (const a of t.nodes) for (const b of t.nodes) {
+          if (a === b) continue;
+          const ids = pathTo(t,b.id,pathTo(t,a.id));
+          const cards = [...ids].map(k=>t.nodes[k-1]);
+          if (cards.some(n=>n.levelStatus==='unclear')) continue;
+          const expected = cards.some(n=>n.excludes.some(k=>ids.has(k))) ||
+            (t.source===10 && ids.has(5) && ids.has(6) && cards.indexOf(t.nodes[4])<cards.indexOf(t.nodes[5]));
+          if (!!blocked(t,ids,40)!==expected) differences.push([t.source,a.id,b.id]);
+          tested++;
+        }
+      }
+      return {tested,differences};
+    }""")
+    assert not audit['differences'], audit
+    print('Ordered pairs including prerequisites', audit['tested'])
     check_catalog(page)
     assert page.locator('[download="shard.svg"]').get_attribute('href').startswith('data:image/svg+xml')
     page.click('#detail .btn')
@@ -297,6 +317,26 @@ def check(page, base):
         const ids=pathTo(t,n.id)
         return [...ids].some(k=>t.nodes[k-1].levelStatus==='unclear') || !blocked(t,ids,30)
     }))""")
+    # Enumerate ordered goals with their prerequisites, separately from level gates.
+    audit = page.evaluate("""() => {
+      const differences = [];
+      let tested = 0;
+      for (const t of allTrees) {
+        for (const a of t.nodes) for (const b of t.nodes) {
+          if (a === b) continue;
+          const ids = pathTo(t,b.id,pathTo(t,a.id));
+          const cards = [...ids].map(k=>t.nodes[k-1]);
+          if (cards.some(n=>n.levelStatus==='unclear')) continue;
+          const expected = cards.some(n=>n.excludes.some(k=>ids.has(k))) ||
+            (t.source===10 && ids.has(5) && ids.has(6) && cards.indexOf(t.nodes[4])<cards.indexOf(t.nodes[5]));
+          if (!!blocked(t,ids,40)!==expected) differences.push([t.source,a.id,b.id]);
+          tested++;
+        }
+      }
+      return {tested,differences};
+    }""")
+    assert not audit['differences'], audit
+    print('Ordered pairs including prerequisites', audit['tested'])
     check_catalog(page)
     for w in [320,360,390,600,768,1024,1440]:
         page.set_viewport_size({"width":w,"height":820})
@@ -351,9 +391,26 @@ def check(page, base):
     page.select_option('#spell','15')
     page.select_option('#level','24')
     page.check('#options input[value="9"]')
-    expect(page.locator('#options input[value="10"]')).to_be_disabled()
+    page.check('#options input[value="10"]')
+    expect(page.locator('#total')).to_contain_text('Взрыв до Серии')
+    page.uncheck('#options input[value="9"]')
+    page.check('#options input[value="9"]')
+    expect(page.locator('#total')).to_contain_text('Серия до Взрыва')
+    page.check('#options input[value="11"]')
+    expect(page.locator('#total')).to_contain_text('несколькими дополнительными')
     page.select_option('#level','25')
-    expect(page.locator('#options input[value="10"]')).to_be_enabled()
+    expect(page.locator('#total')).to_contain_text('снятие ограничений')
+    expect(page.locator('#options input[value="10"]')).to_be_checked()
+    page.goto(base+'#calc/7/7')
+    page.check('#options input[value="8"]')
+    expect(page.locator('#total')).to_contain_text('финального вихря')
+    page.goto(base+'#calc/1/8')
+    expect(page.locator('#total')).to_contain_text('Сильный разряд')
+    page.check('#options input[value="3"]')
+    expect(page.locator('#total')).to_contain_text('после Проводимости')
+    page.goto(base+'#hmplan/17/13')
+    expect(page.locator('#hm-result li')).to_have_count(3)
+    expect(page.locator('#hm-result')).to_contain_text('могут помешать')
     page.set_viewport_size({"width":360,"height":800})
     for i in range(1,16):
         page.goto(base+'#skill/'+str(i))

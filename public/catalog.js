@@ -3,7 +3,7 @@ const catalog = {
   "reviewed": "2026-12-16",
   "gameVersion": "UNKNOWN",
   "status": "TRANSCRIBED",
-  "doodleLab": "6.3.0",
+  "doodleLab": "6.4.0",
   "legend": {
     "source": "Номер изображения с единицы",
     "id": "Номер блока внутри схемы. Ссылки incoming и excludes относятся к той же схеме.",
@@ -60,7 +60,8 @@ const catalog = {
           "status": "video",
           "refs": [
             "ref34",
-            "ref35"
+            "ref35",
+            "1ifzll8_49"
           ]
         },
         {
@@ -173,10 +174,14 @@ const catalog = {
           "excludes": [],
           "perk": "CURRENT_CONDUCTION",
           "effect": "−60% урона · бьёт по пути",
-          "detail": "Урон цепной молнии снижается на 60%, зато разряд поражает и врагов на пути между целями. На снимке нет фиксированного числа дополнительных целей.",
+          "detail": "Урон цепной молнии снижается на 60%, зато разряд поражает и врагов на пути между целями. На снимке нет фиксированного числа дополнительных целей. Игрок получил Проводимость после Напряжения плазмы. По схеме нужны Усиление урона и Продление молнии. Игроки расходятся в том, нужен ли ещё Сильный разряд для паралича.",
           "status": "screen",
           "refs": [
-            "chain"
+            "chain",
+            "chainVideo",
+            "afterVoltage",
+            "chainThird",
+            "chainTwo"
           ]
         },
         {
@@ -681,11 +686,13 @@ const catalog = {
           "excludes": [],
           "perk": "MAGNETIC_STORM_DMG_BOOST",
           "effect": "Урон бури +80%",
-          "detail": "Урон Магнитной бури +80%.",
+          "detail": "Урон Магнитной бури +80%. На старой схеме урон и область разделены. В ноябре 2024 года игроки сообщили, что оба эффекта объединили в одну карту. Размер бонусов объединённой карты неизвестен.",
           "status": "video",
           "refs": [
             "ref43",
-            "ref21"
+            "ref21",
+            "stormCombined",
+            "stormCost"
           ]
         },
         {
@@ -700,10 +707,13 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "MAGNETIC_STORM_EXPANSION",
-          "effect": "Расширение области",
-          "detail": "Название указывает на расширение области действия. Размер изменения и единицы измерения не подтверждены.",
+          "effect": "Увеличение области",
+          "detail": "Название указывает на расширение области действия. Размер изменения и единицы измерения не подтверждены. На старой схеме урон и область разделены. В ноябре 2024 года игроки сообщили, что оба эффекта объединили в одну карту. Размер бонусов объединённой карты неизвестен.",
           "status": "name",
-          "refs": []
+          "refs": [
+            "stormCombined",
+            "stormCost"
+          ]
         },
         {
           "id": 13,
@@ -720,8 +730,7 @@ const catalog = {
           "status": "stage",
           "refs": [
             "ref44",
-            "ref21",
-            "1ifzll8_49"
+            "ref21"
           ]
         },
         {
@@ -741,8 +750,7 @@ const catalog = {
           "status": "stage",
           "refs": [
             "ref44",
-            "ref21",
-            "1ifzll8_49"
+            "ref21"
           ]
         },
         {
@@ -762,8 +770,7 @@ const catalog = {
           "status": "stage",
           "refs": [
             "ref44",
-            "ref21",
-            "1ifzll8_49"
+            "ref21"
           ]
         },
         {
@@ -783,8 +790,7 @@ const catalog = {
           "status": "stage",
           "refs": [
             "ref44",
-            "ref21",
-            "1ifzll8_49"
+            "ref21"
           ]
         },
         {
@@ -1271,7 +1277,6 @@ const catalog = {
           "refs": [
             "ref44",
             "ref21",
-            "1ifzll8_49",
             "ja"
           ]
         },
@@ -1596,11 +1601,12 @@ const catalog = {
           "excludes": [],
           "perk": "CONVERGING_STORM",
           "effect": "Большой вихрь в конце",
-          "detail": "Когда торнадо заканчивается, на том же месте возникает большой торнадо.",
+          "detail": "Когда торнадо заканчивается, на том же месте возникает большой торнадо. Игрок сообщил, что после выбора Грозового торнадо большой вихрь в конце перестал появляться. Название бури в сообщении отличается. Запрет на выбор второй карты не подтверждён.",
           "status": "video",
           "refs": [
             "ref70",
-            "ref71"
+            "ref71",
+            "endStorm"
           ]
         },
         {
@@ -1618,13 +1624,14 @@ const catalog = {
           "excludes": [],
           "perk": "LIGHTNING_TORNADO",
           "effect": "Случайные разряды",
-          "detail": "Торнадо становится электрическим и продолжает поражать случайных врагов в своей области.",
+          "detail": "Торнадо становится электрическим и продолжает поражать случайных врагов в своей области. Игрок сообщил, что после выбора Грозового торнадо большой вихрь в конце перестал появляться. Название бури в сообщении отличается. Запрет на выбор второй карты не подтверждён.",
           "status": "video",
           "refs": [
             "ref50",
             "ref21",
             "tornado",
-            "old"
+            "old",
+            "endStorm"
           ]
         },
         {
@@ -1640,10 +1647,14 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "DOUBLE_TORNADO",
-          "effect": "Несколько вихрей",
-          "detail": "Название указывает на несколько вихрей. Условия их появления и урон каждого требуют проверки.",
-          "status": "name",
-          "refs": []
+          "effect": "Два вихря",
+          "detail": "Создаёт два торнадо. По данным игроков, нужны Продление торнадо и Расширение торнадо через усиление урона. Игроки брали Двойной торнадо вместе со Сходящейся бурей. Урон каждого вихря неизвестен.",
+          "status": "community",
+          "refs": [
+            "twoPath",
+            "twoStorms",
+            "twoStorms2"
+          ]
         }
       ],
       "kind": "WIND",
@@ -2674,10 +2685,14 @@ const catalog = {
           "levelStatus": "unmarked",
           "excludes": [],
           "perk": "LASER_OVERDRIVE",
-          "effect": "Условие открытия",
-          "detail": "Схема показывает, какие улучшения зависят от этой карты. Её собственный эффект пока не подтверждён.",
-          "status": "scheme",
-          "refs": []
+          "effect": "Более частые удары",
+          "detail": "По данным игроков, импульс наносит удары чаще. Один игрок также упоминает более долгую перезарядку. Величина изменений неизвестна. Вместе с Мощным лазером открывает путь к Пульсирующей световой волне.",
+          "status": "community",
+          "refs": [
+            "pulseRate",
+            "pulseDelay",
+            "wavePath"
+          ]
         },
         {
           "id": 6,
@@ -2779,10 +2794,16 @@ const catalog = {
             7
           ],
           "perk": "LASER_STRAFE",
-          "effect": "Исключает две карты",
-          "detail": "Для обстрела на схеме указаны Ослабляющий луч и Сфокусированный лазер. Обстрел несовместим с Лазерной вспышкой и Пульсирующей световой волной.",
-          "status": "scheme",
-          "refs": []
+          "effect": "Луч движется по полю",
+          "detail": "Лазерный луч проходит по полю. По схеме нужны Ослабляющий луч и Сфокусированный лазер. Один игрок видел карту без Сфокусированного лазера. Обстрел от самоцвета может срабатывать отдельно, поэтому движение луча в бою само по себе не доказывает совместимость карт.",
+          "status": "community",
+          "refs": [
+            "strafeSweep",
+            "strafeReq",
+            "strafeReport",
+            "strafeGem"
+          ],
+          "needsCheck": true
         },
         {
           "id": 11,
@@ -3746,10 +3767,15 @@ const catalog = {
           "levelStatus": "shown",
           "excludes": [],
           "perk": "FIREBLAST",
-          "effect": "Связка с серией",
-          "detail": "На схеме к Огненному взрыву ведут Взрыв и Всплеск огненного шара. Совместимость с серией отмечена на уровне 25. Урон неизвестен.",
-          "status": "scheme",
-          "refs": []
+          "effect": "Взрыв с ур. 13",
+          "detail": "Книга открывает Огненный взрыв на уровне 13. По схеме сначала увеличьте урон взрыва и его область. Игрок с навыком 13-го уровня показал двойной взрыв. Полная последовательность выбора карт и множитель урона неизвестны.",
+          "status": "screen",
+          "refs": [
+            "fireBook",
+            "fireDouble",
+            "fireOct",
+            "fireMay"
+          ]
         },
         {
           "id": 10,
@@ -3762,14 +3788,16 @@ const catalog = {
           "excludes": [],
           "perk": "SERIAL_FIREBALLS",
           "effect": "Повторный запуск",
-          "detail": "Огненный шар запускается ещё раз. В ноябрьской записи Serial Fireballs штраф не указан. В декабре 2023 года карта Serial Flame Spheres показывала −20% урона. Название на схеме повторяется, ступень на видео не видна.",
+          "detail": "Огненный шар запускается ещё раз. В ноябрьской записи Serial Fireballs штраф не указан. В декабре 2023 года карта Serial Flame Spheres показывала −20% урона. Название на схеме повторяется, ступень на видео не видна. В мае 2024 года игрок сообщал, что Серия закрывает Огненный взрыв до уровня 25. В октябре сообщали о сочетании с одним дополнительным пуском. Для нескольких пусков порядок не проверен.",
           "status": "stage",
           "refs": [
             "ref98",
             "ref95",
             "ref32",
             "ref16",
-            "ref55"
+            "ref55",
+            "fireMay",
+            "fireOct"
           ]
         },
         {
@@ -3785,14 +3813,16 @@ const catalog = {
           "excludes": [],
           "perk": "SERIAL_FIREBALLS_2",
           "effect": "Повторный запуск",
-          "detail": "Огненный шар запускается ещё раз. В ноябрьской записи Serial Fireballs штраф не указан. В декабре 2023 года карта Serial Flame Spheres показывала −20% урона. Название на схеме повторяется, ступень на видео не видна.",
+          "detail": "Огненный шар запускается ещё раз. В ноябрьской записи Serial Fireballs штраф не указан. В декабре 2023 года карта Serial Flame Spheres показывала −20% урона. Название на схеме повторяется, ступень на видео не видна. В мае 2024 года игрок сообщал, что Серия закрывает Огненный взрыв до уровня 25. В октябре сообщали о сочетании с одним дополнительным пуском. Для нескольких пусков порядок не проверен.",
           "status": "stage",
           "refs": [
             "ref98",
             "ref95",
             "ref32",
             "ref16",
-            "ref55"
+            "ref55",
+            "fireMay",
+            "fireOct"
           ]
         },
         {
@@ -3824,10 +3854,15 @@ const catalog = {
           "level": 25,
           "levelStatus": "shown",
           "excludes": [],
-          "effect": "Совместимы с ур. 25",
-          "detail": "В подписи к схеме указана совместимость Огненного взрыва и Серии огненных шаров с уровня 25. Ограничение до этого уровня в калькуляторе остаётся предположением.",
-          "status": "scheme",
-          "refs": []
+          "effect": "Снятие ограничений",
+          "detail": "На уровне 25 книга указывает снятие требований и ограничения Огненного взрыва, а также прибавку 1 к пробиванию Pyroblast. Какие именно условия отменяются, не перечислено. До уровня 25 есть пример двойного взрыва. Оба порядка выбора Серии и Взрыва требуют проверки.",
+          "status": "screen",
+          "refs": [
+            "fireBook",
+            "fireDouble",
+            "fireMay",
+            "fireOct"
+          ]
         }
       ],
       "kind": "FIRE",
@@ -4691,6 +4726,86 @@ const catalog = {
     "icicleFeedback": {
       "title": "Уточнение игрока · 16.12.2026",
       "url": "https://github.com/konovar68/doodle-lab-site#icicle"
+    },
+    "fireBook": {
+      "title": "Книга навыков · 07.10.2024",
+      "url": "https://i.redd.it/g7fswymgqetd1.jpg"
+    },
+    "fireDouble": {
+      "title": "Два взрыва · 07.10.2024",
+      "url": "https://i.redd.it/vguc1zmgqetd1.jpg"
+    },
+    "fireMay": {
+      "title": "Серия до взрыва · 18.05.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1cug4ag/comment/l4lw6gq/"
+    },
+    "fireOct": {
+      "title": "Дополнительный пуск · 09.10.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1fyk2qm/comment/lr0z2rk/"
+    },
+    "afterVoltage": {
+      "title": "Порядок выбора · 24.04.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1c7xfp4/comment/l10yj2d/"
+    },
+    "chainThird": {
+      "title": "Версия с параличом · 29.11.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1h1s1sx/comment/lzhrv9t/"
+    },
+    "chainTwo": {
+      "title": "Версия без паралича · 29.11.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1h1s1sx/comment/lzhtvmt/"
+    },
+    "stormCombined": {
+      "title": "Объединение карт · 28.11.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1h1s1sx/comment/lzfgi6m/"
+    },
+    "stormCost": {
+      "title": "Одна карта · 29.11.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1h1s1sx/comment/lzhrnim/"
+    },
+    "endStorm": {
+      "title": "Эффект в конце · 11.04.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1c1pw36/"
+    },
+    "twoStorms": {
+      "title": "Сочетание вихрей · 07.05.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1cmni8e/"
+    },
+    "twoStorms2": {
+      "title": "Сочетание вихрей · 16.06.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1dfdueq/comment/l8vb8p7/"
+    },
+    "twoPath": {
+      "title": "Путь к двум вихрям · 14.06.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1dfz4xm/comment/l8n8mxg/"
+    },
+    "pulseRate": {
+      "title": "Частота ударов · 15.05.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1cp4dic/comment/l44ecps/"
+    },
+    "pulseDelay": {
+      "title": "Перезарядка · 14.05.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1cp4dic/comment/l40h1ya/"
+    },
+    "strafeSweep": {
+      "title": "Движение луча · 03.01.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/18xt4um/comment/kg6gjwy/"
+    },
+    "strafeReq": {
+      "title": "Условия обстрела · 26.05.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1coj5ow/comment/l5q59wb/"
+    },
+    "strafeReport": {
+      "title": "Другой путь · 14.09.2024",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1fgnfj8/comment/ln39gs8/"
+    },
+    "strafeGem": {
+      "title": "Эффект самоцвета · 10.02.2025",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1ilogvy/comment/mc0dspp/"
+    },
+    "chainVideo": {
+      "title": "Проводимость · 01:09 · 02.02.2025",
+      "url": "https://v.redd.it/l37ekj64uqge1/DASH_720.mp4#t=69"
     }
   },
   "costs": {
@@ -5156,10 +5271,11 @@ const catalog = {
             2
           ],
           "effect": "Два ограничения",
-          "detail": "По схеме Return исключает Charging и Blazing. Что именно происходит при возврате, в источнике не указано.",
+          "detail": "По схеме Return исключает Charging и Blazing. Что именно происходит при возврате, в источнике не указано. По наблюдению игрока, уже взятый Возврат мешает получить Пылающий шар. Обратный порядок отдельно не проверен.",
           "status": "community",
           "refs": [
-            "chargeMap"
+            "chargeMap",
+            "postnan0x1o"
           ],
           "pathRef": "chargeMap"
         },
@@ -5248,15 +5364,19 @@ const catalog = {
           "role": "branch",
           "level": null,
           "levelStatus": "unmarked",
-          "incoming": [],
+          "incoming": [
+            9
+          ],
           "excludes": [],
           "effect": "Рывок переходит в залп",
-          "detail": "Игрок описал превращение Огненного рывка в залп. Подпись условная. Возможно, это уже известная форма. Число снарядов и путь не установлены.",
+          "detail": "По наблюдению игрока, для залпа нужны Горение и Превращение. Дополнительные требования к урону и скорости, а также возможная блокировка после Возврата или Увеличения не подтверждены. Залп и Заряженный рывок могут быть названиями одной формы.",
           "status": "community",
           "refs": [
-            "barrageReport"
+            "barrageReport",
+            "postnan0x1o"
           ],
-          "needsCheck": true
+          "needsCheck": true,
+          "pathRef": "postnan0x1o"
         }
       ]
     },
