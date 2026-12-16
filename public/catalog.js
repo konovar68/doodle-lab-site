@@ -3,7 +3,7 @@ const catalog = {
   "reviewed": "2026-12-16",
   "gameVersion": "UNKNOWN",
   "status": "TRANSCRIBED",
-  "doodleLab": "36.0.0",
+  "doodleLab": "37.0.0",
   "legend": {
     "source": "Номер изображения с единицы",
     "id": "Номер блока внутри схемы. Ссылки incoming и excludes относятся к той же схеме.",

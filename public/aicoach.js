@@ -201,6 +201,9 @@ const AICoach = (() => {
             }</section>`;
           for (const m of stages) m.render?.(run);
         };
+        env.refresh = () => {
+          if (!signal.aborted) run.render();
+        };
         run.render();
         info("Разбор готов.");
         v.currentTime = start;
@@ -367,7 +370,7 @@ const AICoach = (() => {
         const at = r.v.currentTime;
         r.marks = marks
           .filter((m) => Math.abs(m[0] - at) > 0.25)
-          .concat([[at, +e.target.elements[0].value]])
+          .concat([[at, +e.target.elements[0].value, true]])
           .sort((a, b) => a[0] - b[0]);
         r.render();
       };
@@ -728,12 +731,14 @@ const AICoach = (() => {
           return env.info("До 200 отметок за раз.");
         env.notes.push(n);
         drawNotes(env);
+        env.refresh?.();
         $("Save").disabled = true;
       };
       $("Notes").onclick = (e) => {
         if (e.target.dataset.undo !== undefined) {
           env.notes.splice(+e.target.dataset.undo, 1);
           drawNotes(env);
+          env.refresh?.();
         } else if (v.controls && e.target.dataset.frame)
           v.currentTime = +e.target.dataset.frame;
       };
@@ -993,6 +998,82 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { follow, flash });
+  function chronology({ marks, summary, offers, tracks, notes, start, len }) {
+    const events = [];
+    const add = (at, type, text, source) =>
+      events.push({ at: +at.toFixed(3), type, text, source });
+    for (const [at, n, manual] of marks)
+      add(at, "wave", "Волна " + n, manual ? "Игрок" : "Панель");
+    for (const { at, drop } of summary.rows)
+      add(at, "wall", "−" + drop + " п. п. HP", "Шкала");
+    for (const o of offers)
+      add(
+        o.pickedAt ?? o.at,
+        "skill",
+        o.key ? label(o.key) : "Меню карт",
+        o.confirmed ? "Игрок" : "Проверить",
+      );
+    for (const t of tracks) {
+      const name = Sim.monsters[t.foe - 1][0];
+      add(t.at, "mob", name + (t.still ? " · остановка" : ""), "Гипотеза");
+      if (t.hit !== undefined)
+        add(t.hit, "mob", name + " · вспышка", "Гипотеза");
+    }
+    for (const n of notes)
+      if (n.foe && n.at >= start && n.at < start + len)
+        add(n.at, "mob", Sim.monsters[n.foe - 1][0], "Игрок");
+    return events.sort((a, b) => a.at - b.at);
+  }
+  stages.push({
+    render(r) {
+      const { $ } = r,
+        events = (r.events = chronology(r));
+      $("Result").insertAdjacentHTML(
+        "afterbegin",
+        `<section class="sheet"><h2>Лента боя · ${events.length}</h2><p>Нажмите на событие для перехода к кадру.</p><div id="aiFilters" class="tokens"></div><div id="aiFeed"></div><button id="aiLog">Выгрузить события</button><div id="aiLogData"></div></section>`,
+      );
+      const tabs = [
+        ["", "Все"],
+        ["wave", "Волны"],
+        ["wall", "Стена"],
+        ["skill", "Карты"],
+        ["mob", "Мобы"],
+      ];
+      const filter = (key) => {
+        r.filter = key;
+        $("Filters").innerHTML = tabs
+          .map(
+            ([id, text]) =>
+              `<button data-tab="${id}" aria-pressed="${key === id}">${text}</button>`,
+          )
+          .join("");
+        $("Feed").innerHTML =
+          events
+            .filter((e) => !key || e.type === key)
+            .map(
+              (e) =>
+                `<button class="aiEvent" data-type="${e.type}" data-seek="${e.at}"><time>${stamp(e.at)}</time><span>${e.text}</span><small>${e.source}</small></button>`,
+            )
+            .join("") || "<p>Событий нет</p>";
+      };
+      $("Filters").onclick = (e) => {
+        if (e.target.dataset.tab !== undefined) filter(e.target.dataset.tab);
+      };
+      filter(r.filter || "");
+      $("Log").onclick = () =>
+        transfer(
+          $("LogData"),
+          "Скачать события",
+          JSON.stringify(
+            { format: "doodle-events-1", start: r.start, len: r.len, events },
+            null,
+            2,
+          ),
+          "doodle-events.json",
+        );
+    },
+  });
+  Object.assign(api, { chronology });
   // MORE
   return api;
 })();

@@ -68,3 +68,17 @@ assert.equal(
 const red = new Uint8Array(240 * 480 * 4);
 for (let i = 0; i < red.length; i += 4) red[i] = 255;
 assert.ok(A.flash(red, { x: 40, y: 40 }));
+
+const log = A.chronology({
+  marks: [[3, 2]],
+  summary: { rows: [{ at: 4, drop: 22 }] },
+  offers: [{ at: 2, key: "1.2", confirmed: true }],
+  tracks: [],
+  notes: [{ at: 6, foe: 3 }],
+  start: 0,
+  len: 5,
+});
+assert.deepEqual(
+  log.map((e) => e.type),
+  ["skill", "wave", "wall"],
+);

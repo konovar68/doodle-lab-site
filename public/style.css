@@ -2178,3 +2178,15 @@ body:has(.startPanel) .quickbar{display:none}
 .coach button {margin:3px;white-space:normal}
 .coach summary {cursor:pointer;font-weight:bold;padding:10px 0}
 .coach textarea {width:100%;min-height:110px}
+.coach button:disabled {opacity:.48;cursor:default}
+.coach input[type="file"] {padding:6px;overflow:hidden}
+.coach input::file-selector-button {font:inherit;font-weight:700;color:var(--purple);background:var(--muted,#f2effe);border:0;border-radius:8px;padding:7px;cursor:pointer}
+#aiFeed {max-height:300px;overflow:auto;margin:8px 0}
+#aiFeed .aiEvent {display:grid;grid-template-columns:45px 1fr;gap:0 6px;width:calc(100% - 6px);text-align:left;background:var(--muted,#f7f7fc);border-left:4px solid #7054d9;color:var(--text);border-radius:8px;align-items:center}
+#aiFeed time {grid-row:span 2;font-variant-numeric:tabular-nums;color:var(--purple)}
+#aiFeed small {margin:0;font-weight:500;grid-column:2}
+#aiFeed [data-type="wall"] {border-color:#e45962}
+#aiFeed [data-type="mob"] {border-color:#e5a84b}
+#aiFeed [data-type="skill"] {border-color:#25bb9b}
+#aiFilters button[aria-pressed="true"] {background:var(--purple);color:white}
+#aiResult button[data-seek]:hover {box-shadow:0 0 0 2px var(--purple)}

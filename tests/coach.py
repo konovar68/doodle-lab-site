@@ -42,3 +42,9 @@ with sync_playwright() as pw:
     page.wait_for_selector("#aiOverlay:visible")
 
     assert "Движение" in page.inner_text("#aiResult")
+
+    page.click("[data-tab=wall]")
+    page.click("#aiFeed button")
+    page.wait_for_function("Math.abs(document.querySelector('#aiPlayer').currentTime - Number(document.querySelector('#aiFeed button').dataset.seek)) < 0.02 && document.querySelector('#aiPlayer').currentTime>=1.9")
+    page.click("#aiLog")
+    assert any(e['source']=='Игрок' for e in json.loads(page.input_value("#aiLogData textarea"))["events"])
