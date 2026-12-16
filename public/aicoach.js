@@ -2009,6 +2009,10 @@ const AICoach = (() => {
         r.trial = null;
         r.missed = new Map();
         r.ranked = null;
+        r.kit = null;
+        r.purchases = null;
+        r.replay = null;
+        r.rating = null;
         r.trialKey = key;
       }
       $("Review").insertAdjacentHTML(
@@ -2075,7 +2079,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 54.0 · " + title,
+      "Doodle AI Coach 55.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2108,6 +2112,7 @@ const AICoach = (() => {
       ...causes(r).map((x) => x.text),
       "План на следующие бои",
       ...practice(r),
+      ...(r.kit?.text || []),
       ...(r.ranked?.text || []),
       ...(r.missed?.values() || []),
       ...moments(r).map((x) => stamp(x.at) + " · " + x.text),
@@ -2172,7 +2177,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 54.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 55.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -2195,7 +2200,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-54.0.txt",
+            "Doodle-Coach-55.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -3691,10 +3696,15 @@ const AICoach = (() => {
       cx.putImageData(img, 0, 0);
       const { data } = await localOCR(worker.recognize(c), r.signal);
       const raw = data.text.trim();
+      await worker.setParameters({ tessedit_pageseg_mode: "8" });
+      const repeat = (
+        await localOCR(worker.recognize(c), r.signal)
+      ).data.text.trim();
+      await worker.setParameters({ tessedit_pageseg_mode: "7" });
       result.push({
         original,
         skill: 0,
-        value: amount(raw) != null ? raw : "",
+        value: amount(raw) != null && amount(raw) === amount(repeat) ? raw : "",
       });
     }
     r.damageInput = result;
@@ -3884,6 +3894,193 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { causes });
+
+  function coachBuild(r) {
+    const d = r.diagnosis;
+    return Expedition.filmBuild(d.config, d.foe, d.scenario);
+  }
+  function analysisPanel(
+    r,
+    key,
+    title,
+    description,
+    button,
+    calculate,
+    content,
+    optionsHtml = "",
+  ) {
+    const { $ } = r;
+    if (!stageOf(r) || stageOf(r) > 100) return;
+    const id = "Panel" + key;
+    $("Trials").insertAdjacentHTML(
+      "beforeend",
+      `<details class="coachTool" id="ai${id}"><summary>${title}</summary><p>${description}</p>${optionsHtml}<button data-run>${button}</button><button data-abort hidden>Остановить</button><small role="status"></small><div data-out></div></details>`,
+    );
+    const panel = $(id),
+      q = (k) => panel.querySelector(k),
+      out = q("[data-out]"),
+      btn = q("[data-run]"),
+      stop = q("[data-abort]"),
+      status = q("small");
+    let run = false;
+    const active = () => run && !r.signal.aborted && panel.isConnected;
+    const check = async (text) => {
+      if (text) status.textContent = text;
+      await new Promise((ok) => setTimeout(ok, 1));
+      return active();
+    };
+    stop.onclick = () => {
+      run = false;
+    };
+    panel.onchange = () => {
+      run = false;
+      r[key] = null;
+      status.textContent = "";
+      out.replaceChildren();
+      r.refreshReport();
+    };
+    if (r[key]) out.innerHTML = content(r[key]);
+    btn.onclick = async () => {
+      run = true;
+      btn.disabled = true;
+      stop.hidden = false;
+      status.textContent = "Расчёт…";
+      try {
+        const result = await calculate(coachBuild(r), check, panel);
+        if (!active() || !result) {
+          status.textContent = "Расчёт остановлен.";
+          return;
+        }
+        out.innerHTML = content(result);
+        r[key] = result;
+        status.textContent = "";
+        r.refreshReport();
+      } catch (e) {
+        status.textContent = "Не удалось завершить расчёт.";
+        console.error(e);
+      } finally {
+        run = false;
+        btn.disabled = false;
+        stop.hidden = true;
+      }
+    };
+  }
+  function kitPool(c, rawStock, roster) {
+    const counts = Planner.equipped(c.gear),
+      items = Planner.stock(rawStock || {}).filter(
+        (x) => x.qty > (counts[x.id] || 0),
+      );
+    const gems = [];
+    for (const [i, g] of c.gear.entries()) {
+      for (const x of items) {
+        if (!GemBook.available(x.gem, i, x.rank) || x.id === g.gem * 3 + g.rank)
+          continue;
+        gems.push({
+          build: Expedition.socket(c, { i, n: 0 }, x.id),
+          item: x,
+          slot: i,
+        });
+      }
+    }
+    const people = Ultimate.roster(roster).filter((p) => c.hm || p.skill <= 15);
+    const teams = Ultimate.pairs(people, c.hm);
+    if (people.length === 1) teams.push([people[0], { skill: 0 }]);
+    return { gems, teams };
+  }
+  const significant = (a, b) =>
+    a.wins > b.wins || (a.wins === b.wins && a.wall > b.wall + 0.005);
+  async function fitKit(c, stock, roster, gemName, check) {
+    const { gems, teams } = kitPool(c, stock, roster);
+    const test = (build) =>
+      Planner.evaluate(
+        { ...build, seed: 1 + ((c.seed + 2300) % 99995000) },
+        12,
+      );
+    const before = test(c),
+      candidates = [];
+    for (const [i, obj] of gems.entries()) {
+      if (
+        i % 5 === 0 &&
+        !(await check("Самоцветы · " + i + " / " + gems.length))
+      )
+        return;
+      candidates.push({ ...obj, ...Planner.evaluate(obj.build, 3) });
+    }
+    const finalists = candidates
+      .sort(Planner.compare)
+      .slice(0, 4)
+      .map((x) => ({ ...x, ...test(x.build) }))
+      .sort(Planner.compare);
+    const gem = finalists.find((x) => significant(x, before));
+    const base = gem || before;
+    const pupils = [];
+    for (const [i, pair] of teams.entries()) {
+      if (
+        i % 3 === 0 &&
+        !(await check("Ученики · " + i + " / " + teams.length))
+      )
+        return;
+      const build = Sim.config({ ...base.build, pupils: pair });
+      pupils.push({ ...Planner.evaluate(build, 3), pair });
+    }
+    const winner = pupils
+      .sort(Planner.compare)
+      .slice(0, 4)
+      .map((x) => ({ ...x, ...test(x.build) }))
+      .sort(Planner.compare)
+      .find((x) => significant(x, base));
+    const best = winner || gem;
+    const text = [
+      "Сейчас · " + score(before),
+      gem
+        ? Sim.slots[gem.slot] +
+          " · основная ячейка · " +
+          gemName(gem.item.gem, gem.item.rank) +
+          " · " +
+          Sim.ranks[gem.item.rank]
+        : gems.length
+          ? "Оставьте текущие самоцветы."
+          : "Нет подходящих свободных камней.",
+      winner
+        ? "Ученики · " +
+          winner.pair
+            .filter((p) => p.skill)
+            .map((p) => p.name + " (" + spell(p.skill) + ", " + p.level + ")")
+            .join(" + ")
+        : teams.length
+          ? "Оставьте текущих учеников."
+          : "Заполните школу учеников.",
+      best
+        ? "После изменений · " + score(best)
+        : "Подтверждённого выигрыша в серии нет.",
+    ];
+    return { text, build: best?.build };
+  }
+  stages.push({
+    render(r) {
+      analysisPanel(
+        r,
+        "kit",
+        "Вещи, самоцветы и ученики",
+        `Проверим одну замену в основной ячейке вещи и пары из школы. Сравнение лучших на 12 боях. <a href="#inventory">Запасы</a> · <a href="#school">Школа</a>`,
+        "Подобрать под этап",
+        (c, check) =>
+          fitKit(
+            c,
+            r.read("inventory", {}),
+            r.read("roster", []),
+            r.gemName,
+            check,
+          ),
+        (x) =>
+          lines(x.text.map(r.esc)) +
+          (x.build
+            ? `<a href="#hero/${Planner.encode(x.build)}">Открыть сборку</a>`
+            : ""),
+      );
+    },
+  });
+  Object.assign(api, { kitPool, fitKit });
   // MORE
   return api;
 })();

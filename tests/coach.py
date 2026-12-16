@@ -219,3 +219,10 @@ with sync_playwright() as pw:
     page.fill("#aiNumbers input","17m178k")
     page.click("#aiCalcDamage")
     assert "100.0%" in page.inner_text("#aiShares")
+
+    page.fill("#aiStage","27")
+    page.click("#aiStageForm button:first-of-type")
+    page.click("#aiPanelkit summary")
+    page.click("#aiPanelkit [data-run]")
+    expect(page.locator("#aiPanelkit [data-out]")).to_contain_text("/12")
+    assert not errors,errors
