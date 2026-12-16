@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 16.5</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 17.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -346,7 +346,7 @@ const Lab = (() => {
   function report(r) {
     return `<section class="sheet"><h2>${r.offers.length ? "Промежуточный итог" : r.won ? "Победа" : "Стена пала"} · ${(r.tick / 10).toFixed(1)} с</h2><p>${r.kills} уничтожено · ${r.escaped} прорвалось · ${r.damage} урона</p>
  ${r.spatial ? `<div class="trial"><h3>Траектории</h3><p>Запуски · ${r.events.launches} · Промахи · ${r.events.misses}</p><p>Сквозные попадания · ${r.events.pierces} · Переходы цепи · ${r.events.bounces}</p><p>Урон от горения · ${r.events.burn} (входит в итог)</p></div>` : ""}
- ${c.trial ? `<div class="trial"><h3>${Sim.traits(c.trial).name}</h3><div class="stat">Уклонения <b>${r.events.dodges}</b></div><div class="stat">Удары без урона из-за иммунитета <b>${r.events.immune}</b></div><div class="stat">Контроль отклонён <b>${r.events.denied}</b></div><div class="stat">Дополнительный урон от уязвимости <b>${r.events.bonus}</b></div>${r.events.rages ? `<p>Ярость · ${r.events.rages} раз, отражено ударов · ${r.events.protected}</p>` : ""}</div>` : ""}
+ ${c.fort ? `<a href="#walls">Стена · предотвращено ${r.events.blocked} · восстановлено ${r.events.restored} · остановок ${r.events.pulses}</a>` : ""}${c.trial ? `<div class="trial"><h3>${Sim.traits(c.trial).name}</h3><div class="stat">Уклонения <b>${r.events.dodges}</b></div><div class="stat">Удары без урона из-за иммунитета <b>${r.events.immune}</b></div><div class="stat">Контроль отклонён <b>${r.events.denied}</b></div><div class="stat">Дополнительный урон от уязвимости <b>${r.events.bonus}</b></div>${r.events.rages ? `<p>Ярость · ${r.events.rages} раз, отражено ударов · ${r.events.protected}</p>` : ""}</div>` : ""}
  <div class="scroll"><table><thead><tr><th>Навык</th><th>Урон</th><th>DPS</th><th>Убито</th><th>Контроль</th><th>Отражено</th><th>Атак</th></tr></thead><tbody>${Object.entries(
    r.stats,
  )
@@ -1147,7 +1147,7 @@ const Lab = (() => {
     <p>Стоимость достижения уровня. На нечётных уровнях открываются умения, доступность зависит от материала стены.</p>
     <div class="fields">${num("from", "Уже есть", 0, 33, 0)}${num("to", "Цель", 0, 33, 33)}</div>
     <div id="stones"></div>
-    <details><summary>Материалы и ядра</summary><p>Земля · этап 20. Камень · ур. 10 и 20 000 монет. Сталь · ур. 20 и 50 000. Магия · ур. 30 и 120 000. Для одного умения уровни 2, 3 и 4 стоят 25, 100 и 500 ядер. Всего 625.</p></details>
+    <a href="#walls">Способности и расчёт стены</a><details><summary>Материалы и ядра</summary><p>Земля · этап 20. Камень · ур. 10 и 20 000 монет. Сталь · ур. 20 и 50 000. Магия · ур. 30 и 120 000. Для одного умения уровни 2, 3 и 4 стоят 25, 100 и 500 ядер. Всего 625.</p></details>
     <small><a href="https://www.reddit.com/r/Doodle_Magic/comments/1904we1/comment/kgm3jrk/">Таблица сообщества от 06.01.2024 ↗</a> · версия игры неизвестна. Расчёт ресурсов не меняет параметры боя.</small>
     </section>
     <section class="sheet"><h2>Путь ученика</h2><p>Выберите целевой уровень. Под ним показана стоимость шага в книгах.</p>

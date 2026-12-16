@@ -423,6 +423,65 @@ const Ultimate = (() => {
       };
     },
   ];
+
+  function wallCost(from, to, a, b, l, h) {
+    const range = (arr, x, y) => arr.slice(x, y).reduce((s, n) => s + n, 0);
+    return {
+      stones: range(Planner.stones, from, to),
+      coins: range([20000, 50000, 120000], a, b),
+      cores: range([25, 100, 500], l - 1, h - 1),
+    };
+  }
+  api.wallCost = wallCost;
+  pages.walls = [
+    "Стена",
+    (root, { c, change }) => {
+      const f = c.fort || { shield: 0, reduce: 0, pulse: 0, heal: 0 },
+        mats = ["Земля", "Камень · 10", "Сталь · 20", "Магия · 30"].map(
+          (x, i) => [i, x],
+        );
+      const q = draw(
+        root,
+        "walls",
+        "Защита стены",
+        "Стоимость переходов по таблице игроков. Параметры боя задаются отдельно и не выводятся из материала.",
+        `<div class="labgrid"><section class="sheet"><h2>План развития</h2><form id="costWall"><div class="fields">${num("Уровень", "currentW", 0, 0, 33)}${num("Цель", "targetW", 33, 0, 33)}${select("Материал", "oldW", mats, 0)}${select("Дойти до", "newW", mats, 3)}${num("Умение", "oldC", 1, 1, 4)}${num("Повысить до", "newC", 4, 1, 4)}</div><button>Рассчитать</button><p id="costsW"></p></form><a href="#growth">Этапы открытия умений</a> · ${source("1904we1/comment/kgm3jrk", "06.01.2024")}</section>
+    <section class="sheet"><h2>Эксперимент · ${c.fort ? "включён" : "выключен"}</h2><form id="fort"><div class="fields">${num("Щит на бой, HP", "shield", f.shield, 0, 5000)}${num("Защита после брони, %", "reduce", f.reduce, 0, 90)}${num("Ремонт за волну", "heal", f.heal, 0, 500)}${num("Пауза врагов, шагов", "pulse", f.pulse, 0, 10)}</div>
+    <small>Раз в пять секунд обычные враги на последних 40% пути останавливаются на указанное число шагов по 0,1 с. Щит расходуется после защиты.</small>
+    <button id="weigh">Проверить</button> <button class="btn" id="useFort">Применить</button></form><button id="offFort">Отключить</button><div id="fortResult"></div></section></div>`,
+      );
+      q("costWall").onsubmit = (e) => {
+        e.preventDefault();
+        const a = ["currentW", "targetW", "oldW", "newW", "oldC", "newC"].map(
+            (k) => +q(k).value,
+          ),
+          r = wallCost(...a);
+        q("costsW").textContent =
+          a[0] > a[1] || a[2] > a[3] || a[4] > a[5] || a[1] < a[3] * 10
+            ? "Проверьте уровни и условие материала"
+            : `Рунные камни · ${r.stones} / монеты · ${r.coins} / ядра · ${r.cores}`;
+      };
+      q("costWall").requestSubmit();
+      q("fort").onsubmit = (e) => {
+        e.preventDefault();
+        const fort = Object.fromEntries(
+          Object.keys(f).map((k) => [k, +q(k).value]),
+        );
+        if (e.submitter === q("useFort")) {
+          change({ fort });
+          location.hash = "lab";
+          return;
+        }
+        const r = Sim.run({ ...c, fort });
+        q("fortResult").innerHTML =
+          `<p>Без усилений · ${Planner.score(Planner.evaluate({ ...c, fort: null }, 10))}</p><p>С ними · ${Planner.score(Planner.evaluate({ ...c, fort }, 10))}</p><p>Первый бой · поглощено ${r.events.blocked}, ремонт ${r.events.restored}, остановок ${r.events.pulses}</p>`;
+      };
+      q("offFort").onclick = () => {
+        change({ fort: null });
+        route();
+      };
+    },
+  ];
   // MORE
   return api;
 })();

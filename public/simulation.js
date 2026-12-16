@@ -1,4 +1,4 @@
-// Doodle Lab 16.5 • independent experimental model, 2026-12-16.
+// Doodle Lab 17.0 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -508,6 +508,15 @@ const Sim = (() => {
           return n && n !== integer(obj.level, 1, 40, 13) ? [[i, n]] : [];
         }),
       ),
+      fort:
+        obj.fort && typeof obj.fort === "object"
+          ? {
+              shield: integer(obj.fort.shield, 0, 5000),
+              reduce: integer(obj.fort.reduce, 0, 90),
+              pulse: integer(obj.fort.pulse, 0, 10),
+              heal: integer(obj.fort.heal, 0, 500),
+            }
+          : null,
       trial: integer(obj.trial, 0, monsters.length),
       target: integer(obj.target, -1, 4, -1),
     };
@@ -785,6 +794,9 @@ const Sim = (() => {
       history = [];
     const b = bonuses(c);
     const events = {
+      blocked: 0,
+      restored: 0,
+      pulses: 0,
       launches: 0,
       misses: 0,
       pierces: 0,
@@ -797,7 +809,8 @@ const Sim = (() => {
       denied: 0,
       bonus: 0,
     };
-    let wall = b.hp,
+    let shield = c.fort?.shield || 0,
+      wall = b.hp,
       maxWall = wall,
       tick = 0,
       wave = 0,
@@ -1335,6 +1348,13 @@ const Sim = (() => {
         if (next < count && t % gap === 0) {
           spawn(++next === count && wave % 2 === 0);
         }
+        if (c.fort?.pulse && t % 50 === 49) {
+          for (const m of mobs)
+            if (m.y >= 0.6 && !m.boss && tick >= m.stop) {
+              m.stop = tick + c.fort.pulse;
+              events.pulses++;
+            }
+        }
         if (c.spatial) burn();
         mobs.sort((a, b) => b.y - a.y || a.id - b.id);
         for (const p of skills)
@@ -1350,14 +1370,15 @@ const Sim = (() => {
                 m.speed * (tick < m.rageUntil ? 2 : tick < m.slow ? 0.35 : 1);
             if (m.y >= 1) {
               const oldWall = wall;
-              wall = Math.max(
+              const raw = Math.max(
                 0,
-                wall -
-                  Math.max(
-                    0,
-                    Math.round(m.e.impact * (1 + c.stage * 0.05)) - b.guard,
-                  ),
+                Math.round(m.e.impact * (1 + c.stage * 0.05)) - b.guard,
               );
+              const reduced = Math.round((raw * (c.fort?.reduce || 0)) / 100),
+                absorb = Math.min(shield, raw - reduced);
+              shield -= absorb;
+              events.blocked += reduced + absorb;
+              wall = Math.max(0, wall - (raw - reduced - absorb));
               escaped++;
               wallLoss += oldWall - wall;
               m.hp = 0;
@@ -1371,6 +1392,12 @@ const Sim = (() => {
         timeout = true;
         wall = 0;
         if (capture) frames.at(-1).wall = 0;
+      }
+      if (wall && c.fort?.heal) {
+        const restore = Math.min(maxWall - wall, c.fort.heal);
+        events.restored += restore;
+        wall += restore;
+        if (capture) frames.at(-1).wall = wall;
       }
       if (wall && b.repair) {
         wall = Math.min(maxWall, wall + Math.round((maxWall * b.repair) / 100));

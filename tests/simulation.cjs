@@ -730,3 +730,12 @@ const school = U.roster([
 ]);
 assert.equal(U.pairs(school, true).length, 3);
 assert.equal(U.pairs(school, false).length, 1);
+
+const fortified = Sim.config({
+  stage: 40,
+  attack: 1,
+  fort: { shield: 500, reduce: 10, pulse: 4, heal: 25 },
+});
+assert.deepEqual(Plan.decode(Plan.encode(fortified)), fortified);
+assert(Sim.run(fortified).events.blocked >= 500);
+assert.equal(U.wallCost(0, 33, 0, 3, 1, 4).cores, 625);
