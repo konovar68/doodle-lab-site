@@ -21,3 +21,14 @@ assert.deepEqual(
     [1, null],
   ],
 );
+
+assert.equal(A.hud(rgba, 100, 10), null);
+const obs = [1, 1, 7, 2, 2].map((wave, at) => ({
+  at,
+  hud: { wave, time: at + 34 },
+}));
+assert.deepEqual(A.consensus(obs).marks, [
+  [0, 1],
+  [3, 2],
+]);
+assert.equal(A.consensus(obs).clocks.length, 4);

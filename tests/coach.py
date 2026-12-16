@@ -16,3 +16,7 @@ with sync_playwright() as pw:
     assert "100% → 50%" in page.inner_text("#aiResult")
     assert page.evaluate("document.documentElement.scrollWidth <= 360")
     assert not errors, errors
+
+    page.fill("#aiMark input","8")
+    page.click("#aiMark button:first-of-type")
+    assert "Волна 8" in page.inner_text("#aiResult")

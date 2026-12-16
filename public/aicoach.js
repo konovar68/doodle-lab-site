@@ -220,6 +220,151 @@ const AICoach = (() => {
     };
   }
   Object.assign(api, { show, band, health, stamp });
+  // Digit occupancy sampled from the in-game timer, 1igg4s6 and 1ifzll8.
+  const glyphs = [
+    "079970550055550055900009900009520055590095079950",
+    "005999595599000099000099000099000099000099000099",
+    "297970900059000059000075002920057000590000999999",
+    "599970500075000050005570000575200059900099599950",
+    "000790009290059090090090520090975797000090000090",
+    "999990900000900000955970500059200059900059299950",
+    "079970550022500000959770950055520027550055079970",
+    "999999000059000090000570002900009500005000092000",
+    "279770550055550055075570275272900059550055279772",
+    "079970550055900055550079279729000055550095079950",
+  ];
+  function digit(white, x1, x2, y) {
+    let a = x2,
+      b = 0,
+      c = y + 11,
+      d = 0;
+    for (let i = x1; i < x2; i++)
+      for (let j = y - 9; j < y + 10; j++)
+        if (white(i, j)) {
+          a = Math.min(a, i);
+          b = Math.max(b, i + 1);
+          c = Math.min(c, j);
+          d = Math.max(d, j + 1);
+        }
+    if (d - c < 9 || b - a < 3) return null;
+    if ((b - a) / (d - c) < 0.49) return 1;
+    const scores = glyphs.map(() => 0);
+    for (let i = 0; i < 48; i++) {
+      const x = (k) => a + Math.round((((i % 6) + k) * (b - a)) / 6),
+        row = (k) => c + Math.round(((Math.floor(i / 6) + k) * (d - c)) / 8);
+      let count = 0,
+        n = 0;
+      for (let u = x(0); u < x(1); u++)
+        for (let v = row(0); v < row(1); v++) {
+          n++;
+          count += +white(u, v);
+        }
+      for (let j = 0; j < 10; j++)
+        scores[j] += Math.abs(glyphs[j][i] - (9 * count) / Math.max(1, n));
+    }
+    const min = Math.min(...scores);
+    return min > 136 ? null : scores.indexOf(min);
+  }
+  function hud(p, w, h) {
+    if (h < w || w < 245) return null;
+    const id = (x, y) =>
+        (Math.floor((y * w) / 480) * w + Math.floor((x * w) / 480)) * 4,
+      white = (x, y) => {
+        const i = id(x, y);
+        return p[i] > 173 && p[i + 1] > 173 && p[i + 2] > 173;
+      };
+    let best = 0,
+      y = 0;
+    for (let j = 12; j < Math.min(190, (h * 110) / w); j++) {
+      let score = 0;
+      for (let x = 220; x < 380; x += 4) {
+        const i = id(x, j);
+        if (p[i] > 105 && p[i] - p[i + 1] > 44 && p[i] - p[i + 2] > 36) score++;
+      }
+      for (let x = 299; x < 312; x += 2)
+        for (let k = -6; k <= 6; k += 3) score += +white(x, j + k);
+      if (score > best) {
+        best = score;
+        y = j;
+      }
+    }
+    if (best < 39) return null;
+    const read = (x, z) => digit(white, x, z, y);
+    const l = read(215, 226),
+      r = read(226, 241),
+      wave = l === null || r === null ? null : 10 * l + r;
+    const ds = [
+      [323, 336],
+      [336, 349],
+      [353, 366],
+      [366, 379],
+    ].map((a) => read(...a));
+    const time =
+      ds.includes(null) || ds[2] > 5
+        ? null
+        : ds[0] * 600 + ds[1] * 60 + ds[2] * 10 + ds[3];
+    return {
+      y,
+      wave:
+        read(219, 232) === 2 && read(233, 246) === 0
+          ? 20
+          : wave >= 1 && wave <= 20
+            ? wave
+            : null,
+      time,
+    };
+  }
+  function consensus(samples) {
+    const marks = [],
+      clocks = [];
+    for (let i = 0; i < samples.length - 1; i++) {
+      const { hud: h, at } = samples[i],
+        other = samples[i + 1].hud;
+      if (!h || !other) continue;
+      if (h.wave && h.wave === other.wave && h.wave > (marks.at(-1)?.[1] || 0))
+        marks.push([at, h.wave]);
+      if (
+        h.time !== null &&
+        other.time !== null &&
+        other.time >= h.time &&
+        other.time - h.time <= (samples[i + 1].at - at) * 4 + 2 &&
+        (!clocks.length ||
+          (h.time >= clocks.at(-1)[1] &&
+            h.time - clocks.at(-1)[1] < (at - clocks.at(-1)[0]) * 4 + 3))
+      )
+        clocks.push([at, h.time]);
+    }
+    return { marks, clocks };
+  }
+  stages.push({
+    frame({ w, h }, s, p) {
+      s.hud = hud(p, w, h);
+    },
+    finish(r) {
+      Object.assign(r, consensus(r.samples));
+    },
+    render(r) {
+      const { $, marks, clocks } = r;
+      $("Result").insertAdjacentHTML(
+        "beforeend",
+        `<section class="sheet"><h2>Волны и таймер</h2><p>${clocks.length ? stamp(clocks[0][1]) + " → " + stamp(clocks.at(-1)[1]) : "Таймер не распознан"}</p><p>Оценка по панели боя, проверьте номера волн.</p><div>${marks.map(([at, num]) => `<button data-seek="${at}">${stamp(at)} · Волна ${num}</button>`).join("")}</div><form id="aiMark"><label>Волна на текущем кадре<input type="number" min="1" max="99" required></label><button>Отметить</button><button type="button" id="aiClear">Сбросить волны</button></form></section>`,
+      );
+      $("Clear").onclick = () => {
+        r.marks = [];
+        r.render();
+      };
+      $("Mark").onsubmit = (e) => {
+        e.preventDefault();
+        const at = r.v.currentTime;
+        r.marks = marks
+          .filter((m) => Math.abs(m[0] - at) > 0.25)
+          .concat([[at, +e.target.elements[0].value]])
+          .sort((a, b) => a[0] - b[0]);
+        r.render();
+      };
+    },
+  });
+  Object.assign(api, { hud, consensus });
   // MORE
   return api;
 })();
