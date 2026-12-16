@@ -179,3 +179,29 @@ assert.deepEqual(A.sceneText("Обычный режим\nПоражение"), {
 });
 assert.equal(A.sceneText("Victory Defeat").outcome, 0);
 assert.equal(A.sceneText("Stage 10").mode, 0);
+
+{
+  const pixels = Array.from({ length: 144 }, (_, i) => (i * 13) % 256);
+  for (let foe = 0; foe <= 19; foe++) {
+    const net = A.train([{ foe, side: 24, pixels }]);
+    assert.equal(A.matchPatch(A.features(pixels), net).foe, foe);
+    assert.equal(
+      A.matchPatch(A.features(pixels), [
+        ...net,
+        ...A.train([{ foe: foe ? 0 : 1, side: 24, pixels }]),
+      ]),
+      null,
+    );
+  }
+  assert.deepEqual(A.train([{}, null, { foe: 20, pixels, side: 20 }]), []);
+  assert.equal(A.features(Array(144).fill(60)), null);
+  const gray = new Uint8Array(240 * 400);
+  for (let y = 0; y < 24; y++)
+    for (let x = 0; x < 24; x++)
+      gray[(100 + y) * 240 + 80 + x] = pixels[(y >> 1) * 12 + (x >> 1)];
+  assert.ok(
+    A.detect(gray, 400, A.train([{ foe: 19, side: 24, pixels }])).some(
+      (o) => o.foe === 19,
+    ),
+  );
+}
