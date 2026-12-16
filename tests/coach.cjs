@@ -589,3 +589,16 @@ assert.equal(A.matchup(6, 15), "Слабость");
   );
   assert.equal(A.videoShares(build, [{ skill: 10, n: 20 }]).length, 0);
 }
+
+{
+  const build = Sim.config({ hm: true, stage: 15, skills: [3, 1, 6, 19] });
+  const post = { victory: true, id: 22, build };
+  const similar = A.similarWins(
+    build,
+    [],
+    [post, { ...post, id: 23, victory: false }],
+  );
+  assert.equal(similar[0].similarity, 100);
+  assert.equal(similar.length, 3);
+  assert.equal(A.similarWins({ ...build, hm: false }, [], [post]).length, 0);
+}

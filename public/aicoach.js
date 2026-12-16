@@ -2139,7 +2139,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 68.0 · " + title,
+      "Doodle AI Coach 69.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2232,6 +2232,7 @@ const AICoach = (() => {
         ) {
           history(env);
           env.updateLearning?.();
+          env.refreshWins?.();
         } else env.info("Не удалось изменить историю.");
       };
       row.ontoggle = () => {
@@ -2260,7 +2261,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 68.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 69.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2276,7 +2277,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-68.0.txt",
+            "Doodle-Coach-69.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -2318,6 +2319,7 @@ const AICoach = (() => {
           if (ok) {
             history(r);
             r.updateLearning?.();
+            r.refreshWins?.();
             if (training)
               $("Saved").textContent = "Сохранено для локального обучения.";
           }
@@ -3281,6 +3283,7 @@ const AICoach = (() => {
       drop: rows[0]?.drop ?? null,
       len: Math.round(r.len),
       skills: d.config.skills,
+      attack: Sim.bonuses(d.config).attack,
       path: d.path,
       risks: risks.flatMap((v, i) => (v ? [i] : [])),
       demo: !!r.demo,
@@ -5595,5 +5598,142 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { calibrate, videoShares, checkBias });
+
+  function similarWins(c, history, posts, samples = Sim.samples) {
+    const rows = [],
+      known = new Set(),
+      attack = Sim.bonuses(c).attack;
+    const add = (b, origin, href, atk) => {
+      if (b.hm !== c.hm || !b.stage || !b.skills.length) return;
+      const skills = [...new Set(b.skills)];
+      const missing = skills.filter((i) => !c.skills.includes(i));
+      const common = skills.length - missing.length;
+      const overlap = common / (c.skills.length + missing.length);
+      const power = Number.isFinite(atk)
+        ? Math.min(atk, attack) / Math.max(1, atk, attack)
+        : null;
+      const distance = Math.abs(c.stage - b.stage);
+      const key =
+        b.stage + "|" + skills.slice().sort().join(".") + "|" + origin;
+      if (known.has(key)) return;
+      known.add(key);
+      rows.push({
+        skills,
+        missing,
+        common,
+        stage: b.stage,
+        origin,
+        href,
+        power,
+        atk,
+        similarity:
+          100 * (0.45 / (1 + distance) + 0.4 * overlap + 0.15 * (power ?? 0)),
+      });
+    };
+    for (const entry of Array.isArray(history) ? history : []) {
+      const x = entry?.data;
+      if (validRecord(x) && !x.demo && x.result === 1)
+        add(x, "Моя победа", null, x.attack);
+    }
+    for (const p of posts)
+      if (p?.victory && p.build && Number.isSafeInteger(p.id) && p.id > 0)
+        add(
+          p.build,
+          "Сообщество · №" + p.id,
+          "https://github.com/konovar68/doodle-lab-site/issues/" + p.id,
+          Sim.bonuses(p.build).attack,
+        );
+    for (const s of samples)
+      add(
+        { ...s, hm: true },
+        "Запись ХМ · " + s.date,
+        "https://www.reddit.com/r/Doodle_Magic/comments/" + s.post + "/",
+        null,
+      );
+    return rows.sort((a, b) => b.similarity - a.similarity);
+  }
+  stages.push({
+    render(r) {
+      const { $, esc } = r;
+      if (!$("Community")) return;
+      const c = coachBuild(r),
+        wrap = $("Community");
+      wrap.insertAdjacentHTML(
+        "beforeend",
+        `<h3>Похожие победы</h3><p>Один режим. Сходство по близости этапа (45), общим навыкам (40) и атаке (15, если известна). Максимум 100 баллов. Исход указан игроком.</p>
+    <label><input id="aiSame" type="checkbox"> Только этот этап</label>
+    ${offline() ? "" : '<button id="aiPublic">Загрузить открытые отчёты</button><small id="aiPublicState" role="status">Запрос к GitHub без отправки вашего профиля</small>'}
+    <div id="aiMatches"></div>`,
+      );
+      const show = () => {
+        if (!wrap.isConnected) return;
+        const rows = similarWins(
+          c,
+          r.read("coachHistory", []),
+          r.publicWins || [],
+        )
+          .filter((x) => !$("Same").checked || x.stage === c.stage)
+          .slice(0, 6);
+        $("Matches").innerHTML =
+          rows
+            .map(
+              (
+                x,
+                i,
+              ) => `<article class="aiMatch"><b>Этап ${x.stage} · сходство ${Math.round(x.similarity)}/100</b>
+      <p>${x.href ? `<a href="${x.href}" rel="noreferrer" target="_blank">${esc(x.origin)} ↗</a>` : x.origin} · ${x.power == null ? "Атака неизвестна" : "Атака " + x.atk}</p>
+      <p>${x.skills.map(spell).join(" + ")}<br>Общих навыков · ${x.common}. ${x.missing.length ? "Отличаются · " + x.missing.map(spell).join(", ") : ""}</p>
+      ${x.skills.length > c.slots ? "Не хватает слотов по текущим правилам." : `<button data-win="${i}">Сравнить на моём этапе</button><div role="status"></div>`}</article>`,
+            )
+            .join("") || "<p>Подходящих побед пока нет.</p>";
+        $("Matches").onclick = (e) => {
+          if (e.target.dataset.win == null) return;
+          const x = rows[+e.target.dataset.win],
+            next = Sim.config({ ...c, skills: x.skills });
+          const owned = r.read("allowed", null);
+          const unknown = Array.isArray(owned)
+            ? x.skills.filter((id) => !owned.includes(id))
+            : [];
+          e.target.nextElementSibling.innerHTML = `<p>С вашей экипировкой, этап ${c.stage}. Сейчас · ${score(Planner.evaluate(c, 12))}. С набором из отчёта · ${score(Planner.evaluate(next, 12))}.</p>${unknown.length ? "Нет в списке доступных · " + unknown.map(spell).join(", ") : `<a href="#hero/${Planner.encode(next)}">Посмотреть вариант</a>`}`;
+        };
+      };
+      r.refreshWins = show;
+      $("Same").onchange = show;
+      show();
+      const load = $("Public");
+      if (load)
+        load.onclick = async () => {
+          load.disabled = true;
+          const status = $("PublicState");
+          status.textContent = "Загружаю отчёты…";
+          try {
+            const res = await fetch(
+              "https://api.github.com/repos/konovar68/doodle-lab-site/issues?state=all&per_page=100&page=1",
+              {
+                signal: r.signal,
+                credentials: "omit",
+                referrerPolicy: "no-referrer",
+              },
+            );
+            if (!res.ok) throw Error();
+            const posts = (await res.json())
+              .map(Journey.readPost)
+              .filter((x) => x?.victory);
+            if (!wrap.isConnected) return;
+            r.publicWins = posts;
+            show();
+            status.textContent =
+              "Отмеченных побед среди последних 100 обсуждений · " +
+              posts.length;
+          } catch {
+            status.textContent =
+              "GitHub недоступен. Сохранённые победы остаются доступны.";
+          } finally {
+            load.disabled = false;
+          }
+        };
+    },
+  });
+  Object.assign(api, { similarWins });
   return api;
 })();
