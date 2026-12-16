@@ -25,3 +25,15 @@ with sync_playwright() as pw:
     page.select_option("#aiCards select","1.2")
     page.click("#aiCards [data-ok]")
     assert "Взрыв плазмы" in page.inner_text("#aiCards")
+
+    page.click("#aiEditor summary")
+    page.wait_for_function("document.querySelector('#aiPlayer').readyState>=2 && !document.querySelector('#aiPlayer').seeking")
+    page.click("#aiSnap")
+    page.select_option("#aiClass","8")
+    page.click("#aiBox")
+    page.click("#aiSave")
+    page.click("#aiExport")
+    import json
+    labels=json.loads(page.input_value("#aiData textarea"))
+    assert labels["boxes"][0]["foe"]==8 and "hp-drop" not in str(labels)
+    assert not errors,errors

@@ -37,3 +37,14 @@ assert.equal(A.pick([2, 58, 18]), 1);
 assert.equal(A.pick([53, 58, 49]), -1);
 assert.equal(A.identify("Plasma\nBlast"), "1.2");
 assert.equal(A.identify("???"), "");
+
+assert.deepEqual(A.region(-2, 230, 30, 100, 200, 0.1236, 3), {
+  at: 0.124,
+  x: 0,
+  y: 170,
+  side: 30,
+  w: 100,
+  h: 200,
+  foe: 3,
+});
+assert.equal(A.region(2, 2, 7, 30, 30, 0, 99), null);

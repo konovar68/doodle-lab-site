@@ -609,6 +609,148 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { panels, pick, identify });
+  function region(x, y, size, w, h, at, foe) {
+    const side = Math.round(Math.min(w, h, size));
+    if (
+      !Number.isFinite(at) ||
+      at < 0 ||
+      !Number.isInteger(foe) ||
+      foe < 0 ||
+      foe > Sim.monsters.length ||
+      ![x, y, w, h, side].every(Number.isFinite) ||
+      side < 4
+    )
+      return null;
+    return {
+      at: +at.toFixed(3),
+      x: Math.min(w - side, Math.max(0, Math.round(x - side / 2))),
+      y: Math.min(h - side, Math.max(0, Math.round(y - side / 2))),
+      side,
+      w,
+      h,
+      foe,
+    };
+  }
+  function transfer(wrap, title, data, file) {
+    const text = document.createElement("textarea");
+    text.readOnly = true;
+    text.value = data;
+    text.setAttribute("translate", "no");
+    text.setAttribute("aria-label", title);
+    text.onclick = () => text.select();
+    wrap.replaceChildren(text);
+    if (!offline()) {
+      const link = document.createElement("a");
+      link.download = file;
+      link.textContent = title;
+      link.href = "data:text/plain;charset=utf-8," + encodeURIComponent(data);
+      wrap.prepend(link);
+    }
+  }
+  function drawNotes({ $, notes }) {
+    $("Notes").innerHTML = notes
+      .map(
+        (n, i) =>
+          `<div><button data-frame="${n.at}">${stamp(n.at)} · ${Sim.monsters[n.foe - 1]?.[0] || "Фон"}</button><button data-undo="${i}" aria-label="Удалить отметку">×</button></div>`,
+      )
+      .join("");
+    $("Data").replaceChildren();
+  }
+  stages.push({
+    setup(env) {
+      const { $, v } = env;
+      env.notes = [];
+      $("Editor").innerHTML =
+        `<details><summary>Разметить моба на кадре</summary><p>Снимите кадр, выберите размер рамки и коснитесь центра цели. Метки хранятся до замены записи или закрытия страницы.</p><button id="aiSnap">Снять кадр</button><div class="fields"><label>Класс<select id="aiClass"><option value="0">Фон</option>${Sim.monsters.map((m, i) => `<option value="${i + 1}">${m[0]}</option>`).join("")}</select></label><label>Размер рамки, % ширины<input id="aiSize" type="range" min="4" max="35" value="13"></label></div><canvas id="aiBox" style="max-height:none;display:none;cursor:crosshair"></canvas><button id="aiSave" disabled>Сохранить отметку</button><div id="aiNotes"></div><button id="aiExport">Разметка JSON</button><div id="aiData"></div></details>`;
+      const box = $("Box"),
+        ctx = box.getContext("2d"),
+        still = document.createElement("canvas");
+      let at, x, y, n;
+      function draw() {
+        const { width: w, height: h } = box;
+        if (at === undefined) return;
+        n = region(
+          x,
+          y,
+          (w * +$("Size").value) / 100,
+          w,
+          h,
+          at,
+          +$("Class").value,
+        );
+        ctx.drawImage(still, 0, 0);
+        if (!n) return;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#00ffad";
+        ctx.strokeRect(n.x, n.y, n.side, n.side);
+        $("Save").disabled = false;
+      }
+      env.clearNote = () => {
+        at = undefined;
+        n = null;
+        box.style.display = "none";
+        $("Save").disabled = true;
+      };
+      $("Snap").onclick = () => {
+        if (!v.controls || v.readyState < 2 || v.seeking)
+          return env.info("Дождитесь загрузки кадра.");
+        v.pause();
+        at = v.currentTime;
+        box.style.display = "block";
+        box.width = still.width = 480;
+        box.height = still.height = Math.min(
+          1280,
+          Math.round((480 * v.videoHeight) / v.videoWidth),
+        );
+        still.getContext("2d").drawImage(v, 0, 0, box.width, box.height);
+        x = box.width / 2;
+        y = box.height / 2;
+        draw();
+      };
+      box.onclick = (e) => {
+        const b = box.getBoundingClientRect();
+        x = ((e.clientX - b.left) * box.width) / b.width;
+        y = ((e.clientY - b.top) * box.height) / b.height;
+        draw();
+      };
+      $("Size").oninput = $("Class").onchange = draw;
+      $("Save").onclick = () => {
+        if (!n || env.notes.length >= 200)
+          return env.info("До 200 отметок за раз.");
+        env.notes.push(n);
+        drawNotes(env);
+        $("Save").disabled = true;
+      };
+      $("Notes").onclick = (e) => {
+        if (e.target.dataset.undo !== undefined) {
+          env.notes.splice(+e.target.dataset.undo, 1);
+          drawNotes(env);
+        } else if (v.controls && e.target.dataset.frame)
+          v.currentTime = +e.target.dataset.frame;
+      };
+      $("Export").onclick = () =>
+        transfer(
+          $("Data"),
+          "Скачать разметку",
+          JSON.stringify(
+            {
+              format: "doodle-box-1",
+              classes: ["background", ...Sim.monsters.map((m) => m[1])],
+              boxes: env.notes,
+            },
+            null,
+            2,
+          ),
+          "doodle-boxes.json",
+        );
+    },
+    reset(env) {
+      env.notes.length = 0;
+      env.clearNote();
+      drawNotes(env);
+    },
+  });
+  Object.assign(api, { region });
   // MORE
   return api;
 })();
