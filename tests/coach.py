@@ -127,3 +127,7 @@ with sync_playwright() as pw:
     assert page.input_value("#aiStage")=="57"
     assert page.evaluate("Lab.context().c.stage===10")
     assert not errors,errors
+
+    page.select_option("#aiMode","2")
+    assert page.input_value("#aiMode")=="2"
+    assert page.input_value("#aiStage")=="57"

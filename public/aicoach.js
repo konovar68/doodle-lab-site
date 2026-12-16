@@ -915,7 +915,7 @@ const AICoach = (() => {
   Object.assign(api, { stageNumber, stageVote, stageBadge, stageOf });
   async function scanCards(r) {
     const { $, v, w, h, ctx, signal, offers } = r;
-    if (!offers.length && !r.badges.length) return;
+    if (!offers.length && !r.badges.length && !r.scenes.length) return;
     let worker;
     try {
       if ($("OCR")?.checked) {
@@ -926,6 +926,7 @@ const AICoach = (() => {
           if (signal.aborted) return;
           await worker.setParameters({ tessedit_pageseg_mode: "6" });
           await readStage(r, worker);
+          await readScenes(r, worker);
         } catch {
           r.ocrFailed = true;
         }
@@ -999,14 +1000,29 @@ const AICoach = (() => {
       $("Options").innerHTML =
         offline() && !bundledOCR()
           ? "<small>Этап и карты можно распознать на сайте. Здесь доступен ручной ввод.</small>"
-          : `<label><input id="aiOCR" type="checkbox" checked> Распознать этап и карты на устройстве ${bundledOCR() ? "" : "(первая загрузка около 12 МБ)"}</label>`;
+          : `<label><input id="aiOCR" type="checkbox" checked> Распознать этап, режим, итог и карты на устройстве ${bundledOCR() ? "" : "(первая загрузка около 12 МБ)"}</label>`;
     },
     init(r) {
       r.offers = [];
       r.badges = [];
+      r.scenes = [];
     },
     frame(r, s, p) {
       const { w, h, offers } = r;
+      if (
+        h >= w &&
+        r.$("OCR")?.checked &&
+        (s.at === r.start ||
+          s.at >= r.start + r.len - Math.max(4, r.len / 100)) &&
+        (!r.scenes.length || s.at - r.scenes.at(-1).at >= 1)
+      ) {
+        const image = document.createElement("canvas");
+        image.width = w;
+        image.height = Math.round(h * 0.46);
+        image.getContext("2d").drawImage(r.canvas, 0, 0);
+        r.scenes.push({ at: s.at, image });
+        if (r.scenes.length > 4) r.scenes.splice(1, 1);
+      }
       if (
         h >= w &&
         w >= 245 &&
@@ -1567,7 +1583,12 @@ const AICoach = (() => {
     const observed = [
       ...new Set(chosen.map((o) => parseInt(o.key.replace(/^s/, ""), 10))),
     ];
-    const hm = c.hm || observed.some((i) => i > 15);
+    const hardCards = observed.some((i) => i > 15);
+    if (c.normalOnly && hardCards)
+      problems.push(
+        "Карты ХМ в обычном режиме. Проверьте режим и выбор навыков.",
+      );
+    const hm = c.hm || (!c.normalOnly && hardCards);
     const config = Sim.config({
       ...c,
       hm,
@@ -1610,7 +1631,12 @@ const AICoach = (() => {
   function diagnosis(r) {
     const stage = stageOf(r);
     const { config, path, problems, observed } = confirmed(
-      stage && stage <= 100 ? { ...r.c, stage } : r.c,
+      {
+        ...r.c,
+        ...(stage && stage <= 100 ? { stage } : {}),
+        hm: r.mode ? r.mode === 2 : r.c.hm,
+        normalOnly: r.mode === 1,
+      },
       r.offers,
     );
     if (stage > 100)
@@ -1735,6 +1761,14 @@ const AICoach = (() => {
         `<section class="sheet" id="aiReview"><h2>Разбор потерь</h2><form id="aiStageForm"></form><div class="fields"><label>Исход боя<select id="aiOutcome">${options(outcome, r.outcome)}</select></label><label>Что происходило<select id="aiScenario">${options(scenarios, r.scenario)}</select></label></div><label>Подтверждённый противник<select id="aiFoe">${options(["Не определён", ...Sim.monsters.map((m) => m[0])], r.foe)}</select></label><p>${d.observed.length ? "По подтверждённым картам" : "Из профиля"} · ${d.config.skills.map(spell).join(" · ")}</p><h3>Наблюдения</h3>${lines(d.findings)}${d.peak ? `<button data-seek="${Math.max(r.start, d.peak.at - 2)}">Перед спадом HP</button>` : ""}${d.problems.length ? "<h3>Проверьте порядок</h3>" + lines(d.problems) : ""}<h3>Что проверить</h3>${lines(d.tips)}<small>Причину нельзя установить по одной шкале HP. Выводы зависят от ваших отметок и данных справочника.</small></section>`,
       );
       showStage(r);
+      $("StageForm").insertAdjacentHTML(
+        "afterend",
+        `<label>Режим<select id="aiMode">${options(["Авто · " + (d.config.hm ? "ХМ" : "Обычный"), "Обычный", "ХМ"], r.mode)}</select></label><p>${sceneInfo(r)}</p>`,
+      );
+      $("Mode").onchange = (e) => {
+        r.mode = +e.target.value;
+        r.render();
+      };
       for (const id of ["Outcome", "Scenario", "Foe"])
         $(id).onchange = (e) => {
           r[id.toLowerCase()] = +e.target.value;
@@ -1789,7 +1823,7 @@ const AICoach = (() => {
     render(r) {
       const { $, diagnosis: d } = r;
       const key = JSON.stringify([
-        d.config.stage,
+        d.config,
         d.config.skills,
         d.path,
         d.problems,
@@ -1864,12 +1898,13 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 40.1 · " + title,
+      "Doodle AI Coach 41.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
         " · " +
         scenarios[d.scenario],
+      (d.config.hm ? "ХМ" : "Обычный режим") + " · " + sceneInfo(r),
       "Замеры HP · " + s.clean.length + " / " + r.samples.length,
       "Подтверждено карт · " + count + " / " + offers.length,
       (d.observed.length ? "Навыки по картам" : "Навыки из профиля") +
@@ -1946,7 +1981,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 40.1</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 41.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button><button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       $("Jump").onclick = (e) => {
         const target = e.target.dataset.go;
@@ -1966,7 +2001,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-40.1.txt",
+            "Doodle-Coach-41.0.txt",
           );
         $("Keep").onclick = () => {
           const entries = history(r).filter((t) => t.body !== result.body);
@@ -1990,6 +2025,85 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { personal, measurements, quality });
+
+  function sceneText(raw) {
+    const t = raw.toLowerCase().replace(/[^a-zа-яё0-9]+/g, " ");
+    const pair = (a, b) => (a === b ? 0 : a ? 1 : 2);
+    return {
+      mode: pair(
+        /normal (mode|stage)|обычн(ый|ого) режим/.test(t),
+        /hard ?(mode|stage)|сложн(ый|ого) режим|(?:^| )(хм|hm)(?: |$)/.test(t),
+      ),
+      outcome: pair(
+        /(?:^| )(v[i1l]ct[o0]ry|победа|you win)(?: |$)/.test(t),
+        /(?:^| )(defeat|поражение|you lose)(?: |$)/.test(t),
+      ),
+    };
+  }
+  async function readScenes(r, worker) {
+    const hits = [];
+    await worker.setParameters({ tessedit_pageseg_mode: "11" });
+    for (const { at, image } of r.scenes) {
+      if (r.signal.aborted) return;
+      const scan = async (image) =>
+        sceneText(
+          (await localOCR(worker.recognize(image), r.signal)).data.text,
+        );
+      const hit = await scan(image);
+      if (!hit.outcome) {
+        const mask = document.createElement("canvas");
+        mask.width = image.width;
+        mask.height = Math.round(image.height * 0.36);
+        const ctx = mask.getContext("2d");
+        ctx.drawImage(image, 0, -Math.round(image.height * 0.25));
+        const pixels = ctx.getImageData(0, 0, mask.width, mask.height),
+          p = pixels.data;
+        let ink = 0;
+        for (let i = 0; i < p.length; i += 4) {
+          const gold =
+            p[i] > 215 &&
+            p[i + 1] > 165 &&
+            p[i + 2] < 195 &&
+            p[i] - p[i + 2] > 45;
+          if (gold) ink++;
+          p[i] = p[i + 1] = p[i + 2] = gold ? 0 : 255;
+        }
+        if (ink > p.length * 0.004 && ink < p.length * 0.05) {
+          ctx.putImageData(pixels, 0, 0);
+          hit.outcome = (await scan(mask)).outcome;
+        }
+      }
+      hits.push({ ...hit, at });
+    }
+    await worker.setParameters({ tessedit_pageseg_mode: "6" });
+    r.scenes = [];
+    for (const k of ["mode", "outcome"]) {
+      const matches = hits.filter((x) => x[k]);
+      if (new Set(matches.map((x) => x[k])).size === 1) {
+        r[k] = matches[0][k];
+        r[k + "Evidence"] = matches[0];
+      }
+    }
+  }
+  function sceneInfo(r) {
+    return ["mode", "outcome"]
+      .map((k) => {
+        const hit = r[k + "Evidence"];
+        return (
+          (k === "mode" ? "Режим" : "Итог") +
+          " · " +
+          (hit && hit[k] === r[k]
+            ? "с видео " + stamp(hit.at)
+            : r[k]
+              ? "указан вручную"
+              : k === "mode"
+                ? "по профилю и картам"
+                : "не распознан")
+        );
+      })
+      .join(". ");
+  }
+  Object.assign(api, { sceneText });
   // MORE
   return api;
 })();

@@ -171,3 +171,11 @@ assert.equal(
   27,
 );
 assert.equal(mock.c.stage, Sim.config().stage);
+
+assert.deepEqual(A.sceneText("Hard Mode • Victory"), { mode: 2, outcome: 1 });
+assert.deepEqual(A.sceneText("Обычный режим\nПоражение"), {
+  mode: 1,
+  outcome: 2,
+});
+assert.equal(A.sceneText("Victory Defeat").outcome, 0);
+assert.equal(A.sceneText("Stage 10").mode, 0);
