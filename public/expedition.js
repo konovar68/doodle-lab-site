@@ -1781,9 +1781,16 @@ const Expedition = (() => {
   ];
 
   // Sample an explicitly marked horizontal HP strip, comparing against the filled color.
-  function stripHealth(rgba, ref, tol) {
-    let filled = 0;
-    for (let i = 0; i < rgba.length; i += 4)
+  // Estimate the right edge, so text over the middle of the bar does not count as lost HP.
+  function stripHealth(rgba, ref, tol, width = rgba.length / 4) {
+    const green = ref[1] > ref[0] + 15 && ref[1] > ref[2] + 6;
+    const filled = new Uint8Array(width);
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (
+        green &&
+        (rgba[i + 1] < rgba[i] + 12 || rgba[i + 1] < rgba[i + 2] + 4)
+      )
+        continue;
       if (
         Math.hypot(
           rgba[i] - ref[0],
@@ -1791,8 +1798,25 @@ const Expedition = (() => {
           rgba[i + 2] - ref[2],
         ) <= tol
       )
-        filled++;
-    return Math.round((400 * filled) / rgba.length);
+        filled[(i / 4) % width] = 1;
+    }
+    const size = Math.max(1, Math.round(width * 0.015));
+    let streak = 0,
+      end = 0,
+      count = 0,
+      first = width;
+    for (let i = 0; i < width; i++) {
+      streak = filled[i] ? streak + 1 : 0;
+      count += filled[i];
+      if (streak >= size) {
+        end = i + 1;
+        first = Math.min(first, end - size);
+      }
+    }
+    // A missing strip could be defeat, a scene cut or an overlay. Do not assign zero HP.
+    return end && first <= width * 0.15 && count >= end * 0.45
+      ? Math.round((end * 100) / width)
+      : null;
   }
   function losses(points, marks) {
     const rows = [];
@@ -1811,11 +1835,14 @@ const Expedition = (() => {
 
   // Reject isolated one-frame occlusions that recover immediately.
   function filmSummary(points, marks) {
+    const gaps = points.filter((p) => p[1] === null).length;
+    const step = points.length > 1 ? points[1][0] - points[0][0] : 0;
+    points = points.filter((p) => p[1] !== null);
     const noisy = new Set();
     for (let i = 1; i < points.length - 1; i++) {
       const l = points[i - 1][1],
         r = points[i + 1][1];
-      if (Math.abs(l - r) < 4 && points[i][1] < Math.min(l, r) - 12)
+      if (Math.abs(l - r) < 2 && points[i][1] <= Math.min(l, r) - 3)
         noisy.add(i);
     }
     const clean = points.filter((_, i) => !noisy.has(i)),
@@ -1828,7 +1855,9 @@ const Expedition = (() => {
       rows,
       peak,
       noise: noisy.size,
-      step: points.length > 1 ? points[1][0] - points[0][0] : 0,
+      step,
+      gaps,
+      clean,
     };
   }
   async function filmTrial(c, foe, event, allowed, check) {
@@ -1920,12 +1949,13 @@ const Expedition = (() => {
     <video id="screen" controls playsinline muted style="width:100%;max-height:46vh"></video>
     <p>Поставьте на паузу в начале боя. Нажмите кнопку и отметьте на кадре сначала левый край внутри заливки, затем правую границу всей шкалы.</p>
     <button id="still">Выбрать кадр</button> <button id="readStill">Распознать текст кадра</button>
+    <button id="untilHere">Конец боя на этом кадре</button> <button id="untilEnd">До конца файла</button><p id="cutNote"></p>
     <canvas id="sampleHP" hidden style="width:100%;cursor:crosshair"></canvas><p id="filmState" role="status"></p><textarea id="stillText" hidden rows="4" aria-label="Текст кадра"></textarea>
     </section><section class="sheet">
     <h2>Потери стены</h2><label>Допуск цвета<input id="colorTol" type="range" min="15" max="160" value="70"></label>
     <label>Номер волны<input id="waveNum" type="number" value="1" min="1" max="20"></label>
     <button id="markWave">Отметить начало на видео</button> <button id="clearWave">Сбросить метки</button><div id="marks"></div>
-    <p>До 180 замеров от выбранного кадра до конца. Без меток показываем только время. Проверьте скачки на записи.</p>
+    <p>До 180 замеров. Укажите конец боя перед итоговым экраном. Если шкала исчезла, не считаем это нулевым HP. Без меток показываем только время. Проверьте скачки на записи.</p>
     <button class="btn" id="analyseVideo">Найти потери</button><button id="cancelVideo">Остановить</button>
     <div id="filmResults"></div>
     <div id="filmAdvice" hidden><h3>Как сократить потери</h3>
@@ -1944,6 +1974,7 @@ const Expedition = (() => {
       let file = "",
         a,
         b,
+        end = 0,
         start = 0,
         job = 0,
         marks = [];
@@ -2034,7 +2065,22 @@ const Expedition = (() => {
           .join(" · ");
         q("filmResults").replaceChildren();
       }
+      q("untilHere").onclick = () => {
+        if (!ready()) return;
+        stop();
+        resetAdvice();
+        end = v.currentTime;
+        q("cutNote").textContent = "Конец · " + end.toFixed(1) + " с";
+      };
+      q("untilEnd").onclick = () => {
+        stop();
+        resetAdvice();
+        end = 0;
+        q("cutNote").textContent = "";
+      };
       q("movie").onchange = (e) => {
+        end = 0;
+        q("cutNote").textContent = "";
         release();
         q("filmFoe").value = q("filmEvent").value = "0";
         q("stillText").value = "";
@@ -2064,6 +2110,7 @@ const Expedition = (() => {
         canvas.height = Math.round(v.videoHeight * scale);
         canvas.hidden = false;
         ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+        resetAdvice();
         a = b = null;
         start = v.currentTime;
         state.textContent = "Отметьте левый край шкалы.";
@@ -2144,13 +2191,14 @@ const Expedition = (() => {
         });
       }
       q("analyseVideo").onclick = async () => {
-        if (!ready() || !a || !b || b - a.x < 10 || v.duration - start < 0.2) {
+        const duration = (end || v.duration) - start;
+        if (!ready() || !a || !b || b - a.x < 10 || duration < 0.2) {
           state.textContent = "Выберите кадр и отметьте шкалу.";
           return;
         }
         stop();
         const id = job,
-          n = Math.min(179, Math.ceil((v.duration - start) * 2)),
+          n = Math.min(179, Math.ceil(duration * 2)),
           points = [],
           tol = +q("colorTol").value;
         resetAdvice();
@@ -2163,24 +2211,33 @@ const Expedition = (() => {
         canvas.style.pointerEvents = "none";
         try {
           for (let i = 0; i <= n; i++) {
-            const t = start + ((v.duration - start - 0.05) * i) / n;
+            const t = start + ((duration - 0.05) * i) / n;
             await seek(t);
             if (id !== job) return;
             dc.drawImage(v, 0, 0, canvas.width, canvas.height);
             points.push([
               t,
               stripHealth(
-                dc.getImageData(a.x, a.y, b - a.x, 1).data,
+                dc.getImageData(a.x, a.y - 1, b - a.x, 3).data,
                 a.ref,
                 tol,
+                b - a.x,
               ),
             ]);
             state.textContent = `${i + 1} / ${n + 1}`;
           }
-          const { rows, peak, noise, step } = filmSummary(points, marks);
+          const { rows, peak, noise, step, gaps, clean } = filmSummary(
+            points,
+            marks,
+          );
+          if (clean.length < 2) {
+            state.textContent =
+              "Шкала не найдена. Проверьте границы и цвет заливки.";
+            return;
+          }
           state.textContent = "Замеров · " + points.length;
           q("filmResults").innerHTML =
-            `<p>Заполнение · ${points[0][1]}% → ${points.at(-1)[1]}%</p>` +
+            `<p>Заполнение · ${clean[0][1]}% → ${clean.at(-1)[1]}% · нет шкалы на кадрах ${gaps}</p>` +
             (rows
               .slice(0, 10)
               .map(
@@ -2198,8 +2255,8 @@ const Expedition = (() => {
           ${peak ? `<p>Самый резкий спад · ${clock(Math.floor(rows[0].at))}, −${rows[0].drop} п. п. ${peak[0] ? "Больше всего потерь на волне " + peak[0] + " · " + peak[1] + " п. п." : "Для разбивки по волнам добавьте метки."}</p>` : ""}`,
           );
           v.currentTime = rows[0]?.at ?? start;
+          q("filmAdvice").hidden = false;
           if (rows.length) {
-            q("filmAdvice").hidden = false;
             autoReview();
           }
         } catch {

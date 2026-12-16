@@ -288,6 +288,16 @@ const Locale = (() => {
     "Иммунитеты в модели": "Simulated immunities",
     "Камни в модели": "Simulated gems",
   });
+  Object.assign(terms, {
+    "Конец боя на этом кадре": "End battle here",
+    "До конца файла": "Use full recording",
+    Конец: "End",
+    "нет шкалы на кадрах": "frames without health bar",
+    "Отброшено коротких скачков": "Ignored short drops",
+    "Выделить текст разбора": "Select report text",
+    "Шкала не найдена. Проверьте границы и цвет заливки":
+      "Health bar not found. Check its position and fill color",
+  });
   const ru = /[А-Яа-яЁё]/;
   function translate(s) {
     if (!s || !ru.test(s)) return s;

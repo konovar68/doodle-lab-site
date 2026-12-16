@@ -1037,3 +1037,28 @@ const deal = X.exchange(10, [
 assert.equal(deal.value, 10);
 assert.deepEqual(deal.counts, [0, 2]);
 assert.throws(() => X.exchange(50001, []));
+// Labels can occlude the middle of a full bar. An absent bar is not a defeat.
+const hpFill = Array.from({ length: 100 }, (_, i) =>
+  i >= 40 && i < 56 ? [0, 0, 0, 255] : [35, 95, 60, 255],
+).flat();
+assert.equal(X.stripHealth(hpFill, [35, 95, 60], 70), 100);
+assert.equal(
+  X.stripHealth(
+    hpFill.map(() => 0),
+    [35, 95, 60],
+    70,
+  ),
+  null,
+);
+assert.equal(
+  X.filmSummary(
+    [
+      [0, 100],
+      [1, 100],
+      [2, null],
+      [3, null],
+    ],
+    [],
+  ).rows.length,
+  0,
+);

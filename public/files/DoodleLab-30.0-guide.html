@@ -20985,9 +20985,16 @@ const Expedition = (() => {
   ];
 
   // Sample an explicitly marked horizontal HP strip, comparing against the filled color.
-  function stripHealth(rgba, ref, tol) {
-    let filled = 0;
-    for (let i = 0; i < rgba.length; i += 4)
+  // Estimate the right edge, so text over the middle of the bar does not count as lost HP.
+  function stripHealth(rgba, ref, tol, width = rgba.length / 4) {
+    const green = ref[1] > ref[0] + 15 && ref[1] > ref[2] + 6;
+    const filled = new Uint8Array(width);
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (
+        green &&
+        (rgba[i + 1] < rgba[i] + 12 || rgba[i + 1] < rgba[i + 2] + 4)
+      )
+        continue;
       if (
         Math.hypot(
           rgba[i] - ref[0],
@@ -20995,8 +21002,25 @@ const Expedition = (() => {
           rgba[i + 2] - ref[2],
         ) <= tol
       )
-        filled++;
-    return Math.round((400 * filled) / rgba.length);
+        filled[(i / 4) % width] = 1;
+    }
+    const size = Math.max(1, Math.round(width * 0.015));
+    let streak = 0,
+      end = 0,
+      count = 0,
+      first = width;
+    for (let i = 0; i < width; i++) {
+      streak = filled[i] ? streak + 1 : 0;
+      count += filled[i];
+      if (streak >= size) {
+        end = i + 1;
+        first = Math.min(first, end - size);
+      }
+    }
+    // A missing strip could be defeat, a scene cut or an overlay. Do not assign zero HP.
+    return end && first <= width * 0.15 && count >= end * 0.45
+      ? Math.round((end * 100) / width)
+      : null;
   }
   function losses(points, marks) {
     const rows = [];
@@ -21015,11 +21039,14 @@ const Expedition = (() => {
 
   // Reject isolated one-frame occlusions that recover immediately.
   function filmSummary(points, marks) {
+    const gaps = points.filter((p) => p[1] === null).length;
+    const step = points.length > 1 ? points[1][0] - points[0][0] : 0;
+    points = points.filter((p) => p[1] !== null);
     const noisy = new Set();
     for (let i = 1; i < points.length - 1; i++) {
       const l = points[i - 1][1],
         r = points[i + 1][1];
-      if (Math.abs(l - r) < 4 && points[i][1] < Math.min(l, r) - 12)
+      if (Math.abs(l - r) < 2 && points[i][1] <= Math.min(l, r) - 3)
         noisy.add(i);
     }
     const clean = points.filter((_, i) => !noisy.has(i)),
@@ -21032,7 +21059,9 @@ const Expedition = (() => {
       rows,
       peak,
       noise: noisy.size,
-      step: points.length > 1 ? points[1][0] - points[0][0] : 0,
+      step,
+      gaps,
+      clean,
     };
   }
   async function filmTrial(c, foe, event, allowed, check) {
@@ -21124,12 +21153,13 @@ const Expedition = (() => {
     <video id="screen" controls playsinline muted style="width:100%;max-height:46vh"></video>
     <p>Поставьте на паузу в начале боя. Нажмите кнопку и отметьте на кадре сначала левый край внутри заливки, затем правую границу всей шкалы.</p>
     <button id="still">Выбрать кадр</button> <button id="readStill">Распознать текст кадра</button>
+    <button id="untilHere">Конец боя на этом кадре</button> <button id="untilEnd">До конца файла</button><p id="cutNote"></p>
     <canvas id="sampleHP" hidden style="width:100%;cursor:crosshair"></canvas><p id="filmState" role="status"></p><textarea id="stillText" hidden rows="4" aria-label="Текст кадра"></textarea>
     </section><section class="sheet">
     <h2>Потери стены</h2><label>Допуск цвета<input id="colorTol" type="range" min="15" max="160" value="70"></label>
     <label>Номер волны<input id="waveNum" type="number" value="1" min="1" max="20"></label>
     <button id="markWave">Отметить начало на видео</button> <button id="clearWave">Сбросить метки</button><div id="marks"></div>
-    <p>До 180 замеров от выбранного кадра до конца. Без меток показываем только время. Проверьте скачки на записи.</p>
+    <p>До 180 замеров. Укажите конец боя перед итоговым экраном. Если шкала исчезла, не считаем это нулевым HP. Без меток показываем только время. Проверьте скачки на записи.</p>
     <button class="btn" id="analyseVideo">Найти потери</button><button id="cancelVideo">Остановить</button>
     <div id="filmResults"></div>
     <div id="filmAdvice" hidden><h3>Как сократить потери</h3>
@@ -21148,6 +21178,7 @@ const Expedition = (() => {
       let file = "",
         a,
         b,
+        end = 0,
         start = 0,
         job = 0,
         marks = [];
@@ -21238,7 +21269,22 @@ const Expedition = (() => {
           .join(" · ");
         q("filmResults").replaceChildren();
       }
+      q("untilHere").onclick = () => {
+        if (!ready()) return;
+        stop();
+        resetAdvice();
+        end = v.currentTime;
+        q("cutNote").textContent = "Конец · " + end.toFixed(1) + " с";
+      };
+      q("untilEnd").onclick = () => {
+        stop();
+        resetAdvice();
+        end = 0;
+        q("cutNote").textContent = "";
+      };
       q("movie").onchange = (e) => {
+        end = 0;
+        q("cutNote").textContent = "";
         release();
         q("filmFoe").value = q("filmEvent").value = "0";
         q("stillText").value = "";
@@ -21268,6 +21314,7 @@ const Expedition = (() => {
         canvas.height = Math.round(v.videoHeight * scale);
         canvas.hidden = false;
         ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+        resetAdvice();
         a = b = null;
         start = v.currentTime;
         state.textContent = "Отметьте левый край шкалы.";
@@ -21348,13 +21395,14 @@ const Expedition = (() => {
         });
       }
       q("analyseVideo").onclick = async () => {
-        if (!ready() || !a || !b || b - a.x < 10 || v.duration - start < 0.2) {
+        const duration = (end || v.duration) - start;
+        if (!ready() || !a || !b || b - a.x < 10 || duration < 0.2) {
           state.textContent = "Выберите кадр и отметьте шкалу.";
           return;
         }
         stop();
         const id = job,
-          n = Math.min(179, Math.ceil((v.duration - start) * 2)),
+          n = Math.min(179, Math.ceil(duration * 2)),
           points = [],
           tol = +q("colorTol").value;
         resetAdvice();
@@ -21367,24 +21415,33 @@ const Expedition = (() => {
         canvas.style.pointerEvents = "none";
         try {
           for (let i = 0; i <= n; i++) {
-            const t = start + ((v.duration - start - 0.05) * i) / n;
+            const t = start + ((duration - 0.05) * i) / n;
             await seek(t);
             if (id !== job) return;
             dc.drawImage(v, 0, 0, canvas.width, canvas.height);
             points.push([
               t,
               stripHealth(
-                dc.getImageData(a.x, a.y, b - a.x, 1).data,
+                dc.getImageData(a.x, a.y - 1, b - a.x, 3).data,
                 a.ref,
                 tol,
+                b - a.x,
               ),
             ]);
             state.textContent = `${i + 1} / ${n + 1}`;
           }
-          const { rows, peak, noise, step } = filmSummary(points, marks);
+          const { rows, peak, noise, step, gaps, clean } = filmSummary(
+            points,
+            marks,
+          );
+          if (clean.length < 2) {
+            state.textContent =
+              "Шкала не найдена. Проверьте границы и цвет заливки.";
+            return;
+          }
           state.textContent = "Замеров · " + points.length;
           q("filmResults").innerHTML =
-            `<p>Заполнение · ${points[0][1]}% → ${points.at(-1)[1]}%</p>` +
+            `<p>Заполнение · ${clean[0][1]}% → ${clean.at(-1)[1]}% · нет шкалы на кадрах ${gaps}</p>` +
             (rows
               .slice(0, 10)
               .map(
@@ -21402,8 +21459,8 @@ const Expedition = (() => {
           ${peak ? `<p>Самый резкий спад · ${clock(Math.floor(rows[0].at))}, −${rows[0].drop} п. п. ${peak[0] ? "Больше всего потерь на волне " + peak[0] + " · " + peak[1] + " п. п." : "Для разбивки по волнам добавьте метки."}</p>` : ""}`,
           );
           v.currentTime = rows[0]?.at ?? start;
+          q("filmAdvice").hidden = false;
           if (rows.length) {
-            q("filmAdvice").hidden = false;
             autoReview();
           }
         } catch {
@@ -22388,6 +22445,7 @@ const englishText = {
   "Без камней": "No stones",
   "Без камня": "No stone",
   "Без крита и самоцветов": "Without Crete and Gems",
+  "Без меток показываем только время. Проверьте скачки на записи": "We only show time without tags",
   "Без потерь стены": "Without losing the wall",
   "Без снижения урона": "No damage reduction",
   "Без талантов": "No talents",
@@ -22894,6 +22952,7 @@ const englishText = {
   "До выбранной карты повторяем бой. После неё автоматически выбираем первый вариант. Сравнение на одном": "Repeat the fight to the card you select, then automatically select the first option",
   "До двух": "Up to two",
   "До загрузки": "Uploading",
+  "До конца файла": "To the end of the file",
   "До максимума": "To the maximum",
   "До порога потребуется": "We'll need it before the threshold",
   "До трёх": "Three",
@@ -23366,6 +23425,8 @@ const englishText = {
   "Комплект": "Set",
   "Комплекты": "Sets",
   "Комплекты совпадают": "The kits match",
+  "Конец": "The End",
+  "Конец боя на этом кадре": "End of battle on this shot",
   "Конструктор": "Designer",
   "Контроль": "Monitoring",
   "Контроль босса": "Boss control",
@@ -23992,6 +24053,7 @@ const englishText = {
   "Отброс": "Dumpster",
   "Отброс и пробивание": "Throwing and punching",
   "Отброшено": "Discarded",
+  "Отброшено коротких скачков": "Short jumps thrown away",
   "Ответный": "Replying",
   "Ответный урон": "Retaliation",
   "Отдача": "Deliverance",
@@ -25627,6 +25689,8 @@ const englishText = {
   "Ширина шкалы": "Breadth of scale",
   "Шифрование": "Encryption",
   "Шифрование недоступно в этом браузере": "Encryption is not available in this browser",
+  "Шкала": "Scale",
+  "Шкала не найдена. Проверьте границы и цвет заливки": "No scale found. Check the boundaries and color of the fill",
   "Шквал": "squall",
   "Шквал импульсов": "A flurry of impulses",
   "Школа": "School",
@@ -26187,6 +26251,7 @@ const englishText = {
   "гранату": "pomegranate",
   "гранаты": "pomegranate",
   "границу": "borderline",
+  "границы": "borderline",
   "график": "schedule",
   "графики": "graphics",
   "грозовых": "thunderstorm",
@@ -26435,6 +26500,7 @@ const englishText = {
   "замера": "measurement",
   "замеров": "measurement",
   "замеров от выбранного кадра до конца. Без меток показываем только время. Проверьте скачки на записи": "We're going to take the measurements from the selected frame to the end. We're only going to show time without the labels",
+  "замеров. Укажите конец боя перед итоговым экраном. Если шкала исчезла, не считаем это нулевым": "Put the end of the fight in front of the final screen. If the scale is gone, don't count it as zero",
   "заметил": "noticed",
   "заметкам": "note-book",
   "заметках": "note-book",
@@ -26666,6 +26732,7 @@ const englishText = {
   "исходный": "baseline",
   "исходных": "baseline",
   "исчезает": "disappears",
+  "исчезла": "gone",
   "исчезновения": "disappearance",
   "исчерпания": "exhaustion",
   "итог": "result",
@@ -26673,6 +26740,7 @@ const englishText = {
   "итогах": "outcome",
   "итоговой": "final",
   "итоговую": "final",
+  "итоговым": "final",
   "их": "theirs",
   "ический": "peculiar",
   "июле": "July",
@@ -26684,6 +26752,7 @@ const englishText = {
   "кадр": "frame",
   "кадр боя": "battlefield",
   "кадра": "frame",
+  "кадрах": "staffing",
   "кадре": "frame",
   "кадру": "frame",
   "кадры": "staffing",
@@ -26760,6 +26829,7 @@ const englishText = {
   "комплекта": "kit",
   "комплекте": "kit",
   "комплектов": "kit",
+  "конец": "ending",
   "конечную": "final",
   "конкретного": "specific",
   "конструктор": "designer",
@@ -27129,6 +27199,7 @@ const englishText = {
   "нет": "no",
   "нет данных": "no data",
   "нет знака процента. Единица урона не уточнена": "No percentage sign. Unit of damage unspecified",
+  "нет шкалы на кадрах": "no scale on the footage",
   "неуязвимым": "invincible",
   "нехватке": "shortage",
   "нечётных": "odd",
@@ -27164,6 +27235,7 @@ const englishText = {
   "нужны": "needed",
   "нужный": "necessary",
   "нулевом": "zero-point",
+  "нулевым": "zero-point",
   "нуля": "zero",
   "нём": "him",
   "о необходимости Сфокусированного лазера. Противоречие остаётся": "There's a controversy about the need for a Focused Laser",
@@ -28863,6 +28935,7 @@ const englishText = {
   "хранит": "keeper",
   "хранится": "stored",
   "хранятся": "stored",
+  "цвет": "colour",
   "цвета": "colourful",
   "целевой": "target",
   "целей": "objectives",
@@ -29318,6 +29391,16 @@ const Locale = (() => {
     "Связанные карты": "Linked cards",
     "Иммунитеты в модели": "Simulated immunities",
     "Камни в модели": "Simulated gems",
+  });
+  Object.assign(terms, {
+    "Конец боя на этом кадре": "End battle here",
+    "До конца файла": "Use full recording",
+    Конец: "End",
+    "нет шкалы на кадрах": "frames without health bar",
+    "Отброшено коротких скачков": "Ignored short drops",
+    "Выделить текст разбора": "Select report text",
+    "Шкала не найдена. Проверьте границы и цвет заливки":
+      "Health bar not found. Check its position and fill color",
   });
   const ru = /[А-Яа-яЁё]/;
   function translate(s) {
