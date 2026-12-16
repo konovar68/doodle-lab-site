@@ -261,6 +261,8 @@ with sync_playwright() as pw:
     page.check("#aiTeach")
     page.click("#aiKeep")
     assert "Примеров · 1" in page.text_content("#aiLearnStats")
+    assert "0 боёв" in page.text_content("#aiBias")
+    assert page.evaluate("Number.isInteger(Lab.context().read('coachHistory',[])[0].data.simWins)")
     page.click("#aiHub summary")
     page.click('#aiHub .aiTools [data-go="Panelrating"]')
     assert page.locator("#aiPanelrating").evaluate("el=>el.open")

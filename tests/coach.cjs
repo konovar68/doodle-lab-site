@@ -556,3 +556,36 @@ assert.equal(A.matchesDigits("55", new Uint8Array(64), 8), true);
 assert.equal(A.matchup(3, 1), "Блок");
 assert.equal(A.matchup(3, 10), "—");
 assert.equal(A.matchup(6, 15), "Слабость");
+
+{
+  const row = {
+    hm: false,
+    stage: 10,
+    hp: 30,
+    drop: 9,
+    len: 10,
+    skills: [10],
+    risks: [],
+    path: [],
+    result: 1,
+  };
+  const build = Sim.config({ stage: 10 });
+  const input = Array.from({ length: 12 }, (_, i) => ({
+    data: { ...row, result: i < 8 ? 1 : 2, example: i, simWins: 0 },
+  }));
+  const m = A.calibrate(input.concat(input), build);
+  assert.ok(m.apply && m.adjusted < m.base && m.bias === 0.5 && m.n === 12);
+  assert.equal(A.calibrate(input, build, 0).n, 11);
+  assert.equal(A.calibrate(input, { ...build, hm: true }).n, 0);
+  assert.equal(A.calibrate(input, { ...build, stage: 11 }).n, 0);
+  assert.equal(
+    A.calibrate(
+      input.map(({ data }) => ({
+        data: { ...data, simWins: data.result === 1 ? 12 : 0 },
+      })),
+      build,
+    ).apply,
+    false,
+  );
+  assert.equal(A.videoShares(build, [{ skill: 10, n: 20 }]).length, 0);
+}
