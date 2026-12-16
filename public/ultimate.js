@@ -252,6 +252,177 @@ const Ultimate = (() => {
       render();
     },
   ];
+
+  const bounded = (x, min, max) =>
+    Math.max(min, Math.min(max, Number.isFinite(x) ? Math.round(x) : min));
+  function roster(raw) {
+    return (Array.isArray(raw) ? raw : [])
+      .slice(0, 12)
+      .filter(
+        (p) =>
+          typeof p?.name === "string" &&
+          p.name.trim() &&
+          p.skill >= 1 &&
+          p.skill <= 23 &&
+          Number.isInteger(p.skill),
+      )
+      .map((p) => {
+        const slot = Sim.config({ hm: true, pupils: [p] }).pupils[0];
+        return {
+          ...slot,
+          name: p.name.trim().slice(0, 30),
+          base: bounded(p.base, 300, 1000),
+          growth: bounded(p.growth, 3, 6),
+          path: Array.from({ length: 19 }, (_, i) =>
+            bounded(p.path?.[i], 0, 23),
+          ),
+        };
+      });
+  }
+  api.roster = roster;
+  function pairs(list, hm) {
+    return list.flatMap((p, i) =>
+      list.flatMap((r, j) =>
+        i < j && (hm || Math.max(p.skill, r.skill) <= 15) ? [[p, r]] : [],
+      ),
+    );
+  }
+  api.pairs = pairs;
+  pages.school = [
+    "Школа",
+    (root, { read, save, c, change, esc, onStop }) => {
+      const list = roster(read("roster", [])),
+        paths = read("paths", []),
+        names = list.map((p, i) => [i, esc(p.name)]),
+        sum = (p) =>
+          catalog.costs.books.slice(0, p.level).reduce((a, b) => a + b, 0);
+      const q = draw(
+        root,
+        "school",
+        "Школа учеников",
+        "Настройте ученика и его путь, затем сохраните кандидата из активного слота. Можно сравнить до 12 записей.",
+        `<div class="tokens"><a href="#pupils">Настроить навыки и таланты</a><a href="#lab">Бой</a></div>
+    <div class="labgrid"><section class="sheet"><h2>Кандидаты · ${list.length}/12</h2><form id="enrol">
+    ${select(
+      "Активный слот",
+      "studentSlot",
+      c.pupils.map((p, i) => [
+        i,
+        i + 1 + " · " + (tree(p.skill)?.ru || "Пусто"),
+      ]),
+      0,
+    )}
+    <label>Имя<input id="pname" required maxlength="30"></label>
+    <div class="fields">${num("Атака", "initial", 300, 300, 1000)}${num("Рост", "growth", 3, 3, 6)}</div>
+    <button class="btn" id="admit" ${list.length >= 12 ? "disabled" : ""}>В школу</button><p id="enrolNote"></p></form>
+    ${list
+      .map(
+        (p, i) =>
+          `<details><summary>${esc(p.name)} · ${tree(p.skill).ru}</summary><p>Атака ${p.base} · рост ${p.growth} · шаг ${p.level} · вложено книг ${sum(p)} · осталось до 19-го ${4783 - sum(p)}</p><p>${p.talents.map((k) => Sim.talents[k][0]).join(" · ") || "Без талантов"}</p><p>${
+            p.path
+              .map((x, j) => (x ? j + 2 + ". " + tree(x).ru : ""))
+              .filter(Boolean)
+              .join(" · ") || "Путь не записан"
+          }</p><button data-expel="${i}">Удалить запись</button></details>`,
+      )
+      .join("")}</section>
+    <section class="sheet"><h2>Лучшая пара</h2><p>Перебор всех пар для режима ${c.hm ? "ХМ" : "обычный"} по 5 одинаковым сценариям. Оцениваем стартовый навык, шаг и зелёные таланты. Атака и рост записаны для справки. Порядок слотов фиксирован по списку.</p>
+    <button id="duos">Сравнить пары</button><div id="ranking"></div>
+    <h2>Наследование</h2><p>По наблюдениям игроков, навыки сохраняются, таланты могут смениться. Сценарий полной замены талантов можно оценить без изменения состава. Вероятности неизвестны. ${source("1gg0n2b/comment/lum9nwu", "31.10.2024")} · ${source("1afegx9", "Параметры 31.01.2024")}</p>
+    ${list.length > 1 ? select("Ученик", "mainP", names, 0) + select("Донор", "donor", names, 1) + '<button id="forecast">Сравнить в первом слоте</button><p id="impact"></p>' : "Добавьте двоих учеников"}</section></div>`,
+      );
+      q("enrol").onsubmit = (e) => {
+        e.preventDefault();
+        const i = +q("studentSlot").value,
+          p = c.pupils[i];
+        if (!p.skill || !q("pname").value.trim()) {
+          q("enrolNote").textContent = "Нужны имя и стартовый навык.";
+          return;
+        }
+        if (
+          save(
+            "roster",
+            roster([
+              ...list,
+              {
+                ...p,
+                path: paths?.[i],
+                name: q("pname").value,
+                base: +q("initial").value,
+                growth: +q("growth").value,
+              },
+            ]),
+          )
+        )
+          route();
+      };
+      root.querySelectorAll("[data-expel]").forEach(
+        (b) =>
+          (b.onclick = () => {
+            if (
+              save(
+                "roster",
+                list.filter((_, k) => k !== +b.dataset.expel),
+              )
+            )
+              route();
+          }),
+      );
+      const trial = (pupils) =>
+        Planner.evaluate(Sim.config({ ...c, pupils }), 5);
+      if (q("forecast"))
+        q("forecast").onclick = () => {
+          const p = list[q("mainP").value],
+            d = list[q("donor").value];
+          q("impact").textContent =
+            p === d || (!c.hm && p.skill > 15)
+              ? "Выберите разных учеников и доступный навык."
+              : Planner.score(trial([p])) +
+                " → " +
+                Planner.score(trial([{ ...p, talents: d.talents }]));
+        };
+      let stopped = false;
+      onStop(() => (stopped = true));
+      q("duos").onclick = async () => {
+        const options = pairs(list, c.hm),
+          rows = [];
+        q("duos").disabled = true;
+        for (const pair of options) {
+          if (stopped) return;
+          rows.push({ ...trial(pair), pair });
+          q("ranking").textContent = rows.length + " / " + options.length;
+          await wait();
+        }
+        rows.sort(Planner.compare);
+        q("ranking").innerHTML = rows.length
+          ? "Сейчас · " +
+            Planner.score(trial(c.pupils)) +
+            rows
+              .map(
+                ({ pair, ...r }, i) =>
+                  `<p>${pair.map((p) => esc(p.name)).join(" + ")}<br>${Planner.score(r)}</p><button data-duo="${i}">Взять пару и её пути</button>`,
+              )
+              .join("")
+          : "Нужны два ученика с доступными навыками";
+        root.querySelectorAll("[data-duo]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              const pupils = rows[+b.dataset.duo].pair;
+              if (
+                save(
+                  "paths",
+                  pupils.map((p) => p.path),
+                )
+              ) {
+                change({ pupils });
+                location.hash = "pupils";
+              }
+            }),
+        );
+        q("duos").disabled = false;
+      };
+    },
+  ];
   // MORE
   return api;
 })();

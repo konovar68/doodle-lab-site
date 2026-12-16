@@ -721,3 +721,12 @@ assert.deepEqual(
   U.parseGems("#2 legendary x3\n№2 Легендарный ×4\n#1 unknown 1"),
   { 3: 7 },
 );
+
+const school = U.roster([
+  { name: "a", skill: 3 },
+  { name: "b", skill: 4 },
+  { name: "c", skill: 23 },
+  null,
+]);
+assert.equal(U.pairs(school, true).length, 3);
+assert.equal(U.pairs(school, false).length, 1);

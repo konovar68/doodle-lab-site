@@ -265,7 +265,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-16.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-16.5-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -696,6 +696,9 @@ def check_journey(page, base):
     page.click('#install')
     expect(page.locator('#mount button[data-remove]')).to_have_count(1)
     page.click('#mount button[data-remove]')
+    page.goto(base+'#school')
+    page.click('#duos')
+    expect(page.locator('#ranking')).to_contain_text('Нужны')
     # ULTIMATE
     page.close()
 
