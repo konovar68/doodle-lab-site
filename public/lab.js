@@ -57,7 +57,7 @@ const Lab = (() => {
   }
   function shell(tab, body) {
     dispose();
-    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 22.0</span></div>
+    main.innerHTML = `<section class="studio"><div class="sub"><h1>Лаборатория</h1><span class="labtag">DL · 23.0</span></div>
  <div class="switcher">${Object.entries(tabs)
    .map(
      ([k, name]) =>
@@ -68,7 +68,7 @@ const Lab = (() => {
   }
   function settings() {
     return `<section class="sheet"><div class="sub"><h2>Сценарий</h2><a href="#stages">Подобрать билд →</a><label class="inline"><input id="hm" type="checkbox" ${c.hm ? "checked" : ""}> ХМ</label></div>
- <div class="tokens"><a href="#arena">${c.arena ? "Свои волны активны · изменить" : "Настроить волны"}</a><a href="#matrix">Сопротивления</a><a href="#walls">Стена</a></div>
+ <div class="tokens"><a href="#arena">${c.arena ? "Свои волны активны · изменить" : "Настроить волны"}</a><a href="#coach">Выбор карты</a><a href="#matrix">Сопротивления</a><a href="#walls">Стена</a></div>
  <div class="fields">${num("stage", "Этап · 1–100", 1, 100)}${num("waves", "Волны · 2–20", 2, 20)}
  ${num("level", "Ур. навыков", 1, 40)}${num("seed", "Seed", 1, 99999999)}
  ${select("trial", "Бестиарий", [[0, "Учебные профили"], ...Sim.monsters.map((m, i) => [i + 1, m[0]])])}

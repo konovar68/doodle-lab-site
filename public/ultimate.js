@@ -911,8 +911,8 @@ const Ultimate = (() => {
     [
       "К бою",
       "Battle",
-      "campaign Этапы|lab Бой|arena Волны|solver Стратегия|heat Разбор|mission Прохождение|walls Стена|analysis Сравнение|stages Подбор|calibrate Сверка|validation Серии боёв",
-      "Stages|Battle|Waves|Strategy|Heatmap|Stage guide|Barrier|Compare|Build finder|Calibration|Validation",
+      "campaign Этапы|coach Выбор карты|lab Бой|arena Волны|solver Стратегия|heat Разбор|mission Прохождение|walls Стена|analysis Сравнение|stages Подбор|calibrate Сверка|validation Серии боёв",
+      "Stages|Card coach|Battle|Waves|Strategy|Heatmap|Stage guide|Barrier|Compare|Build finder|Calibration|Validation",
     ],
     [
       "Справочник",

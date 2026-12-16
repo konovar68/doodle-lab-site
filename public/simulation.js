@@ -1,4 +1,4 @@
-// Doodle Lab 22.0 • independent experimental model, 2026-12-16.
+// Doodle Lab 23.0 • independent experimental model, 2026-12-16.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -540,7 +540,7 @@ const Sim = (() => {
       target: integer(obj.target, -1, 4, -1),
     };
   }
-  function available(c, chosen) {
+  function available(c, chosen, atlas = false) {
     const options = [];
     for (const i of c.skills) {
       const t = trees[i - 1];
@@ -552,11 +552,16 @@ const Sim = (() => {
             ? chosen.includes(n.linkedNode.join("."))
             : chosen.includes(i + "." + k);
       };
-      for (const key of Object.keys(effects[i] || {})) {
+      const keys = atlas
+        ? t.nodes
+            .filter((n) => !n.linkedTree && !n.linkedNode && n.role !== "note")
+            .map((n) => n.id)
+        : Object.keys(effects[i] || {});
+      for (const key of keys) {
         const id = i + "." + key,
           n = t.nodes[key - 1];
         if (
-          (id !== "16.7" || c.spatial) &&
+          (atlas || id !== "16.7" || c.spatial) &&
           !chosen.includes(id) &&
           n.levelStatus !== "unclear" &&
           !(n.level > (c.levels?.[i] ?? c.level)) &&
@@ -592,7 +597,7 @@ const Sim = (() => {
     for (const id of chosen) {
       const [a, b] = id.split(".").map(Number);
       if (a !== i) continue;
-      for (const [key, v] of Object.entries(effects[a][b])) {
+      for (const [key, v] of Object.entries(effects[a]?.[b] || {})) {
         if (["cd", "area", "push", "chance", "deep"].includes(key)) p[key] = v;
         else p[key] = (p[key] || 0) + v;
       }
@@ -814,6 +819,16 @@ const Sim = (() => {
       impacts = [],
       trail = [],
       history = [];
+    if (Array.isArray(options.path)) {
+      for (const id of options.path) {
+        if (
+          chosen.length >= c.limit ||
+          !available(c, chosen, true).includes(id)
+        )
+          break;
+        chosen.push(id);
+      }
+    }
     const b = bonuses(c);
     const events = {
       blocked: 0,
@@ -1512,7 +1527,8 @@ const Sim = (() => {
         controlledTicks,
       });
       if (!wall) break;
-      if (wave === c.waves || chosen.length >= c.limit) continue;
+      if (options.fixed || wave === c.waves || chosen.length >= c.limit)
+        continue;
       const pool = available(c, chosen);
       if (!pool.length) continue;
       offers = [];

@@ -265,7 +265,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-22.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-23.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -777,6 +777,17 @@ def check_journey(page, base):
     page.click('#auditKit')
     expect(page.locator('#detailsKit section')).to_have_count(2)
     expect(page.locator('#detailsKit')).to_contain_text('Повтор свойства')
+    page.evaluate("Lab.context().change({level:40,levels:{},skills:[10],hm:false})")
+    page.goto(base+'#coach')
+    page.fill('#scan','Piercing Icicle\nArctic Icicle\nSerial Icicles')
+    page.click('#detectThree')
+    expect(page.locator('#foundThree')).to_contain_text('3')
+    page.click('#rankCards')
+    expect(page.locator('#choicesOut article')).to_have_count(3)
+    page.click('[data-keep-card="10.4"]')
+    expect(page.locator('#picked option[value="10.6"]')).to_have_count(1)
+    page.click('#undoCard')
+    expect(page.locator('#picked option[value="10.6"]')).to_have_count(0)
     # ULTIMATE
     page.close()
 

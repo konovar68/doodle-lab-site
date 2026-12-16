@@ -414,6 +414,177 @@ const Expedition = (() => {
       };
     },
   ];
+
+  function nextCards(c, path) {
+    return path.length < c.limit ? Sim.available(c, path, true) : [];
+  }
+  function accepted(c, raw) {
+    const valid = [];
+    for (const id of Array.isArray(raw) ? raw : []) {
+      if (!nextCards(c, valid).includes(id)) break;
+      valid.push(id);
+    }
+    return valid;
+  }
+  function opportunities(c, path, id) {
+    const current = nextCards(c, path),
+      after = nextCards(c, [...path, id]);
+    return {
+      opens: after.filter((k) => !current.includes(k)),
+      locks: current.filter((k) => k !== id && !after.includes(k)),
+    };
+  }
+  Object.assign(api, { accepted, opportunities });
+  const cardTitle = (id) =>
+    tree(+id.split(".")[0]).ru + " · " + Sim.card(id).ru;
+  async function forecast(c, path, ids, check) {
+    const rows = [],
+      now = Sim.available(c, path);
+    for (const id of ids) {
+      if (!nextCards(c, path).includes(id)) continue;
+      const seq = [...path, id],
+        { opens, locks } = opportunities(c, path, id);
+      const row = { id, opens, locks };
+      rows.push(row);
+      if (!now.includes(id)) continue;
+      const later = Sim.available(c, seq).filter((k) => opens.includes(k));
+      const evaluate = (steps) =>
+        Planner.evaluate(c, 6, { path: steps, fixed: true });
+      row.direct = evaluate(seq);
+      row.best = row.direct;
+      for (const k of later) {
+        if (!(await check())) return null;
+        const result = evaluate([...seq, k]);
+        if (Planner.compare(result, row.best) < 0) {
+          row.best = result;
+          row.next = k;
+        }
+      }
+      if (!(await check())) return null;
+    }
+    return rows.sort((a, b) =>
+      a.direct && b.direct
+        ? Planner.compare(a.best, b.best) || Planner.compare(a.direct, b.direct)
+        : Number(!!b.direct) - Number(!!a.direct),
+    );
+  }
+  api.forecast = forecast;
+  function reason(c, r) {
+    const leaks = r.history
+      .map((h, i) => ({
+        wave: h.wave,
+        loss: h.wallLoss - (r.history[i - 1]?.wallLoss || 0),
+      }))
+      .sort((a, b) => b.loss - a.loss);
+    const tips = [];
+    if (r.timeout)
+      tips.push(
+        "Враги остались через 150 секунд. Сравните урон по одиночной цели.",
+      );
+    if (r.events.immune)
+      tips.push(
+        `Иммунитет отменил ${r.events.immune} попаданий. Проверьте стихии в таблице сопротивлений.`,
+      );
+    if (r.events.denied)
+      tips.push(
+        `Контроль отклонён ${r.events.denied} раз. Проверьте устойчивость врагов и этаж Бездны.`,
+      );
+    if (r.events.misses)
+      tips.push(
+        `Промахов снарядами · ${r.events.misses}. Сравните с магией по площади.`,
+      );
+    if (r.escaped)
+      tips.push(
+        `Прорывы · ${r.escaped}. Проверьте остановку и замедление у стены.`,
+      );
+    if (r.events.ranged) tips.push("Дальние удары проходят ещё до прорыва.");
+    return `${r.won ? "Победа" : "Поражение"}. ${leaks[0]?.loss ? `Наибольший урон стене · ${leaks[0].loss} HP на волне ${leaks[0].wave}.` : ""} ${tips.join(" ")}`;
+  }
+  api.reason = reason;
+  pages.coach = [
+    "Выбор карты",
+    (root, { c, read, save, scanBox, onStop }) => {
+      const path = accepted(c, read("picked", [])),
+        pool = nextCards(c, path),
+        formatted = pool.map((k) => [k, cardTitle(k)]);
+      const q = mount(
+        root,
+        "Какую карту взять",
+        "Укажите навыки и уровни в бою. Внесите уже взятые карты по порядку. Снимок обрабатывается на устройстве. После распознавания проверьте три варианта.",
+        `<div class="tokens"><a href="#lab">Изменить бой</a><a href="#buildpath">Путь к цели</a><a href="#matrix">Сопротивления</a></div>
+   <div class="labgrid"><section class="sheet"><h2>Этап ${c.stage} · ${c.hm ? "ХМ" : "Обычный"}</h2><p>${c.skills.map((i) => tree(i).ru + " " + (c.levels[i] ?? c.level)).join(" · ")}</p>
+   <h3>Взято · ${path.length} / ${c.limit}</h3>
+   <ol>${path.map((id) => `<li>${cardTitle(id)}</li>`).join("")}</ol>
+   ${pool.length ? select("Добавить к взятым", "picked", formatted, pool[0]) + '<button id="takeCard">Добавить</button>' : "Нет доступных карт. Проверьте уровни и лимит."}
+   <button id="undoCard" ${path.length ? "" : "disabled"}>Шаг назад</button><button id="clearCards">Сбросить</button>
+   <p>${reason(c, Sim.run(c, { path, fixed: true }))}</p></section>
+   <section class="sheet"><h2>Предложения в игре</h2>${scanBox()}<button id="detectThree">Распознать названия</button><p id="foundThree"></p>
+   ${[0, 1, 2].map((i) => select("Карта " + (i + 1), "offer" + i, [["", "Нет карты"], ...formatted], "")).join("")}
+   <button class="btn" id="rankCards">Сравнить</button>
+   <small>Шесть одинаковых сценариев. Сравниваем карту отдельно и с лучшим новым продолжением, если оно выпадет. Эффекты считаем с начала боя без других случайных карт. Порядок оценки — победы, стена, убийства и время. В расчёт входят только описанные в модели эффекты.</small></section></div>
+   <section id="choicesOut" aria-live="polite"></section>`,
+      );
+      const apply = (seq) => {
+        if (save("picked", seq)) route();
+      };
+      if (q("takeCard"))
+        q("takeCard").onclick = () => apply([...path, q("picked").value]);
+      q("undoCard").onclick = () => apply(path.slice(0, -1));
+      q("clearCards").onclick = () => apply([]);
+      q("detectThree").onclick = () => {
+        const found = Sim.matchCards(pool, q("scan").value);
+        for (let i = 0; i < 3; i++) q("offer" + i).value = found[i] || "";
+        q("foundThree").textContent =
+          `Найдено · ${found.length}. Сверьте с экраном игры.`;
+        q("choicesOut").replaceChildren();
+      };
+      let token = 0;
+      onStop(() => token++);
+      q("rankCards").onclick = async () => {
+        const ids = [0, 1, 2].map((i) => q("offer" + i).value).filter(Boolean),
+          out = q("choicesOut"),
+          job = ++token;
+        if (!ids.length || new Set(ids).size !== ids.length) {
+          out.textContent = "Выберите от одной до трёх разных карт.";
+          return;
+        }
+        out.textContent = "Идёт сравнение…";
+        const rows = await forecast(c, path, ids, async () => {
+          await pause();
+          return job === token;
+        });
+        if (!rows || job !== token) return;
+        const unknown = rows.some((x) => !x.direct);
+        out.innerHTML =
+          (unknown
+            ? "<p>Для части карт нет расчёта. Рейтинг неполный.</p>"
+            : "") +
+          rows
+            .map(
+              (
+                { id, direct, best, opens, locks, next },
+                i,
+              ) => `<article class="sheet"><small>${i === 0 && direct ? (unknown ? "Лидер среди рассчитанных" : "Лучший сценарий") : "Вариант"} · ${cardTitle(id)}</small><h2>${Sim.card(id).effect}</h2>
+    <p>${direct ? Planner.score(direct) : "Эффект в модели пока не рассчитан."}</p>
+    ${opens.length ? `<p>Откроет · ${opens.map(cardTitle).join(", ")}</p>` : ""}${locks.length ? `<p>Станут недоступны · ${locks.map(cardTitle).join(", ")}</p>` : ""}
+    ${next ? `<p>Следом при выпадении · ${cardTitle(next)}<br>${Planner.score(best)}</p>` : ""}
+    <button data-keep-card="${id}">Выбрать и продолжить</button></article>`,
+            )
+            .join("");
+        out
+          .querySelectorAll("button")
+          .forEach(
+            (b) => (b.onclick = () => apply([...path, b.dataset.keepCard])),
+          );
+      };
+      for (let i = 0; i < 3; i++)
+        q("offer" + i).onchange = () => {
+          token++;
+          q("choicesOut").replaceChildren();
+        };
+    },
+  ];
+
   // MORE
   return api;
 })();

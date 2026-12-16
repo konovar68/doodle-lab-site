@@ -888,3 +888,18 @@ assert.equal(X.lower(5, 0), null);
 assert.equal(X.worn(many).length, 5);
 assert.equal(X.worn(X.socket(many, X.worn(many)[2], 0)).length, 4);
 assert.equal(X.worn(many).length, 5);
+
+const frost = Sim.config({ skills: [10], level: 40, waves: 2 }),
+  firstThree = ["10.1", "10.3", "10.4"];
+assert(X.opportunities(frost, firstThree, "10.5").locks.includes("10.6"));
+assert.deepEqual(X.accepted(frost, [...firstThree, "10.5", "10.6"]), [
+  ...firstThree,
+  "10.5",
+]);
+assert.equal(
+  Sim.run(frost, { path: [...firstThree, "10.6", "10.5"], fixed: true }).chosen
+    .length,
+  5,
+);
+assert.deepEqual(X.accepted({ ...frost, limit: 0 }, firstThree), []);
+assert.equal(Sim.run(frost, { path: ["10.5"], fixed: true }).chosen.length, 0);

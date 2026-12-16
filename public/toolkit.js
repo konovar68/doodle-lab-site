@@ -73,7 +73,7 @@ const Toolkit = (() => {
           !n.linkedNode &&
           n.role !== "note",
       );
-    const stored = read("goals", []);
+    const stored = read("cardGoals", read("goals", []));
     const goals = new Set(Array.isArray(stored) ? stored.filter(valid) : []);
     let i = tree(skill) ? skill : 10;
     if (valid(i + "." + card)) goals.add(i + "." + card);
@@ -86,7 +86,7 @@ const Toolkit = (() => {
       `<div class="labgrid"><div class="sheet"><div class="fields"><label>Ветка<select id="branch">${Sim.trees.map((t) => `<option value="${t.source}">${t.hard ? "ХМ · " : ""}${t.ru}</option>`).join("")}</select></label></div><div id="targets" class="picks"></div></div><aside class="sheet"><div class="sub"><h2>План</h2><button id="empty">Сбросить</button></div><div id="planresult" aria-live="polite"></div></aside></div>`;
     $("#branch").value = i;
     function draw() {
-      save("goals", [...goals]);
+      save("cardGoals", [...goals]);
       const plan = assemble(goals, reverse);
       const { route, branches, problems, active } = plan;
       const hm = [...active].some((j) => j > 15) || c.hm,
