@@ -1612,6 +1612,258 @@ const Field = (() => {
       draw();
     },
   );
+  register("league", "Турнир", "Tournament", (root, { read, c, esc, onStop }) => {
+    const saved = read("builds", []);
+    const variants = [
+      ["Сейчас", c],
+      ...favorites(read).map((x) => [x.author + " №" + x.id, x.build]),
+      ...(Array.isArray(saved) ? saved : [])
+        .slice(0, 12)
+        .filter((x) => x?.c?.skills)
+        .map((x) => [String(x.name), x.c]),
+    ];
+    const names = (build) =>
+      build.skills.map((k) => Sim.trees[k - 1].ru).join(" · ");
+    const slots = Math.min(c.slots, c.skills.length);
+    const choices = Sim.trees.slice(0, c.hm ? 23 : 15);
+    const q = (id) => root.querySelector("#" + id);
+    const input = (key, title, max, v) =>
+      "<label>" +
+      title +
+      '<input type="number" min="1" max="' +
+      max +
+      '" id="' +
+      key +
+      '" value="' +
+      v +
+      '" required></label>';
+    root.innerHTML =
+      heading(
+        "Турнир сборок",
+        "Все участники используют ваш профиль и одинаковую последовательность начальных значений. Меняется только состав навыков. Для отрезка бой начинается с чистого поля и без выбранных улучшений.",
+      ) +
+      '<section class="sheet"><h2>Участники · от 2 до 6</h2><p>Ваш набор · ' +
+      names(c) +
+      '</p><label><input id="customTeam" type="checkbox" checked> Свой соперник</label><div class="fields">' +
+      Array.from(
+        { length: slots },
+        (_, i) =>
+          "<label>Слот " +
+          (i + 1) +
+          "<select data-slot>" +
+          choices
+            .map(
+              (t, j) =>
+                '<option value="' +
+                t.source +
+                '" ' +
+                (j === i ? "selected" : "") +
+                ">" +
+                t.ru +
+                "</option>",
+            )
+            .join("") +
+          "</select></label>",
+      ).join("") +
+      "</div>" +
+      variants
+        .slice(1)
+        .map(([name, b], i) => {
+          const eligible = Journey.borrowSkills(c, b);
+          return (
+            '<label><input data-team="' +
+            (i + 1) +
+            '" type="checkbox" ' +
+            (!eligible ? "disabled" : "") +
+            "> " +
+            esc(name) +
+            (eligible
+              ? " · " + names(eligible)
+              : " · не подходит по слотам или режиму") +
+            "</label>"
+          );
+        })
+        .join("") +
+      '<div class="tokens"><a href="#favorites">Избранное</a><a href="#community">Сообщество</a></div></section><form class="sheet" id="leagueForm"><h2>Условия · ' +
+      (c.hm ? "ХМ" : "обычный режим") +
+      '</h2><div class="fields">' +
+      input("leagueStage", "Этап", 100, c.stage) +
+      input("leagueStart", "С волны", 20, 1) +
+      input("leagueEnd", "По волну", 20, c.waves) +
+      input("leagueHp", "Стена на старте, %", 100, 100) +
+      input("leagueSeed", "Начальное число", 99999999, c.seed) +
+      '<label>Сценарий<select id="leagueMode"><option>Волны этапа</option><option>Боссы</option><option>Мои условия боя</option></select></label><label>Бои на участника<select id="leagueN"><option>10</option><option>50</option><option>200</option><option>1000</option></select></label></div><button id="leaguePlay" class="btn">Начать турнир</button> <button type="button" id="leagueStop" hidden>Остановить</button><progress max="10" value="0"></progress><p role="status"></p><div id="leagueResult"></div><small>Порядок по победам, затем по среднему остатку стены. При равенстве результатов участники равноценны. Разброс зависит от объёма серии. Расчёт экспериментальный.</small></form>';
+    if (
+      c.skills.join() ==
+      choices
+        .slice(0, slots)
+        .map((t) => t.source)
+        .join()
+    )
+      root.querySelector("[data-slot]").value = String(slots + 1);
+    let job = 0,
+      worker;
+    const progress = root.querySelector("progress");
+    function finish() {
+      job++;
+      worker?.terminate();
+      worker = null;
+      q("leaguePlay").disabled = false;
+      q("leagueStop").hidden = true;
+    }
+    onStop(finish);
+    root.oninput = () => {
+      finish();
+      note(root, "");
+      progress.value = 0;
+      q("leagueResult").replaceChildren();
+    };
+    q("leagueStop").onclick = () => {
+      finish();
+      note(root, "Остановлено. Неполные серии исключены.");
+    };
+    q("leagueForm").onsubmit = (e) => {
+      e.preventDefault();
+      finish();
+      const token = job,
+        count = +q("leagueN").value,
+        mode = q("leagueMode").selectedIndex;
+      const teams = [
+        variants[0],
+        ...[...root.querySelectorAll("[data-team]:checked")].map(
+          (x) => variants[+x.dataset.team],
+        ),
+      ];
+      if (q("customTeam").checked)
+        teams.push([
+          "Соперник",
+          {
+            skills: [...root.querySelectorAll("[data-slot]")].map(
+              (x) => +x.value,
+            ),
+          },
+        ]);
+      const opts = {
+        startWave: +q("leagueStart").value,
+        endWave: +q("leagueEnd").value,
+        wallPercent: +q("leagueHp").value,
+      };
+      if (opts.startWave > opts.endWave)
+        return note(root, "Начало позже конца отрезка");
+      if (teams.length < 2 || teams.length > 6)
+        return note(root, "Нужно от двух до шести участников");
+      const builds = teams.map(([, b]) => Journey.borrowSkills(c, b));
+      if (builds.some((x) => !x))
+        return note(root, "Проверьте повторы навыков и количество слотов");
+      const data = {
+        count,
+        opts,
+        builds: builds.map((x) =>
+          Sim.config({
+            ...x,
+            seed: +q("leagueSeed").value,
+            stage: +q("leagueStage").value,
+            waves: Math.max(2, opts.endWave),
+            ...(mode === 2
+              ? {}
+              : { trial: 0, arena: mode ? { mode: 2, rows: [] } : null }),
+          }),
+        ),
+      };
+      q("leaguePlay").disabled = true;
+      q("leagueStop").hidden = false;
+      progress.max = count;
+      progress.value = 0;
+      q("leagueResult").replaceChildren();
+      const report = (rows) => {
+        if (job !== token) return;
+        finish();
+        progress.value = count;
+        note(root, "Завершено боёв · " + count * teams.length);
+        q("leagueResult").innerHTML = rows
+          .sort((a, b) => b.wins - a.wins || b.wall - a.wall)
+          .map(({ i, wins, wall, firstLoss, byWave }) => {
+            const waves = Object.entries(byWave),
+              weak = waves.slice().sort((a, b) => b[1].lost - a[1].lost)[0];
+            return (
+              '<article class="entry"><h3>' +
+              esc(teams[i][0]) +
+              "</h3><p>" +
+              names(builds[i]) +
+              "</p><b>" +
+              wins +
+              "/" +
+              count +
+              " побед · стена " +
+              ((100 * wall) / count).toFixed(1) +
+              "%</b><p>" +
+              (firstLoss
+                ? "Больше всего поражений на волне " +
+                  weak[0] +
+                  " · первое поражение при числе " +
+                  firstLoss
+                : "Серия без поражений") +
+              "</p><details><summary>По волнам</summary>" +
+              waves
+                .map(
+                  ([k, w]) =>
+                    "<p>Волна " +
+                    k +
+                    " · дошли " +
+                    w.entered +
+                    " · проиграли " +
+                    w.lost +
+                    " · стена " +
+                    ((100 * w.wall) / w.entered).toFixed(1) +
+                    "%</p>",
+                )
+                .join("") +
+              "</details></article>"
+            );
+          })
+          .join("");
+      };
+      function local() {
+        if (job !== token) return;
+        worker?.terminate();
+        worker = null;
+        note(root, "Расчёт на устройстве…");
+        let start = 0,
+          rows;
+        function next() {
+          if (job !== token) return;
+          try {
+            rows = League.batch(data, start, 1, rows);
+            progress.value = ++start;
+            if (start === count) report(rows);
+            else setTimeout(next, 0);
+          } catch {
+            finish();
+            note(root, "Ошибка расчёта. Проверьте условия боя.");
+          }
+        }
+        next();
+      }
+      if (document.documentElement.hasAttribute("data-offline")) return local();
+      try {
+        worker = new Worker("league.js");
+        note(root, "Фоновый расчёт…");
+        worker.onerror = (e) => {
+          e.preventDefault();
+          local();
+        };
+        worker.onmessage = ({ data }) => {
+          if (token === job) {
+            if (data.rows) report(data.rows);
+            else progress.value = data.done;
+          }
+        };
+        worker.postMessage(data);
+      } catch {
+        local();
+      }
+    };
+  });
   function takeProfile(ctx) {
     return {
       hero: Lab.context().c,
