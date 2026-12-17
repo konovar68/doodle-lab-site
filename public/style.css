@@ -2336,3 +2336,14 @@ body:has(.startPanel) .quickbar{display:none}
 #aiPost pre{font:13px/1.5 monospace;max-height:14em;overflow:auto}
 #aiDashboard article{border-top:1px solid var(--border)}
 @media(max-width:365px){.aiCompassGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#aiTrackReview{border-top:1px solid var(--border);padding:14px 0;scroll-margin-top:72px}
+#aiTrackReview>summary{color:var(--purple);font-weight:750}
+#aiTrackReview select{max-width:100%;width:100%;min-width:0}
+.aiTrackBar,.aiTrackStrip{display:grid;align-items:center;text-align:center;gap:7px;margin:12px 0 6px}
+.aiTrackBar{grid-template-columns:44px minmax(0,1fr) 44px}
+.aiTrackBar b{font-size:15px;overflow-wrap:anywhere}
+.aiTrackStrip{grid-template-columns:repeat(3,minmax(0,1fr))}
+#aiTrackReview .aiTrackStrip button{display:grid;min-width:0;gap:5px;padding:4px 4px 7px;font-size:13px;font-variant-numeric:tabular-nums;background:#142e3a;color:#c1faed;border:0;border-radius:12px}
+#aiTrackReview canvas{width:100%;height:auto;max-height:none;display:block;margin:0;border-radius:8px;aspect-ratio:1}
+.aiTrackActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#aiTrackReview [data-apply]{background:var(--purple);color:white}

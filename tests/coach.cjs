@@ -775,3 +775,40 @@ assert.equal(A.matchup(6, 15), "Слабость");
   assert.equal(A.briefing(input).dest, "Review");
   assert.equal(A.briefing({ ...input, manualStage: 22 }).dest, "Panelchance");
 }
+{
+  const path = [0, 1, 2, 3, 4].map((at) => ({
+    at,
+    foe: 3,
+    x: 100,
+    y: 180 + at,
+    side: 36,
+    rank: 2,
+  }));
+  const originalTracks = [{ foe: 3, at: 0, end: 4, path, tinted: true }];
+  const r = {
+    originalTracks,
+    trackChoices: new Map(),
+    start: 0,
+    len: 5,
+    height: 480,
+    notes: [],
+  };
+  assert.deepEqual(
+    A.reviewFrames(originalTracks[0]).map((x) => x.at),
+    [0, 2, 4],
+  );
+  assert.equal(A.reviewTrack(r, 1, 3), false);
+  assert.equal(A.reviewTrack(r, 0, 500), false);
+  assert.equal(A.reviewTrack(r, 0, 12), true);
+  assert(r.tracks[0].verified);
+  assert.equal(r.tracks[0].tinted, false);
+  assert.equal(A.battlefield(r).foes[0].id, 12);
+  assert(r.tracks[0].path.every((p) => p.foe === 12 && p.rank === 0));
+  assert.equal(A.reviewTrack(r, 0, 0), true);
+  assert.equal(A.battlefield(r).foes.length, 0);
+  assert.equal(A.reviewTrack(r, 0, null), true);
+  assert.equal(r.trackChoices.size, 0);
+  assert.equal(A.battlefield(r).foes[0].id, 3);
+  assert.equal(r.tracks[0].path[0].rank, 2);
+  assert(!r.tracks[0].verified);
+}

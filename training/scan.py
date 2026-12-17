@@ -1,0 +1,52 @@
+"""Measure the shipped JavaScript detector on whole frames with sparse labels."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import numpy as np
+from PIL import Image
+
+root = Path(__file__).resolve().parents[1]
+net = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else root / "public/aimodel.js"
+script = """
+const fs = require('node:fs');
+const coach = Function(fs.readFileSync(process.argv[1], 'utf8') + ';' +
+  fs.readFileSync('public/aicoach.js','utf8') + ';return AICoach')();
+const frame = fs.readFileSync(0);
+console.log(JSON.stringify(coach.detect(frame, frame.length/240)));
+"""
+
+
+def score(name, labels):
+    frame = Image.open(Path(sys.argv[1]) / (name + ".png")).convert("L")
+    assert frame.width == 240
+    hits = json.loads(subprocess.check_output(
+        ["node", "-e", script, str(net)], input=frame.tobytes(), cwd=root
+    ))
+    # Nearest pairs first, without consulting the predicted class.
+    pairs = sorted((np.hypot(p["x"]-x, p["y"]-y) / side, i, j)
+                   for i, (target, x, y, side) in enumerate(labels) if target
+                   for j, p in enumerate(hits))
+    used, found = set(), {}
+    for dist, i, j in pairs:
+        if dist < .42 and i not in found and j not in used:
+            found[i] = hits[j]["foe"]
+            used.add(j)
+    good = sum(labels[i][0] == foe for i, foe in found.items())
+    missed = sum(bool(t) for t, *_ in labels) - len(found)
+    background = sum(any(np.hypot(p["x"]-x, p["y"]-y) < .42*side for p in hits)
+                     for t, x, y, side in labels if not t)
+    # Frames are only partially labelled. Unmatched hits need manual review.
+    return np.array([good, len(found)-good, missed, background, len(hits)-len(used)])
+
+
+data = json.loads((root / "training/boxes.json").read_text())
+extra = json.loads((root / "training/unseen.json").read_text())
+print("Frame | correct | wrong | missed | background hits | unpaired")
+for split, rows in [("validation", data["test"]), ("extra", extra)]:
+    total = np.zeros(5, dtype=int)
+    for name, labels in rows.items():
+        scores = score(name, labels)
+        print(name, *scores)
+        total += scores
+    print(split, *total)

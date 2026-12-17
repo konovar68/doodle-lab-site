@@ -1606,7 +1606,7 @@ const AICoach = (() => {
       ]);
       $("Result").insertAdjacentHTML(
         "beforeend",
-        `<section class="sheet"><h2>Кандидаты · бета</h2><p>Базовая модель ищет четыре силуэта. Для остальных нужны ваши примеры. Личных примеров с учётом отражений · ${r.net.length}. Это число кадров с совпадениями. Проверьте рамки перед выводами. На проверочных вырезках найдены 8 из 19 целей. Распознавание летучей мыши по силуэту предварительное.</p>${candidates.map(([foe, frames]) => `<button data-seek="${frames[0]?.at || 0}" ${frames.length ? "" : "disabled"}>${Sim.monsters[foe - 1][0]} · ${frames.length}</button>`).join("")}${[
+        `<section class="sheet"><h2>До проверки · бета</h2><p>Базовая модель ищет четыре силуэта. Для остальных нужны ваши примеры. Личных примеров с учётом отражений · ${r.net.length}. Показаны исходные совпадения по кадрам до ручных правок. Проверьте рамки перед выводами. На трёх проверочных кадрах верно распознано 7 из 18 отмеченных целей. Ещё 2 определены неверно, 9 пропущены. Вид летучей мыши предварительный.</p>${candidates.map(([foe, frames]) => `<button data-seek="${frames[0]?.at || 0}" ${frames.length ? "" : "disabled"}>${Sim.monsters[foe - 1][0]} · ${frames.length}</button>`).join("")}${[
           2, 3,
         ]
           .map((rank) => {
@@ -1731,7 +1731,8 @@ const AICoach = (() => {
   }
   stages.push({
     finish(r) {
-      r.tracks = follow(r.samples, r.height);
+      r.originalTracks = r.tracks = follow(r.samples, r.height);
+      r.trackChoices = new Map();
     },
     render(r) {
       if (!r.detect) return;
@@ -1787,7 +1788,12 @@ const AICoach = (() => {
       );
     for (const t of tracks) {
       const name = Sim.monsters[t.foe - 1][0];
-      add(t.at, "mob", name + (t.still ? " · остановка" : ""), "Гипотеза");
+      add(
+        t.at,
+        "mob",
+        name + (t.still ? " · остановка" : ""),
+        t.verified ? "Игрок" : "Гипотеза",
+      );
       if (t.hit !== undefined)
         add(t.hit, "mob", name + " · вспышка", "Гипотеза");
     }
@@ -1992,6 +1998,7 @@ const AICoach = (() => {
         [
           foe,
           ...(r.extra || []),
+          ...(r.tracks || []).filter((t) => t.verified).map((t) => t.foe),
           ...r.notes
             .filter((n) => n.at >= r.start && n.at <= r.start + r.len)
             .map((n) => n.foe),
@@ -2217,7 +2224,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 80.0 · " + title,
+      "Doodle AI Coach 81.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2354,7 +2361,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 80.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 81.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2370,7 +2377,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-80.0.txt",
+            "Doodle-Coach-81.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -2839,7 +2846,7 @@ const AICoach = (() => {
       $("Review").insertAdjacentHTML(
         "beforeend",
         `<details id="aiRisks" ${r.risksOpen ? "open" : ""}><summary>Противники и ограничения · ${threats.length}</summary>
-      <p>Учитываются ручные отметки в отрывке и подтверждённые цели. Для сравнения замен выберите главного противника выше.</p>
+      <p>Учитываются отметки игрока и подтверждённые цели, включая правки в разделе «Проверка мобов». Для сравнения замен выберите главного противника выше.</p>
       <div class="fields"><select aria-label="Ещё один противник" id="aiAnother">${options(["Выберите цель", ...Sim.monsters.map((x) => x[0])], 0)}</select><button id="aiInclude">Добавить</button></div>
       ${threats.map((x) => `<p>${x.text} <small>Сообщество · ${Sim.monsters[x.id - 1][7]}</small> ${r.extra?.includes(x.id) ? `<button data-remove="${x.id}">Убрать</button>` : ""}</p>`).join("")}
       ${
@@ -6276,6 +6283,147 @@ const AICoach = (() => {
     },
   });
 
+  // Review decisions are scoped to one analysis. Preserve untouched detections for undo.
+  function reviewTrack(r, index, id) {
+    if (
+      !Number.isInteger(index) ||
+      !r.originalTracks?.[index] ||
+      (id !== null &&
+        (!Number.isInteger(id) || id < 0 || id > Sim.monsters.length))
+    )
+      return false;
+    if (id === null) r.trackChoices.delete(index);
+    else r.trackChoices.set(index, id);
+    r.tracks = r.originalTracks.flatMap((t, i) => {
+      const foe = r.trackChoices.get(i);
+      if (foe === undefined) return [t];
+      if (!foe) return [];
+      return [
+        {
+          ...t,
+          foe,
+          verified: true,
+          tinted: foe === t.foe && t.tinted,
+          path: t.path.map((p) => ({
+            ...p,
+            foe,
+            rank: foe === t.foe ? p.rank : 0,
+          })),
+        },
+      ];
+    });
+    return true;
+  }
+  function reviewFrames(track) {
+    const p = track.path;
+    return [p[0], p[Math.floor(p.length / 2)], p.at(-1)];
+  }
+  function trackPanel(r) {
+    const { $, originalTracks: tracks, trackChoices: votes, v } = r;
+    if (!tracks?.length) {
+      if (r.detect)
+        $("Review").insertAdjacentHTML(
+          "beforeend",
+          "<p>Устойчивых совпадений нет. Если видите противника, укажите его вручную в разборе потерь.</p>",
+        );
+      return;
+    }
+    const i = r.trackIndex ?? 0,
+      t = tracks[i],
+      choice = votes.get(i);
+    const pics = reviewFrames(t);
+    const box = document.createElement("details");
+    box.id = "aiTrackReview";
+    box.open = !!r.trackOpen;
+    box.innerHTML = `<summary>Проверка мобов · ${votes.size} / ${tracks.length}</summary>
+      <p>Проверьте один и тот же силуэт в трёх кадрах. Только подтверждённый тип попадёт в список угроз. Правки действуют в этом разборе.</p>
+      <div class="aiTrackBar"><button data-prev aria-label="Предыдущий след" ${i === 0 ? "disabled" : ""}>←</button>
+      <b>${i + 1} / ${tracks.length} · ${Sim.monsters[t.foe - 1][0]}?</b>
+      <button data-next aria-label="Следующий след" ${i + 1 === tracks.length ? "disabled" : ""}>→</button></div>
+      <div class="aiTrackStrip">${pics.map((p) => `<button data-seek="${p.at}"><canvas width="156" height="156"></canvas><span>${stamp(p.at)}</span></button>`).join("")}</div>
+      <small role="status"></small>
+      <p>${t.path.length} кадров · ${t.close ? "У стены" : "На поле"} · ${choice === undefined ? "Требует проверки" : choice ? "Подтверждено · " + Sim.monsters[choice - 1][0] : "Исключено"}</p>
+      <label>Кто на кадрах?<select>${options(["Ложное совпадение", ...Sim.monsters.map((m) => m[0])], choice ?? t.foe)}</select></label>
+      <div class="aiTrackActions"><button data-apply>Применить</button><button data-reject>Исключить</button><button data-reset ${choice === undefined ? "disabled" : ""}>Отменить правку</button></div>`;
+    $("Review").append(box);
+    const get = (s) => box.querySelector(s);
+    function refresh(next) {
+      r.trackIndex = next;
+      r.trackOpen = true;
+      r.render();
+      $("TrackReview").querySelector("summary").focus({ preventScroll: true });
+      $("TrackReview").scrollIntoView({ block: "nearest" });
+    }
+    get("[data-prev]").onclick = () => refresh(i - 1);
+    get("[data-next]").onclick = () => refresh(i + 1);
+    const vote = (id) => {
+      if (reviewTrack(r, i, id)) refresh(i);
+    };
+    get("[data-apply]").onclick = () => vote(+get("select").value);
+    get("[data-reject]").onclick = () => vote(0);
+    get("[data-reset]").onclick = () => vote(null);
+    const buttons = [...box.querySelectorAll("[data-seek]")];
+    const status = get("[role]");
+    let loading = false,
+      ready = false;
+    const active = () => box.open && box.isConnected && !r.signal.aborted;
+    async function preview() {
+      if (loading || ready || !active()) return;
+      loading = true;
+      buttons.forEach((b) => (b.disabled = true));
+      status.textContent = "Загружаю кадры…";
+      v.pause();
+      const saved = v.currentTime;
+      try {
+        for (let j = 0; j < pics.length; j++) {
+          const p = pics[j],
+            scale = v.videoWidth / 240,
+            size = p.side * scale;
+          await seek(v, p.at, r.signal);
+          if (!active()) return;
+          if (Math.abs(v.currentTime - p.at) > 0.05)
+            throw Error("preview interrupted");
+          const ctx = buttons[j].querySelector("canvas").getContext("2d");
+          ctx.fillStyle = "#132733";
+          ctx.fillRect(0, 0, 156, 156);
+          ctx.drawImage(
+            v,
+            p.x * scale - size,
+            (p.y * v.videoHeight) / r.height - size,
+            size * 2,
+            size * 2,
+            0,
+            0,
+            156,
+            156,
+          );
+          ctx.strokeStyle = "#25193b";
+          ctx.lineWidth = 5;
+          ctx.strokeRect(39, 39, 78, 78);
+          ctx.strokeStyle = "#7dfbe3";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(39, 39, 78, 78);
+        }
+        ready = true;
+        status.textContent = "Нажмите на кадр, чтобы открыть его в плеере.";
+        if (active()) v.currentTime = saved;
+      } catch {
+        if (active())
+          status.textContent = "Кадр недоступен. Откройте время в плеере.";
+      } finally {
+        loading = false;
+        buttons.forEach((b) => (b.disabled = false));
+      }
+    }
+    box.ontoggle = () => {
+      if (!box.isConnected) return;
+      r.trackOpen = box.open;
+      if (box.open) preview();
+    };
+    if (box.open) preview();
+  }
+  Object.assign(api, { reviewTrack, reviewFrames });
+
   function rankOCR(text) {
     const boss = /(?:^|[^\p{L}])(?:boss|босс)(?!\p{L})/iu.test(text);
     const elite = /(?:^|[^\p{L}])(?:elite|элит(?:а|ный|ная))(?!\p{L})/iu.test(
@@ -6348,6 +6496,7 @@ const AICoach = (() => {
   }
   stages.push({
     render(r) {
+      trackPanel(r);
       const { cells, foes } = battlefield(r),
         max = Math.max(...cells.map((c) => c.count)),
         { $ } = r;
@@ -6363,7 +6512,7 @@ const AICoach = (() => {
  <p>Верх поля → стена. Числа показывают отметки на устойчивых траекториях и ручные метки. Нажмите на ячейку, чтобы увидеть пик. Красный у стены означает скопление, факт прорыва проверьте на видео.</p>
  ${max ? `<div class="aiHeat">${cells.map((c, i) => `<button data-seek="${c.at}" aria-label="Ряд ${1 + Math.floor(i / 5)}, сектор ${(i % 5) + 1}, отметок ${c.count}" style="background:rgba(${i >= 25 ? "226,80,68" : "34,165,157"},${0.06 + 0.55 * Math.sqrt(c.count / max)})" ${c.count ? "" : "disabled"}>${c.count || "·"}</button>`).join("")}</div><small>Стена · максимум в ячейке ${max}</small>` : "<p>Нет устойчивых целей. Разметьте моба на кадре вручную.</p>"}
  <p>Ранг по вашим примерам и подписи на экране требует сверки. Подпись не привязывается к ближайшему мобу автоматически.</p>
- ${foes.map((x) => `<article><button data-seek="${x.rankAt}">${stamp(x.rankAt)} · ${rankNames[x.rank]}${x.rank && !x.manual ? "?" : ""}</button><p>${enemyRisk(x.id, r.diagnosis.config).text}</p><small>Сообщество · ${Sim.monsters[x.id - 1][7]}</small> <button data-confirm="${x.id}">${r.foe === x.id ? "Цель выбрана" : "Подтвердить цель"}</button></article>`).join("")}</details>`,
+ ${foes.map((x) => `<article><button data-seek="${x.rankAt}">${stamp(x.rankAt)} · ${rankNames[x.rank]}${x.rank && !x.manual ? "?" : ""}</button><p>${r.diagnosis.threats.some((q) => q.id === x.id) ? enemyRisk(x.id, r.diagnosis.config).text : Sim.monsters[x.id - 1][0] + " · требует проверки"}</p><small>Сообщество · ${Sim.monsters[x.id - 1][7]}</small> <button data-confirm="${x.id}">${r.foe === x.id ? "Цель выбрана" : "Подтвердить цель"}</button></article>`).join("")}</details>`,
       );
       $("Field").onclick = (e) => {
         const id = +e.target.dataset.confirm;

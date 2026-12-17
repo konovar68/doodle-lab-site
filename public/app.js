@@ -537,11 +537,11 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-80.0-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-81.0-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 80.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 81.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
@@ -614,6 +614,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>81.0 · Проверка мобов</h2><p>Откройте <a href="#aicoach">тренера</a> и разберите запись. В разделе «Проверка мобов» сравните три кадра, уточните тип противника или исключите ошибку. Правку можно отменить.</p></section>
     <section class="sheet"><h2>80.0 · Doodle AI Coach 3.0</h2><p><a href="#aicoach">Тренер</a> сравнивает три карты по снимку, отмечает скопления и предлагает альтернативы по волнам. В «Аккаунте» есть копии профиля, ограничения ХМ, план с резервом ресурсов и проверка на 48 боях. Результаты симуляции зависят от экспериментальных правил.</p></section>
     <section class="sheet"><h2>70.0 · Тренер и аккаунт</h2><p><a href="#aicoach">Открыть тренера</a> → «Аккаунт». Рассчитайте план на неделю по своему профилю. Для разбора видео можно выбрать до шести записей, проверить маршрут прокачки и создать карточку PNG. В «Истории» доступны графики и сравнение отчётов.</p></section>
     <section class="sheet"><h2>60.0 · Тренер по видео</h2><p><a href="#aicoach">Загрузите бой</a>, сверьте этап, карты и урон. Сравните синхронные повторы и оцените покупки до траты ресурсов. Личная модель работает на устройстве по проверенным отчётам. <a href="#archive/wins">Победы сообщества</a> · <a href="#profiles">Перенос профиля по QR</a>.</p></section>
