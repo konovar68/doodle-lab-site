@@ -2390,3 +2390,10 @@ body:has(.startPanel) .quickbar{display:none}
 #aiSources>div{display:grid;grid-template-columns:28px 1fr;gap:2px 9px;align-items:center;padding:7px 0;border-bottom:1px solid #e6e2eb}
 #aiSources b{grid-row:span 2;color:white;text-align:center;line-height:28px;border-radius:7px}
 #aiSources small{grid-column:2}
+#aiSightings .aiFilter{display:grid;gap:6px;margin:12px 0}
+#aiHitMode{width:100%;min-width:0;min-height:44px}
+#aiSources>div:has(button){grid-template-columns:28px minmax(0,1fr) auto}
+#aiSources [data-review-track]{grid-column:3;grid-row:1/3;font-size:12px;padding:5px 8px;max-width:108px}
+#aiSightings #aiSources [data-review-track]{max-width:108px;overflow-wrap:anywhere}
+#aiSources span{overflow-wrap:anywhere}
+#aiBackToFrame{width:100%;margin:12px 0}

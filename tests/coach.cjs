@@ -67,6 +67,36 @@ const traj = [0, 0.5, 1].map((at) => ({
   ],
 }));
 const paths = A.follow(traj, 500);
+{
+  // One short and two persistent objects, including two of the same
+  // species on the same frame. Review must apply to just one trajectory.
+  const samples = traj.map((s) => ({
+    ...s,
+    objects: s.objects.map((o) => ({ ...o })),
+  }));
+  samples[1].objects.push({ foe: 3, x: 160, y: 260 });
+  const original = JSON.stringify(samples);
+  const index = A.sightingIndex(A.follow(samples, 500)),
+    choices = new Map();
+  const view = (mode) => A.filterSightings(samples, index, choices, mode);
+  assert.equal(view("all").species.get(3).length, 3);
+  assert.equal(view("long").frames[1].objects.length, 2);
+  assert.deepEqual(
+    view("short").frames.map((f) => f.at),
+    [0.5],
+  );
+  assert.equal(view("verified").frames.length, 0);
+  choices.set(0, 12);
+  choices.set(1, 0);
+  assert.deepEqual([...view("verified").species.keys()], [12]);
+  assert.equal(view("all").frames[1].objects[2].foe, 3);
+  assert.equal(view("all").frames[1].objects[1].choice, 0);
+  assert.equal(view("long").frames[1].objects.length, 1);
+  assert.equal(view("all").species.get(12).length, 3);
+  choices.clear();
+  assert.equal(view("verified").frames.length, 0);
+  assert.equal(JSON.stringify(samples), original);
+}
 assert.equal(paths.length, 2);
 assert.ok(paths[0].close && paths[0].advance === 6 && paths[1].still);
 assert.equal(

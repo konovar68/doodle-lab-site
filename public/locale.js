@@ -7,6 +7,16 @@ const Locale = (() => {
   }
   for (const [ru, en] of Sim.monsters) terms[ru] = en;
   Object.assign(terms, {
+    "Показывать":"Show",
+    "Все совпадения":"All matches",
+    "От трёх кадров подряд":"At least three consecutive frames",
+    "Один или два кадра":"One or two frames",
+    "Подтверждённые мной":"Confirmed by me",
+    "Проверить":"Review",
+    "Сначала подтвердите вид в разделе «Проверка мобов».":"Confirm a species in the enemy review section first.",
+    "Нет совпадений по выбранному фильтру.":"No matches for this filter.",
+    "Вернуться к кадру":"Back to frame",
+    "92.0 · Быстрый поиск и проверка совпадений":"92.0 · Faster detection and match review",
     "Для поиска мобов нужна вертикальная запись боя.":"Enemy detection needs a portrait battle recording.",
     "На этих кадрах поиск мобов не выполнялся.":"Enemy detection did not run on these frames.",
     "Просмотреть кадры":"Browse frames",
@@ -17,7 +27,7 @@ const Locale = (() => {
     "Предыдущий кадр":"Previous frame",
     "Следующий кадр":"Next frame",
     "Как читать рамки":"Reading the boxes",
-    "Это исходные совпадения до ваших правок. Пунктир означает совпадение по части силуэта. Сплошная рамка показывает результат поиска по целому силуэту или по вашим образцам.":"These are the original matches before edits. Dashed boxes mark partial silhouettes. Solid boxes mark full silhouettes or personal matches.",
+    "Исправления вида учитываются сразу. Исключённые рамки видны только в режиме «Все совпадения». Даже длинный след может оказаться ошибкой. Пунктир означает совпадение по части силуэта. Сплошная рамка показывает результат поиска по целому силуэту или по вашим образцам.":"Species edits apply immediately. Excluded boxes are visible only in All matches. Even long tracks can be incorrect. Dashed boxes mark partial silhouettes. Solid boxes mark full silhouettes or personal matches.",
     "Базовая модель ищет четыре вида. Остальные требуют личных примеров. Проверяйте совпадения в разделе «Проверка мобов».":"The base model looks for four species. Others need personal examples. Verify matches in the enemy review section.",
     "Примеров с отражениями":"Examples including reflections",
     "На пяти тестовых кадрах обычный поиск нашёл 13 из 20 отмеченных скелетов. Ещё восемь рамок вне разметки. Режим плотных волн нашёл 12 из 20, ещё девять рамок вне разметки.":"In five test frames, standard search found 13 of 20 marked skeletons with eight unmatched boxes. Crowd search found 12 of 20 with nine unmatched boxes.",
