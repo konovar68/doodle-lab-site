@@ -847,3 +847,14 @@ assert.deepEqual(
   }
   assert.deepEqual(A.enemyNames("Skeleton King"), []);
 }
+
+{
+  const log = {};
+  A.readEnemyTag(log, 1, "BOSS\nSkeleton\nSkeleton");
+  assert.deepEqual(A.sightings(log), [{ at: 1, id: 12, count: 1, rank: 0 }]);
+  A.readEnemyTag(log, 3, "Элита Скелет");
+  assert.equal(A.sightings(log)[0].rank, 2);
+  A.readEnemyTag(log, 4, "Boss Skeleton");
+  assert.equal(A.sightings(log)[0].rank, 0);
+  assert.equal(A.sightings(log)[0].count, 3);
+}

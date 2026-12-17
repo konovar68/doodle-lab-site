@@ -1108,6 +1108,7 @@ const AICoach = (() => {
       r.offers = [];
       r.badges = [];
       r.scenes = [];
+      r.rankSamples = [];
     },
     frame(r, s, p) {
       const { w, h, offers } = r;
@@ -1134,6 +1135,21 @@ const AICoach = (() => {
       ) {
         const image = stageBadge(r, s, p);
         if (image) r.badges.push({ image, at: s.at });
+      }
+      if (
+        h >= w &&
+        r.$("OCR")?.checked &&
+        r.$("ReadBoss")?.checked &&
+        r.len > 8 &&
+        r.rankSamples.length < 5 &&
+        s.at - r.start >= (r.len * (r.rankSamples.length + 1)) / 6 &&
+        s.at < r.start + r.len - 3
+      ) {
+        const image = document.createElement("canvas");
+        image.width = w;
+        image.height = Math.round(h * 0.38);
+        image.getContext("2d").drawImage(r.canvas, 0, 0);
+        r.rankSamples.push({ image, at: s.at });
       }
       if (h < w * 1.35) return;
       const last = offers.at(-1),
@@ -2229,7 +2245,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 83.0 · " + title,
+      "Doodle AI Coach 84.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2366,7 +2382,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 83.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 84.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2382,7 +2398,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-83.0.txt",
+            "Doodle-Coach-84.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -2454,14 +2470,17 @@ const AICoach = (() => {
   async function readScenes(r, worker) {
     const hits = [];
     await worker.setParameters({ tessedit_pageseg_mode: "11" });
+    for (const { at, image } of r.rankSamples) {
+      if (r.signal.aborted) return;
+      const raw = (await localOCR(worker.recognize(image), r.signal)).data.text;
+      readEnemyTag(r, at, raw);
+    }
+    r.rankSamples = [];
     for (const { at, image } of r.scenes) {
       if (r.signal.aborted) return;
       const raw = (await localOCR(worker.recognize(image), r.signal)).data.text;
-      for (const id of enemyNames(raw))
-        (r.nameTags ??= []).push({ at, id, rank: rankOCR(raw) });
-      const hit = sceneText(raw),
-        rank = rankOCR(raw);
-      if (rank) (r.rankTags ??= []).push({ rank, at });
+      readEnemyTag(r, at, raw);
+      const hit = sceneText(raw);
       if (!hit.outcome) {
         const mask = document.createElement("canvas");
         mask.width = image.width;
@@ -6384,7 +6403,19 @@ const AICoach = (() => {
         ? "Сохранить как фон на устройстве"
         : "Обучить на этих кадрах · локально";
     if (choice !== undefined) box.append(teach);
+    if (choice) {
+      const rank = document.createElement("label");
+      rank.innerHTML =
+        "Ранг для обучения<select>" + options(rankNames, 0) + "</select>";
+      box.insertBefore(rank, teach);
+      rank.querySelector("select").onchange = () => {
+        for (const ex of training)
+          ex.rank = +rank.querySelector("select").value;
+      };
+    }
     teach.onclick = () => {
+      for (const ex of training)
+        ex.rank = +box.querySelectorAll("select")[1]?.value || 0;
       const added = mergeExamples(r.examples, training);
       r.examples.push(...added);
       r.saveExamples();
@@ -8122,6 +8153,72 @@ const AICoach = (() => {
       env.coverage();
     },
   });
+
+  function readEnemyTag(r, at, raw) {
+    const rank = rankOCR(raw);
+    if (rank) (r.rankTags ??= []).push({ rank, at });
+    for (const line of raw.split(/\r?\n/)) {
+      for (const id of enemyNames(line))
+        (r.nameTags ??= []).push({ at, id, rank: rankOCR(line) });
+    }
+  }
+  function sightings(r) {
+    const groups = new Map();
+    for (const tag of r.nameTags || []) {
+      const g = groups.get(tag.id) || {
+        id: tag.id,
+        at: tag.at,
+        frames: new Set(),
+        ranks: new Set(),
+      };
+      g.frames.add(tag.at);
+      if (tag.rank) g.ranks.add(tag.rank);
+      groups.set(tag.id, g);
+    }
+    return [...groups.values()].map((g) => ({
+      id: g.id,
+      at: g.at,
+      count: g.frames.size,
+      rank: g.ranks.size === 1 ? [...g.ranks][0] : 0,
+    }));
+  }
+  stages.push({
+    setup({ $ }) {
+      $("Options").insertAdjacentHTML(
+        "beforeend",
+        '<label><input id="aiReadBoss" type="checkbox"> Читать имена, боссов и элиту в середине боя · до пяти дополнительных кадров с распознаванием текста</label>',
+      );
+    },
+    render(r) {
+      const rows = sightings(r),
+        { $ } = r;
+      if (!rows.length && !r.rankTags?.length) return;
+      const panel = document.createElement("details");
+      panel.id = "aiNames";
+      panel.open = !!r.namesOpen;
+      panel.innerHTML = `<summary>Имена и ранги · ${rows.length}</summary>
+        <p>Проверьте подписи. Ранг сам по себе не доказывает иммунитет. В расчёт попадёт только выбранная цель.</p>
+        ${(r.rankTags || []).map((t) => `<button data-seek="${t.at}">${stamp(t.at)} · ${rankNames[t.rank]}?</button>`).join("")}
+        ${rows
+          .map(
+            (
+              t,
+            ) => `<article><button data-seek="${t.at}">${stamp(t.at)} · ${Sim.monsters[t.id - 1][0]}</button>
+          <b>${rankNames[t.rank]}? · кадров ${t.count}</b><p>${enemyRisk(t.id, r.diagnosis.config).text}</p>
+          <button data-target="${t.id}">Выбрать главной целью</button></article>`,
+          )
+          .join("")}`;
+      $("Review").append(panel);
+      panel.onclick = (e) => {
+        const id = +e.target.dataset.target;
+        if (!id) return;
+        r.foe = id;
+        r.namesOpen = true;
+        r.render();
+      };
+    },
+  });
+  Object.assign(api, { readEnemyTag, sightings });
 
   return api;
 })();
