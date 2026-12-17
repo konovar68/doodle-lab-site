@@ -1508,31 +1508,33 @@ const AICoach = (() => {
         logits[i] += output[i][j] * hidden[j];
       if (logits[i] > logits[winner]) winner = i;
     }
-    if (!winner || (side === 36) !== (CoachModel.ids[winner] === 3))
-      return null;
+    if (!winner || side >= 32 !== (CoachModel.ids[winner] === 3)) return null;
     const score =
       1 / logits.reduce((s, v) => s + Math.exp(v - logits[winner]), 0);
     return score >= 0.95
       ? { foe: CoachModel.ids[winner], x, y, side, score }
       : null;
   }
-  function detect(gray, h, net = []) {
+  function detect(gray, h, net = [], crowd = false) {
     if (h < 310) return [];
     const vec = new Float32Array(144),
       hidden = new Float32Array(CoachModel.layers[0][1].length),
       hits = [];
-    for (const side of [24, 36])
-      for (let y = Math.ceil(h * 0.14); y < h * 0.765; y += 4)
-        for (let x = side / 2; x <= 240 - side / 2; x += 4) {
+    const stride = crowd ? 3 : 4;
+    for (const side of crowd ? [20, 24, 28, 32, 36, 40] : [24, 36])
+      for (let y = Math.ceil(h * 0.14); y < h * 0.765; y += stride)
+        for (let x = side / 2; x <= 240 - side / 2; x += stride) {
           const p = classify(gray, x, y, side, vec, hidden);
-          if (p) hits.push(p);
+          if (p && (!crowd || p.score >= 0.985)) hits.push(p);
         }
     if (net.length) personalWindows(gray, h, net, hits);
     const found = [];
     for (const obj of hits.sort((a, b) => b.score - a.score)) {
       if (
         found.some(
-          (b) => Math.hypot(obj.x - b.x, obj.y - b.y) < obj.side * 0.72,
+          (b) =>
+            Math.hypot(obj.x - b.x, obj.y - b.y) <
+            obj.side * (crowd ? 0.59 : 0.72),
         )
       )
         continue;
@@ -1540,7 +1542,7 @@ const AICoach = (() => {
         !obj.local &&
         !hits.some(
           (b) =>
-            b !== obj &&
+            (b.x !== obj.x || b.y !== obj.y) &&
             obj.foe === b.foe &&
             Math.hypot(obj.x - b.x, obj.y - b.y) <= 6,
         )
@@ -1555,11 +1557,12 @@ const AICoach = (() => {
     setup({ $ }) {
       $("Options").insertAdjacentHTML(
         "beforeend",
-        `<label><input id="aiDetect" type="checkbox" checked> Искать мобов · бета</label>`,
+        `<label><input id="aiDetect" type="checkbox" checked> Искать мобов · бета</label><label><input id="aiCrowd" type="checkbox"> Плотные волны · поиск в шести размерах, медленнее</label>`,
       );
     },
     init(r) {
       r.detect = r.$("Detect").checked;
+      r.crowd = r.$("Crowd").checked;
       r.net = train(r.examples);
       const cv = document.createElement("canvas");
       cv.width = 240;
@@ -1582,7 +1585,7 @@ const AICoach = (() => {
         gray[i] = Math.round(
           data[j] * 0.299 + data[j + 1] * 0.587 + data[j + 2] * 0.114,
         );
-      s.objects = detect(gray, height, r.net).filter((o) => {
+      s.objects = detect(gray, height, r.net, r.crowd).filter((o) => {
         o.tone = tone(data, 240, o.x, o.y, o.side);
         const refs = r.net.filter((n) => n.foe === o.foe && n.tone);
         const distance = Math.min(...refs.map((n) => colorGap(n.tone, o.tone)));
@@ -1606,7 +1609,7 @@ const AICoach = (() => {
       ]);
       $("Result").insertAdjacentHTML(
         "beforeend",
-        `<section class="sheet"><h2>До проверки · бета</h2><p>Базовая модель ищет четыре силуэта. Для остальных нужны ваши примеры. Личных примеров с учётом отражений · ${r.net.length}. Показаны исходные совпадения по кадрам до ручных правок. Проверьте рамки перед выводами. На трёх проверочных кадрах верно распознано 7 из 18 отмеченных целей. Ещё 2 определены неверно, 9 пропущены. Вид летучей мыши предварительный.</p>${candidates.map(([foe, frames]) => `<button data-seek="${frames[0]?.at || 0}" ${frames.length ? "" : "disabled"}>${Sim.monsters[foe - 1][0]} · ${frames.length}</button>`).join("")}${[
+        `<section class="sheet"><h2>До проверки · бета</h2><p>Базовая модель ищет четыре силуэта. Для остальных нужны ваши примеры. Личных примеров с учётом отражений · ${r.net.length}. ${r.crowd ? "Поиск в шести размерах. " : ""}Показаны исходные совпадения по кадрам до ручных правок. Проверьте рамки перед выводами. На трёх проверочных кадрах верно распознано 7 из 18 отмеченных целей. Две определены неверно, девять пропущены. Вид летучей мыши предварительный.</p>${candidates.map(([foe, frames]) => `<button data-seek="${frames[0]?.at || 0}" ${frames.length ? "" : "disabled"}>${Sim.monsters[foe - 1][0]} · ${frames.length}</button>`).join("")}${[
           2, 3,
         ]
           .map((rank) => {
@@ -2224,7 +2227,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 81.0 · " + title,
+      "Doodle AI Coach 82.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2361,7 +2364,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 81.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 82.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2377,7 +2380,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-81.0.txt",
+            "Doodle-Coach-82.0.txt",
           );
         $("Keep").onclick = () => {
           const training =

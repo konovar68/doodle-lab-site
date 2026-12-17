@@ -7,13 +7,15 @@ import numpy as np
 from PIL import Image
 
 root = Path(__file__).resolve().parents[1]
-net = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else root / "public/aimodel.js"
+mode = "crowd" if "--crowd" in sys.argv else "standard"
+args = [s for s in sys.argv[2:] if s != "--crowd"]
+net = Path(args[0]).resolve() if args else root / "public/aimodel.js"
 script = """
 const fs = require('node:fs');
 const coach = Function(fs.readFileSync(process.argv[1], 'utf8') + ';' +
   fs.readFileSync('public/aicoach.js','utf8') + ';return AICoach')();
 const frame = fs.readFileSync(0);
-console.log(JSON.stringify(coach.detect(frame, frame.length/240)));
+console.log(JSON.stringify(coach.detect(frame, frame.length/240, [], process.argv[2] === "crowd")));
 """
 
 
@@ -21,7 +23,7 @@ def score(name, labels):
     frame = Image.open(Path(sys.argv[1]) / (name + ".png")).convert("L")
     assert frame.width == 240
     hits = json.loads(subprocess.check_output(
-        ["node", "-e", script, str(net)], input=frame.tobytes(), cwd=root
+        ["node", "-e", script, str(net), mode], input=frame.tobytes(), cwd=root
     ))
     # Nearest pairs first, without consulting the predicted class.
     pairs = sorted((np.hypot(p["x"]-x, p["y"]-y) / side, i, j)

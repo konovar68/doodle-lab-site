@@ -820,3 +820,7 @@ assert.equal(A.matchup(6, 15), "Слабость");
   assert.equal(r.tracks[0].path[0].rank, 2);
   assert(!r.tracks[0].verified);
 }
+assert.deepEqual(
+  A.detect(new Uint8Array(240 * 480).fill(210), 480, [], true),
+  [],
+);

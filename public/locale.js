@@ -7,6 +7,7 @@ const Locale = (() => {
   }
   for (const [ru, en] of Sim.monsters) terms[ru] = en;
   Object.assign(terms, {
+    "Плотные волны · поиск в шести размерах, медленнее":"Crowds · six sizes, slower",
     "Проверка мобов":"Enemy review",
     "Устойчивых совпадений нет. Если видите противника, укажите его вручную в разборе потерь.":"No stable matches. If you see an enemy, select it manually in the damage review.",
     "Проверьте один и тот же силуэт в трёх кадрах. Только подтверждённый тип попадёт в список угроз. Правки действуют в этом разборе.":"Compare the same silhouette across three frames. Only confirmed types count as threats. Edits apply to this analysis.",
