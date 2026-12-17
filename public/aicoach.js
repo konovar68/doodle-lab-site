@@ -2702,7 +2702,7 @@ const AICoach = (() => {
         r.priorities = null;
         r.robust = null;
         r.complete = null;
-        r.chance = r.waste = r.regret = null;
+        r.controlAudit = r.chance = r.waste = r.regret = null;
         r.trialKey = key;
       }
       $("Review").insertAdjacentHTML(
@@ -2769,7 +2769,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 105.0 · " + title,
+      "Doodle AI Coach 106.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2788,6 +2788,7 @@ const AICoach = (() => {
       ...d.findings,
       ...episodeReport(r),
       ...(r.marks?.length ? waveRows(r).map(w=>w.text.join(" · ")) : []),
+      ...(r.controlAudit?.text || []),
       ...(r.rematchResult?["Одна замена после поражения · модель",...r.rematchResult.text]:[]),
       ...d.threats.map((x) => x.text),
       ...(d.config.hm ? [ruleText(d.config)] : []),
@@ -2916,7 +2917,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 105.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 106.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2932,7 +2933,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             personal(r).body,
-            "Doodle-Coach-105.0.txt",
+            "Doodle-Coach-106.0.txt",
           );
         $("Keep").onclick = () => {
           const result = personal(r);
@@ -9651,7 +9652,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 105.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 106.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>
@@ -10041,6 +10042,85 @@ const AICoach = (() => {
     draw();
   }
   Object.assign(api, { wavePopulation, riskCells });
+  async function controlAudit(c, path, check, count = 12) {
+    const modes = {
+      FREEZE: "Заморозка",
+      STUN: "Оглушение и паралич",
+      SLOW: "Замедление",
+      PUSH: "Отбрасывание",
+    };
+    const totals = {};
+    let wins = 0,
+      wall = 0;
+    const options = { fixed: true, path };
+    for (let i = 0; i < count; i++) {
+      if (!(await check("Зачёт контроля · " + (i + 1) + " / " + count))) return;
+      const result = Sim.run(
+        { ...c, seed: 1 + ((c.seed - 1 + i) % 99999999) },
+        { ...options, controlLog: true },
+      );
+      wins += +result.won;
+      wall += result.wall / result.maxWall;
+      for (const [key, n] of Object.entries(result.controlLog))
+        totals[key] = (totals[key] || 0) + n;
+    }
+    const rows = [],
+      text = [
+        "Контроль в модели · " +
+          wins +
+          "/" +
+          count +
+          " побед. Стена · " +
+          Math.round((wall * 100) / count) +
+          "%.",
+      ];
+    for (const [key, name] of Object.entries(modes)) {
+      if (!(await check(name))) return;
+      const off = Planner.evaluate(c, count, { ...options, omitControl: key });
+      const delta = Math.round((wall / count - off.wall) * 100);
+      const amount =
+        key === "PUSH"
+          ? (totals.PUSH / count).toFixed(1) +
+            " сдвига, суммарно " +
+            Math.round((totals.distance * 100) / count) +
+            "% пути"
+          : (totals[key] / (10 * count)).toFixed(1) + " с по всем целям";
+      const row = { key, delta, wins: wins - off.wins, amount };
+      rows.push(row);
+      text.push(
+        name +
+          " · " +
+          amount +
+          ". С эффектом относительно боя без него · побед " +
+          (row.wins > 0 ? "+" : "") +
+          row.wins +
+          ", стена " +
+          (delta > 0 ? "+" : "") +
+          delta +
+          " п. п.",
+      );
+    }
+    text.push(
+      "Совмещение эффектов · " +
+        (totals.overlap / (10 * count)).toFixed(1) +
+        " с на бой. При совпадении сначала учитывается заморозка, затем оглушение, затем замедление. Импульс стены остаётся включён.",
+    );
+    return { rows, totals, text };
+  }
+  api.controlAudit = controlAudit;
+  stages.push({
+    render(r) {
+      analysisPanel(
+        r,
+        "controlAudit",
+        "Что даёт контроль?",
+        "Модель · 12 одинаковых стартов для каждого сравнения. Проверенные карты активны с начала боя. По очереди отключаем один вид контроля у мага и учеников, включая самоцветы. Это оценка вклада в модели, длительность по видео не измеряется.",
+        "Проверить эффекты",
+        (c, check) => controlAudit(c, r.diagnosis.path, check),
+        (x) => lines(x.text),
+      );
+    },
+  });
   api.nextThree = nextThree;
   return api;
 })();

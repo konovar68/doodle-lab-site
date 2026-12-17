@@ -1192,3 +1192,17 @@ assert.deepEqual(
   r.points=[[2.5,null]];
   assert.deepEqual(A.riskCells(r,false),[]);
 }
+{
+  const c=Sim.config({hm:true,skills:[2,3,13,23],stage:35,seed:33,waves:4});
+  const plain=Sim.run(c,{fixed:true});
+  const {controlLog,...same}=Sim.run(c,{fixed:true,controlLog:true});
+  assert.deepEqual(plain,same);
+  assert(controlLog.FREEZE+controlLog.STUN+controlLog.SLOW+controlLog.wallPulse<=plain.controlledTicks);
+  for(const key of ["FREEZE","STUN","SLOW","PUSH"]){
+    assert(controlLog[key]>0,key);
+    const off=Sim.run(c,{fixed:true,controlLog:true,omitControl:key});
+    assert.equal(off.controlLog[key],0);
+  }
+  A.controlAudit(c,[],()=>true,2).then(x=>assert.equal(x.rows.length,4));
+  A.controlAudit(c,[],()=>false,2).then(x=>assert.equal(x,undefined));
+}

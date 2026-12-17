@@ -1,4 +1,4 @@
-// Doodle Lab 105.0 • independent experimental model, 2026-12-17.
+// Doodle Lab 106.0 • independent experimental model, 2026-12-17.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -1181,6 +1181,10 @@ const Sim = (() => {
       draw = rng(c.seed ^ 0x26ab5c);
     let profile = baseProfile,
       row = null;
+    // Optional counters only. Preserve random draws and damage in the reference run.
+    const controlLog = options.controlLog ? {
+      FREEZE:0, STUN:0, SLOW:0, PUSH:0, distance:0, overlap:0, wallPulse:0
+    } : null;
     const capture = !!options.capture,
       frames = [],
       chosen =
@@ -1757,7 +1761,7 @@ const Sim = (() => {
           ) {
             if (!duration(m)) {
               events.denied++;
-            } else {
+            } else if (options.omitControl !== mode) {
               const length = Math.max(
                 1,
                 Math.round(
@@ -1769,7 +1773,7 @@ const Sim = (() => {
               m.stop = Math.max(m.stop, tick + length);
               const tag =
                 mode === "FREEZE" ? "freeze" : p.i === 9 ? "paralysis" : "stun";
-              if (capture) m[tag] = Math.max(m[tag] || 0, tick + length);
+              if (capture || controlLog) m[tag] = Math.max(m[tag] || 0, tick + length);
               stat.control++;
             }
           } else events.denied++;
@@ -1796,6 +1800,7 @@ const Sim = (() => {
             events.denied++;
             continue;
           }
+          if (options.omitControl === mode) continue;
           const len = Math.max(
             1,
             Math.round(
@@ -1804,7 +1809,7 @@ const Sim = (() => {
                 (m.boss ? c.bossControl / 100 : 1),
             ),
           );
-          if (capture && mode !== "SLOW") {
+          if ((capture || controlLog) && mode !== "SLOW") {
             const tag =
               mode === "PUSH"
                 ? "pushed"
@@ -1815,7 +1820,14 @@ const Sim = (() => {
                     : "stun";
             m[tag] = Math.max(m[tag] || 0, tick + (mode === "PUSH" ? 4 : len));
           }
-          if (mode === "PUSH") m.y = Math.max(0, m.y - len * p.push * 0.008);
+          if (mode === "PUSH") {
+            const before = m.y;
+            m.y = Math.max(0, m.y - len * p.push * 0.008);
+            if (controlLog && m.y < before) {
+              controlLog.PUSH++;
+              controlLog.distance += before - m.y;
+            }
+          }
           else {
             const k = mode === "SLOW" ? "slow" : "stop";
             if (mode === "FREEZE")
@@ -1880,6 +1892,7 @@ const Sim = (() => {
                 m.stop = tick;
                 m.slow = tick;
                 m.frozenUntil = tick;
+                if (controlLog) m.freeze = m.stun = m.paralysis = tick;
               }
               if (c.physics.phase === 3) {
                 spawn(false);
@@ -1912,6 +1925,16 @@ const Sim = (() => {
           if (m.hp > 0) {
             activeTicks++;
             if (tick < m.stop || tick < m.slow) controlledTicks++;
+            if (controlLog) {
+              // One state per live target and tick. Count overlaps separately.
+              const ice = tick < m.stop && tick < m.freeze;
+              const stun = tick < m.stop && (tick < m.stun || tick < m.paralysis);
+              if (+ice + +stun + +(tick < m.slow) > 1) controlLog.overlap++;
+              if (ice) controlLog.FREEZE++;
+              else if (stun) controlLog.STUN++;
+              else if (tick < m.stop) controlLog.wallPulse++;
+              else if (tick < m.slow && !(tick < m.rageUntil)) controlLog.SLOW++;
+            }
             if (tick < m.stop) stopped++;
             else
               m.y +=
@@ -2029,6 +2052,7 @@ const Sim = (() => {
       stopped,
       activeTicks,
       controlledTicks,
+      ...(controlLog ? { controlLog } : {}),
       wallLoss,
       timeout,
       escaped,
