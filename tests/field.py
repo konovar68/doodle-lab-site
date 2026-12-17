@@ -218,6 +218,12 @@ def check_field(page, base):
     expect(page.locator('#futureList')).to_contain_text('Песочница',timeout=20000)
     expect(page.locator('#futureList')).to_contain_text('День 90 · покупок 0')
     expect(page.locator('#futureList')).to_contain_text('нет дохода')
+    page.evaluate('Lab.context().save("favorites",[{id:17,author:"<img>",code:Planner.encode(Lab.context().c)}])')
+    page.goto(base+'#favorites')
+    expect(page.locator('#fieldBody article')).to_contain_text('<img>')
+    expect(page.locator('#fieldBody article img')).to_have_count(0)
+    page.click('[data-unkeep]')
+    expect(page.locator('#fieldBody article')).to_have_count(0)
     # Next checks
     assert not errors,errors
     page.close()

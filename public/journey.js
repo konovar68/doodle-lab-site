@@ -764,6 +764,12 @@ DL15-RESULT ${JSON.stringify(metric)}
           b.id - a.id,
       );
   }
+  function borrowSkills(c, build) {
+    if (!Array.isArray(build?.skills) || !build.skills.length ||
+        build.skills.length > c.slots || (!c.hm && build.skills.some(k => k > 15))) return null;
+    const test = Sim.config({ ...c, skills:build.skills });
+    return test.skills.length === build.skills.length ? test : null;
+  }
   function community(root, { c, read, save, esc, onStop }) {
     const offline = document.documentElement.hasAttribute("data-offline");
     const q = (id) => root.querySelector("#" + id);
@@ -790,7 +796,7 @@ DL15-RESULT ${JSON.stringify(metric)}
         "Билды и прохождения игроков. Рейтинг зависит от голосов сообщества. Прогнозы симулятора приводятся отдельно.",
       ) +
       `
- <div class="tokens"><a href="#archive">Архив и профили авторов</a><a href="#library">Билды из источников</a><a href="#calibrate">Журнал боёв</a><a href="#updates">История изменений</a><a href="${forum}">Обсуждения GitHub ↗</a></div>
+ <div class="tokens"><a href="#favorites">Избранное</a><a href="#archive">Архив и профили авторов</a><a href="#library">Билды из источников</a><a href="#calibrate">Журнал боёв</a><a href="#updates">История изменений</a><a href="${forum}">Обсуждения GitHub ↗</a></div>
  <div class="labgrid"><section class="sheet"><h2>Поделиться</h2>
  <label>Билд или запись боя<select id="choosePost">${all.map(([name], i) => `<option value="${i}">${esc(name)}</option>`).join("")}</select></label>
  <div id="previewPost"></div>
@@ -855,6 +861,7 @@ DL15-RESULT ${JSON.stringify(metric)}
  <button data-journal="${x.id}">Добавить в журнал сверки</button><small role="status"></small>`
      : ""
  }
+ <div class="tokens"><button data-try="${x.id}">Проверить с моими вещами</button><button data-keep="${x.id}">В избранное</button></div><div data-check="${x.id}" aria-live="polite"></div>
  <p><a href="#hero/${x.code}">Сравнить билд</a></p><a href="${x.href}" rel="noreferrer">Оценить и обсудить · ${x.comments} ↗</a></article>`;
           })
           .join("") ||
@@ -863,6 +870,32 @@ DL15-RESULT ${JSON.stringify(metric)}
     for (const id of ["rankStage", "rankMode", "realOnly", "filterAuthor"])
       q(id).oninput = display;
     q("board").onclick = (e) => {
+      const control = e.target.closest("[data-try],[data-keep]");
+      if (control) {
+        const post = posts.find(x => x.id === +(control.dataset.try || control.dataset.keep));
+        if (!post) return;
+        const out = root.querySelector('[data-check="' + post.id + '"]');
+        if (control.dataset.keep) {
+          const saved = read("favorites", []);
+          const list = (Array.isArray(saved) ? saved : []).filter(v => v?.id !== post.id);
+          if (list.length >= 20) {
+            out.textContent = "Сохранено 20 сборок. Освободите место в избранном.";
+            return;
+          }
+          out.innerHTML = save("favorites", [{id: post.id, author: post.author, code:post.code}, ...list])
+            ? '<a href="#favorites">В избранном →</a>' : 'Не удалось сохранить';
+          return;
+        }
+        const test = borrowSkills(c, post.build);
+        if (!test) {
+          out.textContent = "Набор не подходит по режиму или числу слотов.";
+          return;
+        }
+        const a = Planner.evaluate(c, 8), b = Planner.evaluate(test, 8);
+        out.innerHTML = "<p>Меняются только навыки. Сохраняются ваши уровни, этап и настройки.</p><p>Свои · " +
+          Planner.score(a) + "</p><p>Из публикации · " + Planner.score(b) + "</p>";
+        return;
+      }
       const b = e.target.closest("[data-journal]");
       if (!b) return;
       const item = posts.find((x) => x.id === +b.dataset.journal);
@@ -959,7 +992,7 @@ DL15-RESULT ${JSON.stringify(metric)}
     spare,
     agenda,
     milestones,
-    readPost,profileCode,decodeProfile,
+    borrowSkills,readPost,profileCode,decodeProfile,
     ranked,
     draft,
     results,

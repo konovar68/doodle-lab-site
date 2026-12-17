@@ -1539,6 +1539,79 @@ const Field = (() => {
       $("#forecast").disabled = false;
     };
   });
+  function favorites(read) {
+    const raw = read("favorites", []);
+    return (Array.isArray(raw) ? raw : []).slice(0, 20).flatMap((x) => {
+      if (
+        !Number.isSafeInteger(x?.id) ||
+        x.id < 1 ||
+        typeof x.author !== "string" ||
+        typeof x.code !== "string" ||
+        !/^[a-zA-Z0-9_-]+$/.test(x.code)
+      )
+        return [];
+      const build = Planner.decode(x.code);
+      return build && Planner.encode(build) === x.code
+        ? [{ id: x.id, author: x.author.slice(0, 50), build, code: x.code }]
+        : [];
+    });
+  }
+  register(
+    "favorites",
+    "Избранное",
+    "Favorites",
+    (root, { read, save, esc, c }) => {
+      function draw() {
+        const all = favorites(read);
+        root.innerHTML =
+          heading(
+            "Избранные сборки",
+            "До 20 снимков из сообщества на этом устройстве. После сохранения доступны без сети.",
+          ) +
+          '<section class="sheet"><a href="#community">К публикациям игроков →</a><p role="status"></p>' +
+          (all
+            .map(
+              ({ id, author, build, code }) =>
+                '<article class="entry"><h3>' +
+                esc(author) +
+                " · " +
+                (build.hm ? "ХМ " : "Этап ") +
+                build.stage +
+                "</h3><p>" +
+                build.skills.map((k) => Sim.trees[k - 1].ru).join(" · ") +
+                "</p><p>" +
+                (Journey.borrowSkills(c, build)
+                  ? "Подходит по режиму и слотам"
+                  : "Проверьте режим и слоты") +
+                '</p><div class="tokens"><a href="#hero/' +
+                code +
+                '">Сравнить</a><a href="https://github.com/konovar68/doodle-lab-site/issues/' +
+                id +
+                '" rel="noreferrer">Публикация №' +
+                id +
+                '</a><button data-unkeep="' +
+                id +
+                '">Убрать</button></div></article>',
+            )
+            .join("") || "<p>Сохраните сборку в рейтинге сообщества.</p>") +
+          "</section>";
+        for (const btn of root.querySelectorAll("[data-unkeep]"))
+          btn.onclick = () => {
+            if (
+              save(
+                "favorites",
+                all
+                  .filter((x) => x.id !== +btn.dataset.unkeep)
+                  .map(({ id, code, author }) => ({ id, code, author })),
+              )
+            )
+              draw();
+            else note(root, "Не удалось обновить список");
+          };
+      }
+      draw();
+    },
+  );
   function takeProfile(ctx) {
     return {
       hero: Lab.context().c,

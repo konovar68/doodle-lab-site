@@ -1101,7 +1101,7 @@ const Ultimate = (() => {
     <label>Логин<input id="userDav" autocomplete="off"></label>
     <label>Пароль приложения<input id="authDav" type="password" autocomplete="off"></label>
     <small>Доступы не сохраняются приложением. Загрузка добавляет профиль. Запись отправляет активного мага и создаёт файл, если его нет. Для обновления сначала загрузите файл на этой странице. При изменении файла сервер должен отклонить запись.</small>
-    <button id="pull">Загрузить с сервера</button> <button id="push">Записать на сервер</button><p id="remoteNote" role="status"></p>`
+    <button id="pull">Загрузить с сервера</button> <button id="push">Записать на сервер</button><div id="copyDiff" hidden></div><p id="remoteNote" role="status"></p>`
         : "В автономной версии используйте код для переноса. Ручная синхронизация доступна на сайте."
     }</section></div>`,
       );
@@ -1178,10 +1178,19 @@ const Ultimate = (() => {
       bind("unseal", async (pass) =>
         add(await openCopy(q("encrypted").value, pass)),
       );
+      const clearPreview = () => {
+        if (q("copyDiff")) {
+          q("copyDiff").replaceChildren();
+          q("copyDiff").hidden = true;
+        }
+      };
+      for (const id of ["dest","userDav","authDav","phrase"])
+        q(id)?.addEventListener("input", () => { last = null; clearPreview(); });
       for (const action of ["push", "pull"])
         bind(
           action,
           async (pass) => {
+            clearPreview();
             const url = endpoint(q("dest").value),
               user = q("userDav").value,
               auth = q("authDav").value;
@@ -1221,11 +1230,39 @@ const Ultimate = (() => {
             )
               throw Error();
             const tag = res.headers.get("etag");
-            const result = write
-              ? "Копия отправлена"
-              : add(await openCopy(await res.text(), pass));
-            last = { url, user, tag: /^"[^"]+"$/.test(tag) ? tag : null };
-            return result;
+            const version = { url, user, tag: /^"[^"]+"$/.test(tag) ? tag : null };
+            if (write) {
+              last = version;
+              return "Копия отправлена";
+            }
+            const other = await openCopy(await res.text(), pass);
+            const current = snapshot();
+            const diff = q("copyDiff");
+            diff.hidden = false;
+            const summary = p => (p.c.hm ? "ХМ " : "Этап ") + p.c.stage + " · атака " + p.c.attack +
+              " · монеты " + p.wallet.coins + " · " + p.c.skills.map(i => Sim.trees[i-1].ru).join(" / ");
+            const names = {c:"Билд",wallet:"Запасы",daily:"Доход",goals:"Цели",inventory:"Инвентарь",paths:"Пути",allowed:"Навыки",mapStars:"Звёзды",roster:"Ученики"};
+            const changed = Object.keys(names).filter(k => JSON.stringify(other[k]) !== JSON.stringify(current[k]));
+            diff.replaceChildren();
+            for (const text of ["Сейчас · " + summary(current), "Копия «" + other.name + "» · " + summary(other),
+                  changed.length ? "Различаются · " + changed.map(k => names[k]).join(", ") : "Данные профилей совпадают"]) {
+              const p = document.createElement("p");
+              p.textContent = text;
+              diff.append(p);
+            }
+            const accept = document.createElement("button");
+            accept.id = "acceptRemote";
+            accept.textContent = "Добавить отдельным профилем";
+            accept.onclick = () => {
+              try {
+                q("remoteNote").textContent = add(other);
+                last = version;
+                diff.hidden = true;
+                diff.replaceChildren();
+              } catch { q("remoteNote").textContent = "Нет места для новой копии."; }
+            };
+            diff.append(accept);
+            return "Проверьте различия. Текущий маг сохранится.";
           },
           true,
         );

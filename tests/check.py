@@ -279,7 +279,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-170.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-180.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -691,6 +691,10 @@ def check_journey(page, base):
     page.click('#loadBoard')
     expect(page.locator('#board')).to_contain_text('3 голосов')
     expect(page.locator('#board img')).to_have_count(0)
+    page.click('[data-try]')
+    expect(page.locator('[data-check]')).to_contain_text('Из публикации')
+    page.click('[data-keep]')
+    expect(page.locator('[data-check]')).to_contain_text('В избранном')
     page.check('#realOnly')
     page.click('[data-journal]')
     expect(page.locator('#board')).to_contain_text('Запись добавлена')
@@ -766,6 +770,8 @@ def check_journey(page, base):
     page.click('#push')
     expect(page.locator('#remoteNote')).to_contain_text('отправлена')
     page.click('#pull')
+    expect(page.locator('#copyDiff')).to_contain_text('Сейчас')
+    page.click('#acceptRemote')
     expect(page.locator('#remoteNote')).to_contain_text('Добавлен')
     page.click('#push')
     expect(page.locator('#remoteNote')).to_contain_text('изменился')
