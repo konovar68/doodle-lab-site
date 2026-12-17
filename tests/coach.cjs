@@ -930,3 +930,34 @@ assert.deepEqual(
   assert.deepEqual(g[0].contrast, [{ id: 10, w: 2, l: 0 }]);
   assert.deepEqual(g[0].peak, [4, 2]);
 }
+
+{
+  const c = Sim.config({ skills: [10, 13], stage: 8, hm: false });
+  const sample = {
+    hm: false,
+    stage: 8,
+    result: 2,
+    hp: 3,
+    len: 51,
+    drop: 20,
+    skills: [10, 13],
+    path: [],
+    risks: [],
+    threats: [3, 100],
+  };
+  const pool = A.personalizedPool(
+    c,
+    [1, 5, 10, 16],
+    [
+      { data: sample },
+      { data: { ...sample, example: 42 } },
+      { data: { ...sample, example: 44, hm: true, threats: [5] } },
+    ],
+  );
+  assert.deepEqual(pool.targets, [3]);
+  assert(
+    pool.sets.length > 0 &&
+      pool.sets.flat().every((i) => [1, 5, 10].includes(i)),
+  );
+  assert.equal(A.personalizedPool(c, null, []).sets.length, 0);
+}

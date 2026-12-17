@@ -2243,7 +2243,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 87.0 · " + title,
+      "Doodle AI Coach 88.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2381,7 +2381,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 87.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 88.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2397,7 +2397,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-87.0.txt",
+            "Doodle-Coach-88.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -8444,5 +8444,162 @@ const AICoach = (() => {
   }
   api.groupAttempts = groupAttempts;
 
+  function personalizedPool(c, raw, history) {
+    const allowed = Array.isArray(raw) ? raw : c.skills;
+    const legal = [...new Set(allowed)].filter(
+      (x) => Number.isInteger(x) && x >= 1 && x <= (c.hm ? 23 : 15),
+    );
+    const wins = [],
+      foes = new Map(),
+      seen = new Set();
+    for (const entry of history) {
+      const x = entry?.data;
+      if (
+        !validRecord(x) ||
+        x.demo ||
+        x.stage !== c.stage ||
+        x.hm !== c.hm ||
+        !Number.isInteger(x.example) ||
+        seen.has(x.example)
+      )
+        continue;
+      seen.add(x.example);
+      if (
+        x.result === 1 &&
+        x.skills.length === c.skills.length &&
+        x.skills.every((id) => legal.includes(id))
+      )
+        wins.push(x.skills);
+      if (x.result === 2 && Array.isArray(x.threats))
+        for (const id of new Set(x.threats)) {
+          if (Number.isInteger(id) && Sim.traits(id))
+            foes.set(id, (foes.get(id) || 0) + 1);
+        }
+    }
+    const sets = new Map();
+    for (const row of [
+      ...wins,
+      ...combinations(c, legal, c.skills.length, 32),
+    ]) {
+      const key = [...row].sort((a, b) => a - b).join(",");
+      if (new Set(row).size === row.length) sets.set(key, row);
+    }
+    const targets = [...foes]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map((x) => x[0]);
+    return { sets: [...sets.values()], targets, wins: wins.length };
+  }
+  async function accountFit(env, check) {
+    const c = Sim.config({ ...env.c, trial: 0, arena: null }),
+      allowed = env.read("allowed", null);
+    const pool = personalizedPool(c, allowed, env.read("coachHistory", []));
+    const targets = pool.targets;
+    const skills = await robustBuild(c, targets, allowed, check, pool.sets);
+    if (!skills) return;
+    const start = skills.build || c;
+    const variants = [{ name: "Только навыки", build: start }];
+    const pupils = Ultimate.roster(env.read("roster", [])).filter(
+      (p) => c.hm || p.skill <= 15,
+    );
+    const teams = pupils.length === 1 ? [pupils] : Ultimate.pairs(pupils, c.hm);
+    for (const team of teams)
+      variants.push({
+        name: "Ученики · " + team.map((x) => x.name).join(" + "),
+        build: Sim.config({ ...start, pupils: team }),
+      });
+    for (const x of jewelOptions(start, {
+      ...env.read("inventory", {}),
+      ...env.stock,
+    })) {
+      variants.push({
+        name:
+          Sim.slots[x.i] +
+          " · ячейка " +
+          (x.n + 1) +
+          " · " +
+          env.gemName(x.item.gem, x.item.rank) +
+          " · " +
+          Sim.ranks[x.item.rank],
+        build: x.build,
+      });
+    }
+    function measure(build, count, offset) {
+      const validation = Sim.config({
+        ...build,
+        seed: 1 + ((c.seed + offset) % 99990000),
+      });
+      const trials = [0, ...targets].map((id) =>
+        Planner.evaluate({ ...validation, trial: id }, count),
+      );
+      return trials.sort(Planner.compare).at(-1);
+    }
+    for (const [i, row] of variants.entries()) {
+      if (
+        i % 4 === 0 &&
+        !(await check("Сравнение замен · " + (i + 1) + " / " + variants.length))
+      )
+        return;
+      row.pre = measure(row.build, 2, 8711);
+    }
+    const finalists = variants
+      .slice()
+      .sort((a, b) => Planner.compare(a.pre, b.pre))
+      .slice(0, 4);
+    if (!finalists.includes(variants[0])) finalists.push(variants[0]);
+    for (const row of finalists) {
+      if (!(await check("Проверка на новых волнах"))) return;
+      row.result = measure(row.build, 12, 10543);
+    }
+    const base = measure(c, 12, 10543),
+      best = finalists.sort((a, b) => Planner.compare(a.result, b.result))[0];
+    const improve =
+      best.result.wins > base.wins ||
+      (best.result.wins === base.wins && best.result.wall - base.wall >= 0.02);
+    return {
+      build: improve ? best.build : null,
+      text: [
+        Array.isArray(allowed)
+          ? "Учтён список доступных навыков."
+          : "Список навыков не задан. Проверяем текущую сборку.",
+        "Личных побед в подборе · " +
+          pool.wins +
+          " · наборов " +
+          pool.sets.length,
+        "Волны этапа" +
+          (targets.length
+            ? " и цели из поражений · " +
+              targets.map((id) => Sim.monsters[id - 1][0]).join(", ")
+            : ""),
+        "Худший сценарий в модели, 12 боёв на каждый вариант",
+        "Сейчас · " + score(base),
+        "Кандидат · " + score(best.result),
+        ...(improve
+          ? [best.build.skills.map(spell).join(" + "), best.name]
+          : ["Выигрыш замены не подтверждён. Оставьте текущую сборку."]),
+      ],
+    };
+  }
+  stages.push({
+    setup(env) {
+      const box = accountTool(
+        env,
+        "PersonalKit",
+        "Сборка по моим боям",
+        "<p>Учтём сохранённые с согласия бои этого этапа и режима, доступные навыки, одну замену камня или учеников. Все расходы нулевые. Сравнение по самому сложному сценарию.</p>",
+        "Проверить мой набор",
+        (_, check) => accountFit(env, check),
+        (result, out) => {
+          out.innerHTML =
+            lines(result.text.map(env.esc)) +
+            (result.build
+              ? `<a href="#hero/${Planner.encode(result.build)}">Открыть в лаборатории</a>`
+              : "");
+        },
+      );
+      env.$("Dashboard").querySelector(".aiCompass").after(box);
+    },
+  });
+  Object.assign(api, { personalizedPool, accountFit });
   return api;
 })();
