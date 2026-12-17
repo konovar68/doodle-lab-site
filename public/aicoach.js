@@ -496,6 +496,7 @@ const AICoach = (() => {
           if (signal.aborted) return;
         }
         run.render = () => {
+          run.rematchResult=null;
           run.stopReplay?.();
           run.cancelChat?.();
           run.cancelClip?.();
@@ -620,7 +621,21 @@ const AICoach = (() => {
         scores[j] += Math.abs(glyphs[j][i] - (9 * count) / Math.max(1, n));
     }
     const min = Math.min(...scores);
-    return min > 136 ? null : scores.indexOf(min);
+    if (min > 136) return null;
+    const best = scores.indexOf(min);
+    // At low resolution 5 and 6 can have similar occupancy. Look for the
+    // closed left edge of the lower loop, away from both horizontal strokes.
+    if (best === 5 || best === 6) {
+      let joined = 0;
+      for (const f of [0.59, 0.66, 0.73]) {
+        const row = c + Math.floor((d - c) * f);
+        for (let col = a; col < a + Math.ceil((b - a) * 0.3); col++)
+          if (white(col, row)) { joined++; break; }
+      }
+      if (joined === 3) return 6;
+      if (joined < 2) return 5;
+    }
+    return best;
   }
   function hud(p, w, h) {
     if (h < w || w < 245) return null;
@@ -678,8 +693,14 @@ const AICoach = (() => {
       const { hud: h, at } = samples[i],
         other = samples[i + 1].hud;
       if (!h || !other) continue;
-      if (h.wave && h.wave === other.wave && h.wave > (marks.at(-1)?.[1] || 0))
-        marks.push([at, h.wave]);
+      const previous = marks.at(-1)?.[1] || 0;
+      if (h.wave && h.wave === other.wave && h.wave > previous) {
+        const next = samples.slice(i, i + 8).map(s => s.hud?.wave).filter(Boolean);
+        const support = next.filter(w => w === h.wave).length;
+        const returns = next.filter(w => w < h.wave).length;
+        if (support > returns && (returns < 2 || support >= 5))
+          marks.push([at, h.wave]);
+      }
       if (
         h.time !== null &&
         other.time !== null &&
@@ -2732,7 +2753,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 102.0 · " + title,
+      "Doodle AI Coach 103.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2750,6 +2771,8 @@ const AICoach = (() => {
       ...quality(r),
       ...d.findings,
       ...episodeReport(r),
+      ...(r.marks?.length ? waveRows(r).map(w=>w.text.join(" · ")) : []),
+      ...(r.rematchResult?["Одна замена после поражения · модель",...r.rematchResult.text]:[]),
       ...d.threats.map((x) => x.text),
       ...(d.config.hm ? [ruleText(d.config)] : []),
       ...d.problems,
@@ -2877,7 +2900,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 102.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 103.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2892,10 +2915,11 @@ const AICoach = (() => {
           transfer(
             $("Output"),
             "Скачать отчёт",
-            result.body,
-            "Doodle-Coach-102.0.txt",
+            personal(r).body,
+            "Doodle-Coach-103.0.txt",
           );
         $("Keep").onclick = () => {
+          const result = personal(r);
           const training =
             !!$("Teach")?.checked && !!r.outcome && !r.demo && !!stageOf(r);
           const entries = history(r).filter(
@@ -3121,10 +3145,10 @@ const AICoach = (() => {
   }
   function matchPatch(vec, net) {
     if (!vec) return null;
-    let best = null,
+    let best = null, bestSide=0,
       second = 0;
     const cutoff = net.length >= 6 ? 174 : 80;
-    for (const { foe, center } of net) {
+    for (const { foe, center, side } of net) {
       let d = 0;
       for (let j = 0; j < 144 && d < cutoff; j++)
         d += (center[j] - vec[j]) ** 2;
@@ -3133,6 +3157,7 @@ const AICoach = (() => {
       if (!best || score > best.score) {
         if (best && best.foe !== foe) second = best.score;
         best = { score, foe };
+        bestSide=side;
       } else if (foe !== best.foe) second = Math.max(second, score);
     }
     if (best?.score > 0.69 && best.score - second > 0.065) return best;
@@ -3155,7 +3180,7 @@ const AICoach = (() => {
     if (
       count < 6 ||
       positive - negative < 0.08 ||
-      positive < (net[0].side >= 30 ? 0.76 : 0.9)
+      positive < (bestSide >= 30 ? 0.76 : 0.9)
     )
       return null;
     return { foe: best.foe, score: positive, transfer: true };
@@ -5531,6 +5556,8 @@ const AICoach = (() => {
       ["Panelpriorities", "Мой план", r.priorities],
       ["Panelrating", "Прогноз", r.rating],
       ["Damage", "Урон", r.damage?.length],
+      ["WaveReport","Разбор по волнам"],
+      ["Rematch","Замена после поражения",r.rematchResult?.best],
       ["Episodes", "Потери HP"],
       ["TrackReview", "Проверка мобов"],
       ["Names", "Имена и ранги"],
@@ -6871,6 +6898,29 @@ const AICoach = (() => {
     }
     return [p[0], p[Math.floor(p.length / 2)], p.at(-1)];
   }
+  function trainingFrames(t, at) {
+    const points = new Set(reviewFrames(t,at));
+    for (let i=0;i<7;i++)
+      points.add(t.path[Math.round(i*(t.path.length-1)/6)]);
+    return [...points].sort((a,b)=>a.at-b.at);
+  }
+  // Hold out the entire original sample including its mirror. A match here
+  // measures internal consistency, not accuracy on independent battles.
+  function auditTraining(rows) {
+    const examples=validExamples(rows), net=train(examples);
+    let matched=0, confused=0, unknown=0;
+    for (const [i,e] of examples.entries()) {
+      const side=Math.max(12,Math.round(e.side/6)*6);
+      const bank=net.filter(n=>n.sample!==i && Math.abs(n.side-side)<=4);
+      bank.prototypes=classCenters(bank);
+      const hit=matchPatch(features(e.pixels),bank);
+      if (!hit) unknown++;
+      else if(hit.foe===e.foe) matched++;
+      else confused++;
+    }
+    return {matched,confused,unknown};
+  }
+  Object.assign(api,{trainingFrames,auditTraining});
   function trackPanel(r) {
     const { $, originalTracks: tracks, trackChoices: votes, v } = r;
     if (!tracks?.length) {
@@ -6884,7 +6934,7 @@ const AICoach = (() => {
     const i = r.trackIndex ?? 0,
       t = tracks[i],
       choice = votes.get(i);
-    const pics = reviewFrames(t, r.returnLoss);
+    const pics = choice===undefined ? reviewFrames(t,r.returnLoss) : trainingFrames(t,r.returnLoss);
     const box = document.createElement("details");
     box.id = "aiTrackReview";
     box.open = !!r.trackOpen;
@@ -6893,7 +6943,8 @@ const AICoach = (() => {
       <div class="aiTrackBar"><button data-prev aria-label="Предыдущий след" ${i === 0 ? "disabled" : ""}>←</button>
       <b>${i + 1} / ${tracks.length} · ${Sim.monsters[t.foe - 1][0]}?</b>
       <button data-next aria-label="Следующий след" ${i + 1 === tracks.length ? "disabled" : ""}>→</button></div>
-      <div class="aiTrackStrip">${pics.map((p) => `<button data-seek="${p.at}"><canvas width="156" height="156"></canvas><span>${stamp(p.at)}</span></button>`).join("")}</div>
+      ${choice===undefined?"":"<p>Для обучения оставьте только чёткие кадры с правильной меткой. Снимите отметки с перекрытых целей.</p>"}
+      <div class="aiTrackStrip">${pics.map((p,i) => `<div><button data-seek="${p.at}"><canvas width="156" height="156"></canvas><span>${stamp(p.at)}.${Math.floor(p.at*10)%10}</span></button>${choice===undefined?"":'<label><input type="checkbox" data-teach="'+i+'" checked> Взять</label>'}</div>`).join("")}</div>
       <small role="status"></small>
       <p>${t.path.length} кадров · ${t.close ? "У стены" : "На поле"} · ${choice === undefined ? "Требует проверки" : choice ? "Подтверждено · " + Sim.monsters[choice - 1][0] : "Исключено"}</p>
       <label>Кто на кадрах?<select>${options(["Ложное совпадение", ...Sim.monsters.map((m) => m[0])], choice ?? t.foe)}</select></label>
@@ -6964,13 +7015,33 @@ const AICoach = (() => {
     teach.onclick = () => {
       for (const ex of training)
         ex.rank = +box.querySelectorAll("select")[1]?.value || 0;
-      const added = mergeExamples(r.examples, training);
+      const chosen=[...box.querySelectorAll("[data-teach]:checked")].map(el=>training[+el.dataset.teach]);
+      if (!chosen.length) {
+        status.textContent="Выберите хотя бы один кадр.";
+        return;
+      }
+      const added = mergeExamples(r.examples, chosen);
       r.examples.push(...added);
       r.saveExamples();
       status.textContent = added.length
         ? "Новых примеров · " + added.length + ". Запустите разбор заново."
         : "Нет новых примеров или база заполнена.";
+      if (!added.length) return;
       teach.disabled = true;
+      const undo=document.createElement("button");
+      undo.id="aiUndoTrack";
+      undo.textContent="Отменить добавление · "+added.length;
+      box.append(undo);
+      undo.onclick=()=>{
+        for(const example of added) {
+          const index=r.examples.indexOf(example);
+          if(index>=0)r.examples.splice(index,1);
+        }
+        r.saveExamples();
+        status.textContent="Добавление отменено.";
+        teach.disabled=false;
+        undo.remove();
+      };
     };
     let loading = false,
       ready = false;
@@ -8706,6 +8777,20 @@ const AICoach = (() => {
             env.enemyIndex || 0,
           )}</select></label><article></article>`;
         const select = panel.querySelector("select");
+        if(env.examples.length){
+          const audit=document.createElement("details");
+          audit.id="aiAuditTraining";
+          audit.innerHTML="<summary>Проверить примеры · "+env.examples.length+
+            "</summary><p>Каждый кадр и его отражение по очереди исключаются из обучения. Проверяем, узнают ли его остальные примеры похожего размера. Это проверка своей базы, а не точности на новых боях.</p><p role='status'></p>";
+          audit.ontoggle=()=>{
+            if(!audit.open) return;
+            const result=auditTraining(env.examples);
+            audit.querySelector("[role]").textContent="Совпало · "+result.matched+
+              ". Другая метка · "+result.confused+". Не распознано · "+result.unknown+
+              ". Фон тоже считается меткой. При ошибках проверьте подписи и добавьте другие ракурсы.";
+          };
+          panel.append(audit);
+        }
         const show = () => {
           env.enemyIndex = +select.value;
           const id = env.enemyIndex + 1,
@@ -9550,7 +9635,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 102.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 103.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>
@@ -9583,6 +9668,203 @@ const AICoach = (() => {
   stages.push({
     render(r) {
       Field.replayHM(r, stageOf(r));
+    },
+  });
+  // Boundaries belong to the next wave. Never interpolate a missing wave number
+  // or charge a health drop across an unreadable interval to a particular wave.
+  function waveRows(r) {
+    const end = r.start + r.len;
+    const marks = r.marks.filter(([at]) => at >= r.start && at < end);
+    const starts = marks.slice();
+    if (!starts.length || starts[0][0] > r.start) starts.unshift([r.start, null]);
+    const picks = r.offers.filter(o => (o.confirmed && o.key) || o.hmChecked);
+    return starts.map(([from, wave, manual], i) => {
+      const next = starts[i + 1], to = next?.[0] ?? end;
+      const inside = t => t >= from && (next ? t < to : t <= to);
+      const points = r.summary.clean.filter(([t]) => inside(t));
+      const gaps = r.points.filter(([t,hp]) => inside(t) && hp === null).map(([t]) => t);
+      let loss=0, peak=0, moment, pairs=0, uncertain=0;
+      for(let j=1; j<points.length; j++){
+        const [a, hp] = points[j-1], [b, current] = points[j];
+        const diff=hp-current;
+        if(b-a>1.5 || gaps.some(t=>t>a && t<b)){
+          if(diff>=3) uncertain+=diff;
+          continue;
+        }
+        pairs++;
+        if(diff<3) continue;
+        loss+=diff;
+        if(diff>peak){ peak=diff; moment=b; }
+      }
+      const foes=new Set();
+      for(const t of r.tracks || [])
+        if(t.verified && t.path.some(p=>inside(p.at) && p.y>=r.height*.69)) foes.add(t.foe);
+      for(const n of r.notes || [])
+        if(n.foe && inside(n.at) && (n.y+n.side/2)/n.h>=.69) foes.add(n.foe);
+      const cards = picks.filter(p=>inside(p.pickedAt ?? p.at)).map(p=>{
+        const id=p.confirmed ? p.key : p.hmChecked;
+        return !p.confirmed ? battleCards().find(c=>c.key===id)?.ru : label(id);
+      }).filter(Boolean);
+      const jump = wave && next && next[1] !== wave+1;
+      const title = wave ? "Волна "+wave+(manual?" · вручную":" · по счётчику") : "Без номера волны";
+      const text = [
+        title+" · "+stamp(from)+"–"+stamp(to),
+        pairs ? "Сумма спадов HP · "+loss+" п. п." : "Недостаточно замеров HP",
+        peak ? "Максимум −"+peak+" п. п. в "+stamp(moment) : "",
+        gaps.length ? "Без замера · "+gaps.length : "",
+        uncertain ? "За пропуски ещё −"+uncertain+" п. п., в сумму не включено" : "",
+        jump ? "Проверьте границу. Следующая отметка не по порядку" : "",
+        cards.length ? "Выбрано · "+cards.join(" → ") : "",
+        foes.size ? "У стены · "+[...foes].map(id=>Sim.monsters[id-1][0]).join(", ") : "",
+      ].filter(Boolean);
+      return {from,to,wave,loss,peak,moment,pairs,uncertain,foes:[...foes],cards,text};
+    });
+  }
+  function showWaves(r) {
+    const rows=waveRows(r);
+    const worst=rows.filter(w=>w.wave && w.loss).sort((a,b)=>b.loss-a.loss)[0];
+    const box=document.createElement("details");
+    box.id="aiWaveReport";
+    box.open=!!r.waveOpen;
+    box.ontoggle=()=>{if(box.isConnected)r.waveOpen=box.open;};
+    box.innerHTML='<summary>Разбор по волнам · '+rows.filter(w=>w.wave).length+'</summary>'+
+      (worst?'<p><b>Больше всего потерь на участке волны '+worst.wave+' · '+worst.loss+' п. п.</b></p>':'')+
+      '<p>По счётчику и вашим отметкам. Складываем спады от 3 п. п. между соседними замерами внутри участка. Потери на границах и через пропуски не учитываем. Выборы и мобы требуют подтверждения.</p>'+
+      rows.map(w=>'<article class="waveRow"><button data-seek="'+w.from+'">'+w.text[0]+'</button>'+
+        w.text.slice(1).map(t=>'<p>'+r.esc(t)+'</p>').join("")+
+        (w.peak?'<button data-seek="'+Math.max(w.from,w.moment-2)+'">К моменту потери HP</button>':'')+'</article>').join("")+
+      '<button data-edit-wave>Уточнить номер в плеере</button>';
+    r.$("Review").prepend(box);
+    box.querySelector("[data-edit-wave]").onclick=()=>{
+      r.$("Mark").scrollIntoView({block:"center"});
+      r.$("Mark").querySelector("input").focus({preventScroll:true});
+    };
+  }
+  api.waveRows=waveRows;
+  // Evaluate one change at a time, keeping levels, equipment, pupils and HM rules.
+  function rematchTargets(r) {
+    const ids = new Set([r.diagnosis.foe]);
+    const losses = lossWindows(r).filter(w=>!w.gap).sort((a,b)=>b.drop-a.drop);
+    for(const w of losses) for(const id of w.ids) ids.add(id);
+    return [...ids].filter(id=>Sim.traits(id)).slice(0,3);
+  }
+  async function rematch(c, targets, pool, scenario, check) {
+    const enemies=targets.length?targets:[0];
+    const sources=enemies.map(id=>Expedition.filmBuild({...c,target:-1,arena:null,trial:0},id,scenario));
+    const legal=[...new Set(pool)].filter(id=>Number.isInteger(id) && id>=1 && id<=(c.hm?23:15)
+      && !c.skills.includes(id) && !targets.some(t=>Sim.traitResistance(Sim.traits(t),id)>=100));
+    const evaluate=(skills,count,offset)=>{
+      const trace=[];
+      const byFoe=sources.map(b=>Planner.evaluate({...b,skills,seed:1+((b.seed-1+offset)%99999999)},count,undefined,win=>trace.push(win)));
+      return {wins:trace.filter(Boolean).length, trace, byFoe,
+        wall:byFoe.reduce((s,x)=>s+x.wall,0)/sources.length};
+    };
+    const rank=(a,b)=>b.wins-a.wins||b.wall-a.wall;
+    const candidates=[];
+    for(const from of c.skills) for(const to of legal){
+      const skills=c.skills.map(id=>from===id?to:id);
+      if(!(await check(candidates.length))) return null;
+      candidates.push({from,to,skills,...evaluate(skills,2,0)});
+    }
+    const base=evaluate(c.skills,16,6700), finalists=[];
+    for(const x of candidates.sort(rank).slice(0,4)){
+      if(!(await check(candidates.length))) return null;
+      const stats=evaluate(x.skills,16,6700);
+      if(stats.byFoe.some((f,i)=>f.wins<base.byFoe[i].wins)) continue;
+      if(stats.wins>base.wins || (stats.wins===base.wins && stats.wall-base.wall>=.02))
+        finalists.push({...x,...stats});
+    }
+    const best=finalists.sort(rank)[0];
+    const count=base.trace.length;
+    const text=[(targets.length?targets.map(id=>Sim.traits(id).name).join(", "):"Смешанные волны модели")+
+      " · проверено замен "+candidates.length];
+    if(best){
+      text.push(spell(best.from)+" → "+spell(best.to));
+      const blocked=targets.filter(t=>Sim.traitResistance(Sim.traits(t),best.from)>=100);
+      if(blocked.length) text.push("Убрана атака с иммунитетом у цели · "+blocked.map(t=>Sim.traits(t).name).join(", "));
+      const gained=best.trace.filter((won,i)=>won&&!base.trace[i]).length;
+      const lost=best.trace.filter((won,i)=>!won&&base.trace[i]).length;
+      text.push("Победы в модели · "+base.wins+" → "+best.wins+" из "+count+
+        ". Остаток стены · "+Math.round(base.wall*100)+"% → "+Math.round(best.wall*100)+"%.",
+        "Поражение сменилось победой в "+gained+" парах, победа поражением — в "+lost+".");
+    }else text.push(candidates.length?"Преимущество замены не подтверждено. Оставьте исходный набор и проверьте порядок карт.":
+      "Нужны другие доступные навыки без иммунитета у выбранных целей.");
+    return {best,base,text};
+  }
+  api.rematch=rematch;
+  function showRematch(r) {
+    if(r.outcome!==2) return;
+    const d=r.diagnosis,c=d.config, targets=rematchTargets(r);
+    const el=document.createElement("section");
+    el.className="sheet";
+    el.id="aiRematch";
+    r.$("Review").before(el);
+    const heading="<h2>Одна замена после поражения</h2>";
+    if(!stageOf(r)||stageOf(r)>100||d.observed.some(id=>!c.skills.includes(id))) {
+      el.innerHTML=heading+"<p>"+(!stageOf(r)||stageOf(r)>100?"Для симуляции нужен этап от 1 до 100.":"Уточните режим и число мест для выбранных навыков.")+"</p>";
+      return;
+    }
+    const allowed=r.read("allowed",null);
+    const available=r.rematchPool??(Array.isArray(allowed)?allowed:r.c.skills);
+    const choices=Sim.trees.filter(t=>t.source<=(c.hm?23:15)&&!c.skills.includes(t.source));
+    const option=t=>'<label><input type="checkbox" value="'+t.source+'" '+(available.includes(t.source)?"checked":"")+'> '+t.ru+' · ур. '+(c.levels[t.source]??c.level)+'</label>';
+    el.innerHTML=heading+(d.problems.length?'<p>Порядок карт требует проверки. Сравнение учитывает только состав навыков.</p>':'')+'<p>Этап '+stageOf(r)+' · '+(d.observed.length?"По подтверждённым картам":"Из профиля")+' · '+c.skills.map(spell).join(" + ")+'</p>'+
+      '<details><summary>Навыки для замены</summary><p>Отметьте доступные навыки. Список действует только для этой записи.</p>'+choices.map(option).join("")+'</details>'+
+      '<div class="tokens"><button data-run>Сравнить</button><button data-stop hidden>Остановить</button></div><p role="status"></p><div data-rematch></div>'+
+      '<small>Учитываем выбранную цель и подтверждённых мобов перед крупнейшими спадами, до трёх видов. Сначала по два боя, затем четыре лучших варианта проверяем на 16 новых парах боёв для каждой цели. В каждом бою карты выпадают заново. Это оценка модели.</small>';
+    const q=s=>el.querySelector(s),out=q("[data-rematch]"),note=q("[role=status]"),btn=q("[data-run]"),stop=q("[data-stop]");
+    const pool=()=>[...el.querySelectorAll("input:checked")].map(x=>+x.value);
+    let job=0;
+    const reset=()=>{
+      job++;
+      r.rematchResult=null;
+      note.textContent="";
+      out.replaceChildren();
+      stop.hidden=true; btn.disabled=false;
+    };
+    el.onchange=()=>{reset();r.rematchPool=pool();r.refreshReport?.();};
+    stop.onclick=()=>{reset();note.textContent="Расчёт остановлен";};
+    btn.onclick=async()=>{
+      reset();
+      const token=job, selected=pool();
+      if(!selected.length){
+        q("details").open=true;
+        note.textContent="Отметьте хотя бы один открытый навык для сравнения.";
+        return;
+      }
+      const active=()=>token===job && el.isConnected && !r.signal.aborted;
+      const check=async n=>{
+        note.textContent="Сравниваю замены · "+n;
+        await new Promise(resolve=>setTimeout(resolve,1));
+        return active();
+      };
+      btn.disabled=true;stop.hidden=false;
+      try{
+        const result=await rematch(c,targets,selected,d.scenario,check);
+        if(!active()||!result)return;
+        r.rematchResult=result;
+        note.textContent="";
+        out.innerHTML=lines(result.text);
+        if(result.best){
+          const build={...result.best.byFoe[0].build,seed:c.seed};
+          out.insertAdjacentHTML("beforeend",'<a href="#hero/'+Planner.encode(build)+'">Посмотреть состав без сохранения →</a>');
+        }
+        r.syncHub?.();
+      }catch(e){
+        if(active())note.textContent="Расчёт не завершён. Проверьте параметры боя.";
+        console.error(e);
+      }finally{
+        if(active()){btn.disabled=false;stop.hidden=true;}
+      }
+    };
+    if(pool().length)btn.click();
+    else note.textContent="Откройте список и отметьте доступные навыки.";
+  }
+
+  stages.push({
+    render(r) {
+      showWaves(r);
+      showRematch(r);
     },
   });
   api.nextThree = nextThree;

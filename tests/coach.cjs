@@ -6,6 +6,7 @@ const { A, Sim, Planner } = Function(
     "gemdata",
     "simulation",
     "planner",
+    "expedition",
     "journey",
     "aimodel",
     "aicoach",
@@ -1132,3 +1133,44 @@ assert.deepEqual(
   A.reviewTrack(r,0,null);
   assert.equal(episode().traces[0].verified,false);
 }
+
+{
+  const log = {
+    start: 5, len: 8, marks:[[6,15],[9,16,true]],
+    summary:{clean:[[5,100],[6,95],[7,81],[8,84],[9,71],[10,70],[11,61]]},
+    points:[[5,100],[6,95],[7,81],[8,84],[9,71],[10,70],[10.5,null],[11,61]],
+    height:400,
+    tracks:[{verified:true,foe:3,path:[{at:7,y:290}]},{foe:2,path:[{at:7,y:305}]}],
+    offers:[{confirmed:true,at:8,pickedAt:9,key:"s1"},{at:8,confirmed:false,key:"s2"}],
+  };
+  const [unmarked,first,second]=A.waveRows(log);
+  assert.equal(unmarked.wave,null);
+  assert.equal(first.loss,14);
+  assert.equal(first.peak,14);
+  assert.deepEqual(first.foes,[3]);
+  assert.equal(first.cards.length,0);
+  assert.equal(second.cards.length,1);
+  assert.equal(second.loss,0);
+  assert.equal(second.uncertain,9);
+  const frames=[15,15,16,16,15,15,15,15,16,16,16].map((wave,at)=>({at,hud:{wave,time:null}}));
+  assert.deepEqual(A.consensus(frames).marks,[[0,15],[8,16]]);
+  const pixels=Array.from({length:144},(_,i)=>(i*31)%255);
+  const e={foe:12,side:24,pixels};
+  assert.deepEqual(A.auditTraining([e]),{matched:0,confused:0,unknown:1});
+  assert.equal(A.auditTraining([e,{...e,foe:3}]).confused,2);
+  assert.equal(A.auditTraining([e,{...e,pixels:pixels.map(x=>255-x)}]).matched,0);
+  const path=Array.from({length:40},(_,at)=>({at}));
+  const pics=A.trainingFrames({path},15);
+  assert(pics.includes(path[15]) && pics.length<=10 && pics.length>=7);
+}
+(async()=>{
+  const base=Sim.config({skills:[1],stage:5,seed:42});
+  const result=await A.rematch(base,[3],[1,3,10,10,16],0,()=>true);
+  assert(result.best);
+  assert.equal(result.best.to,10);
+  assert.equal(result.best.from,1);
+  assert.equal(result.best.trace.length,16);
+  assert.deepEqual(base.skills,[1]);
+  assert.equal((await A.rematch(base,[3],[1,3,16],0,()=>true)).best,undefined);
+  assert.equal(await A.rematch(base,[3],[10],0,()=>false),null);
+})().catch(err=>{console.error(err);process.exitCode=1;});

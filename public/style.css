@@ -2481,3 +2481,11 @@ body:has(.startPanel) .quickbar{display:none}
 #planDelta strong{display:block;font-size:22px}
 #planDelta span:first-child{background:#dbf6ed;color:#065345}
 #planDelta span:last-child{background:#ffede9;color:#883a32}
+#aiTrackReview .aiTrackStrip > div {min-width:0}
+#aiTrackReview .aiTrackStrip button {width:100%}
+#aiTrackReview .aiTrackStrip label {font-size:13px;margin:6px 0}
+#aiWaveReport .waveRow {padding:12px 0;border-top:1px solid var(--border)}
+#aiWaveReport .waveRow p {margin:6px 0}
+#aiWaveReport .waveRow button:first-child {font-weight:750;color:var(--purple)}
+#aiRematch [data-rematch] p:nth-child(2) {color:var(--purple);font-size:18px;font-weight:750}
+#aiRematch {border-top:4px solid var(--purple)}
