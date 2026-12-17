@@ -2243,7 +2243,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 86.0 · " + title,
+      "Doodle AI Coach 87.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2381,7 +2381,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 86.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 87.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2397,7 +2397,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-86.0.txt",
+            "Doodle-Coach-87.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -3411,6 +3411,10 @@ const AICoach = (() => {
       result: r.outcome || 0,
       hp: clean.length > 1 ? clean.at(-1)[1] : null,
       drop: rows[0]?.drop ?? null,
+      traceId: r.identity,
+      threats: d.threats.map((x) => x.id),
+      peakWave: rows[0]?.wave || 0,
+      savedAt: Date.now(),
       len: Math.round(r.len),
       skills: d.config.skills,
       attack: Sim.bonuses(d.config).attack,
@@ -3509,6 +3513,7 @@ const AICoach = (() => {
       const known = subset.filter((x) => x.result),
         wins = known.filter((x) => x.result === 1);
       $("Wins").innerHTML =
+        groupView(subset) +
         `<p>Победы · ${wins.length} из ${known.length} с указанным исходом. Всего разборов · ${subset.length}.</p>` +
         (known.length >= 2
           ? `<h3>Последние бои · от старых к новым</h3><div class="aiTrend">${known
@@ -8366,6 +8371,78 @@ const AICoach = (() => {
     },
   });
   api.lossWindows = lossWindows;
+
+  function groupAttempts(rows) {
+    const groups = new Map(),
+      seen = new Set();
+    for (const x of rows) {
+      if (!validRecord(x) || x.demo || !x.stage || x.stage > 100) continue;
+      const hash = x.traceId ?? x.example;
+      if (Number.isInteger(hash)) {
+        if (seen.has(hash)) continue;
+        seen.add(hash);
+      }
+      const key = x.stage + "-" + x.hm;
+      const group = groups.get(key) || [];
+      group.push(x);
+      groups.set(key, group);
+    }
+    return [...groups.values()].map((items) => {
+      const first = items[0],
+        wins = items.filter((x) => x.result === 1),
+        losses = items.filter((x) => x.result === 2);
+      const waves = new Map();
+      for (const row of losses) {
+        const w = row.peakWave;
+        if (Number.isInteger(w) && w > 0 && w <= 99)
+          waves.set(w, (waves.get(w) || 0) + 1);
+      }
+      const peak = [...waves.entries()].sort((a, b) => b[1] - a[1])[0];
+      const same = items.filter((x) => x.len === first.len && x.hp !== null);
+      const count = (list, key) =>
+        list.filter((x) => x.skills.includes(key)).length;
+      const contrast = [...new Set(wins.flatMap((x) => x.skills))]
+        .filter(
+          (id) =>
+            count(wins, id) >= 2 &&
+            losses.length >= 2 &&
+            count(wins, id) / wins.length > count(losses, id) / losses.length,
+        )
+        .map((id) => ({ id, w: count(wins, id), l: count(losses, id) }));
+      return {
+        first,
+        n: items.length,
+        w: wins.length,
+        l: losses.length,
+        peak,
+        contrast,
+        repeat: recurring(losses),
+        hp: same.map((x) => x.hp).reverse(),
+        win: wins[0],
+      };
+    });
+  }
+  function groupView(rows) {
+    const groups = groupAttempts(rows).filter((x) => x.n >= 2);
+    if (!groups.length) return "";
+    return `<details id="aiRuns"><summary>Попытки на одном этапе · ${groups.length}</summary>
+    <p>Порядок сохранения. Повторы с одинаковым идентификатором учитываются один раз. Старые записи без него могут повторяться.</p>
+    ${groups
+      .map(
+        (
+          g,
+        ) => `<article><h3>${g.first.hm ? "ХМ" : "Этап"} ${g.first.stage} · боёв ${g.n}</h3>
+    <p>Победы ${g.w} · поражения ${g.l} · неизвестно ${g.n - g.w - g.l}</p>
+    ${g.hp.length > 1 ? `<p>Конечные HP в отрывках по ${g.first.len} с · ${g.hp.join("% → ")}%</p>` : ""}
+    ${g.peak?.[1] >= 2 ? `<p>Наибольший спад на волне ${g.peak[0]} · поражений ${g.peak[1]}</p>` : ""}
+    ${lines(g.repeat.map((x) => x.name + " · повторов " + x.count))}
+    ${g.win ? `<p>Последняя победа · ${g.win.skills.map(spell).join(" + ")}</p>` : ""}
+    ${g.contrast.length ? `<p>Чаще встречались при победах. Влияние навыка отдельно не измерено.</p>${lines(g.contrast.map((x) => spell(x.id) + " · " + x.w + "/" + g.w + " побед, " + x.l + "/" + g.l + " поражений"))}` : ""}
+    </article>`,
+      )
+      .join("")}</details>`;
+  }
+  api.groupAttempts = groupAttempts;
 
   return api;
 })();

@@ -901,3 +901,32 @@ assert.deepEqual(
   assert(b.gap && b.last);
   assert(b.action.includes("пропуска"));
 }
+
+{
+  const row = {
+    hm: false,
+    stage: 33,
+    result: 1,
+    hp: 80,
+    len: 50,
+    drop: 20,
+    skills: [10],
+    path: [],
+    risks: [],
+    traceId: 3,
+  };
+  const loss = { ...row, skills: [1], peakWave: 4, result: 2 };
+  const g = A.groupAttempts([
+    row,
+    row,
+    { ...row, traceId: 4 },
+    { ...loss, traceId: 1 },
+    { ...loss, traceId: 2 },
+    { ...loss, traceId: 5, hm: true },
+    { ...row, traceId: 6, demo: true },
+  ]);
+  assert.equal(g.length, 2);
+  assert.equal(g[0].n, 4);
+  assert.deepEqual(g[0].contrast, [{ id: 10, w: 2, l: 0 }]);
+  assert.deepEqual(g[0].peak, [4, 2]);
+}
