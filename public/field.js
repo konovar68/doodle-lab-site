@@ -880,6 +880,180 @@ const Field = (() => {
     }
     return [...rows, ...[...found.values()].filter(Boolean)];
   }
+  function collectFrames(pages, c) {
+    const records = new Map();
+    for (const { at, text } of pages) {
+      for (const r of profileRows(text, c)) {
+        const key = r.type + ":" + (r.type === "rune" ? r.v.name : r.key);
+        if (!records.has(key)) records.set(key, new Map());
+        const group = records.get(key),
+          v = JSON.stringify(r.v);
+        if (!group.has(v)) group.set(v, { ...r, times: [], source: key });
+        const times = group.get(v).times;
+        if (!times.includes(at)) times.push(at);
+      }
+    }
+    return [...records.values()].flatMap((group) =>
+      [...group.values()].map((x) => ({ ...x, conflict: group.size > 1 })),
+    );
+  }
+  function accountMovie(root, ctx, preview) {
+    if (document.documentElement.hasAttribute("data-offline")) return;
+    const tool = document.createElement("details");
+    tool.id = "profileMovie";
+    tool.className = "sheet";
+    tool.innerHTML =
+      '<summary>Считать профиль из видео</summary><p>Покажите мага, вещи, учеников, книгу и ресурсы. Задерживайтесь на каждой странице. Читаются текстовые подписи на русском и английском. Для значков используйте <a href="#runebag">мешок рун</a>.</p><label>Запись аккаунта<input type="file" accept="video/*"></label><video muted playsinline controls hidden></video><label>Проверить кадров<select><option>4</option><option selected>12</option><option>24</option><option>48</option></select></label><div class="tokens"><button data-read disabled>Разобрать видео</button><button data-frame disabled>Текущий кадр</button><button data-cancel hidden>Остановить</button></div><progress value="0" max="1"></progress><p aria-live="polite"></p><div data-found></div><div data-text></div>';
+    root.querySelector(".sheet").before(tool);
+    const q = (s) => tool.querySelector(s),
+      v = q("video"),
+      file = q("input"),
+      note = q("[aria-live]"),
+      progress = q("progress");
+    let url,
+      controller,
+      pages = [];
+    const clock = (t) =>
+      Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+    const ready = () => Number.isFinite(v.duration) && v.duration > 0;
+    const controls = (busy) => {
+      q("[data-read]").disabled = q("[data-frame]").disabled = busy || !ready();
+      q("[data-cancel]").hidden = !busy;
+      file.disabled = busy;
+    };
+    ctx.onStop(() => {
+      controller?.abort();
+      v.pause();
+      v.removeAttribute("src");
+      v.load();
+      if (url) URL.revokeObjectURL(url);
+    });
+    file.onchange = () => {
+      if (!file.files[0]) return;
+      if (url) URL.revokeObjectURL(url);
+      pages = [];
+      preview([]);
+      q("[data-text]").replaceChildren();
+      q("[data-found]").replaceChildren();
+      v.src = url = URL.createObjectURL(file.files[0]);
+      v.hidden = false;
+      controls(true);
+      file.disabled = false;
+      q("[data-cancel]").hidden = true;
+      note.textContent = "Читаю запись…";
+    };
+    v.onloadedmetadata = () => {
+      controls(false);
+      note.textContent = ready()
+        ? "Длина · " + clock(v.duration)
+        : "Не удалось определить длину записи.";
+    };
+    v.onerror = () => {
+      controls(false);
+      note.textContent = "Этот браузер не смог открыть запись.";
+    };
+    function show() {
+      const rows = collectFrames(pages, Lab.context().c);
+      preview(rows);
+      const conflicts = new Set(
+        rows.filter((r) => r.conflict).map((r) => r.source),
+      );
+      q("[data-found]").textContent =
+        "Кадров · " +
+        pages.length +
+        " · значений " +
+        rows.length +
+        " · спорных полей " +
+        conflicts.size +
+        ". Сверьте строки ниже перед применением.";
+      q("[data-text]").replaceChildren();
+      for (const item of pages) {
+        const block = document.createElement("details"),
+          title = document.createElement("summary"),
+          input = document.createElement("textarea"),
+          jump = document.createElement("button"),
+          fix = document.createElement("button");
+        title.textContent = clock(item.at) + " · текст кадра";
+        input.value = item.text;
+        input.maxLength = 6000;
+        input.setAttribute("aria-label", "Текст кадра " + clock(item.at));
+        jump.textContent = "Показать";
+        jump.onclick = () => {
+          v.pause();
+          v.currentTime = item.at;
+          v.scrollIntoView({ block: "center" });
+        };
+        fix.textContent = "Учесть исправления";
+        fix.onclick = () => {
+          item.text = input.value;
+          show();
+        };
+        block.append(title, input, jump, fix);
+        q("[data-text]").append(block);
+      }
+    }
+    async function run(single) {
+      if (!ready()) return;
+      v.pause();
+      const pos = v.currentTime;
+      controller = new AbortController();
+      const { signal } = controller;
+      const total = single ? 1 : +q("select").value;
+      let worker;
+      controls(true);
+      progress.max = total;
+      progress.value = 0;
+      if (!single) pages = [];
+      preview([]);
+      q("[data-found]").replaceChildren();
+      q("[data-text]").replaceChildren();
+      const canvas = document.createElement("canvas"),
+        g = canvas.getContext("2d");
+      const scale = Math.min(2, 1800 / Math.max(v.videoWidth, v.videoHeight));
+      canvas.width = Math.max(1, Math.round(v.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(v.videoHeight * scale));
+      try {
+        note.textContent = "Подготовка локального распознавания…";
+        worker = await Reader.create(note);
+        for (let i = 0; i < total && !signal.aborted; i++) {
+          const at = Math.min(
+            Math.max(0, v.duration - 0.04),
+            single ? pos : ((i + 0.5) * v.duration) / total,
+          );
+          await AICoach.seek(v, at, signal);
+          if (signal.aborted) break;
+          g.drawImage(v, 0, 0, canvas.width, canvas.height);
+          const text = (await worker.recognize(canvas)).data.text.slice(
+            0,
+            6000,
+          );
+          if (signal.aborted) break;
+          pages = pages
+            .filter((x) => Math.abs(x.at - at) > 0.01)
+            .concat({ at, text })
+            .slice(-60);
+          progress.value = i + 1;
+        }
+        note.textContent = "Чтение завершено.";
+      } catch {
+        note.textContent =
+          "Не удалось прочитать все кадры. Проверьте формат и доступность OCR.";
+      } finally {
+        worker?.terminate();
+        if (tool.isConnected) {
+          if (signal.aborted)
+            note.textContent =
+              "Остановлено. Прочитанные строки сохранены для проверки.";
+          v.currentTime = pos;
+          controls(false);
+          show();
+        }
+      }
+    }
+    q("[data-read]").onclick = () => run(false);
+    q("[data-frame]").onclick = () => run(true);
+    q("[data-cancel]").onclick = () => controller?.abort();
+  }
   function takeProfile(ctx) {
     return {
       hero: Lab.context().c,
@@ -970,17 +1144,28 @@ const Field = (() => {
       $("#undoImport").disabled = !read("undoAccount", null);
     }
     box.addEventListener("input", reset);
-    $("#inspect").onclick = () => {
-      rows = profileRows(box.value, Lab.context().c);
-      const links = matchScreen(box.value);
+    $("#inspect").onclick = () =>
+      preview(profileRows(box.value, Lab.context().c), box.value);
+    accountMovie(root, ctx, preview);
+    function preview(items, raw = "") {
+      rows = items;
+      const links = matchScreen(raw);
       out.innerHTML =
         rows
           .map(
             (r, j) =>
               '<label><input type="checkbox" value="' +
               j +
-              '" checked> ' +
+              (r.times ? '"> ' : '" checked> ') +
               esc(r.label) +
+              (r.times
+                ? " · " +
+                  (r.conflict ? "разные значения · " : "") +
+                  r.times.length +
+                  " кадр. · " +
+                  r.times[0].toFixed(1) +
+                  " с"
+                : "") +
               "</label>",
           )
           .join("") +
@@ -1009,6 +1194,12 @@ const Field = (() => {
           (x) => rows[+x.value],
         );
         if (!selected.length) return note(root, "Нет отмеченных строк");
+        const keys = selected.map((x) => x.source).filter(Boolean);
+        if (new Set(keys).size !== keys.length)
+          return note(
+            root,
+            "Оставьте одно значение для каждого спорного поля.",
+          );
         for (const r of selected) {
           if (r.type === "stat") fields.push([r.key, r.v]);
           else if (r.type === "rune") {
@@ -1030,7 +1221,7 @@ const Field = (() => {
         note(root, "Сохранено строк · " + selected.length);
         daily(root, ctx);
       };
-    };
+    }
     $("#undoImport").onclick = () => {
       const snap = read("undoAccount", null);
       if (
@@ -1913,6 +2104,7 @@ const Field = (() => {
   // Modules
   return {
     routes,
+    collectFrames,
     nav,
     pack,
     itemScan,

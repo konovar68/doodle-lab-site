@@ -2509,3 +2509,7 @@ body:has(.startPanel) .quickbar{display:none}
 }
 #patchReader textarea{display:block;width:100%;min-height:84px;resize:vertical;font:inherit;border:1px solid #9896ac;border-radius:10px;padding:8px;margin:6px 0}
 #patchReader article{overflow-wrap:anywhere;border-top:1px solid #dddde5;padding:6px 0}
+#profileMovie video{max-width:100%;max-height:38vh;margin:12px auto}
+#profileMovie progress,#profileMovie textarea,#profileMovie input{width:100%;min-width:0}
+#profileMovie textarea{min-height:110px}
+#profileMovie summary{font-weight:800;cursor:pointer}

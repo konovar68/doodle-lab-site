@@ -85,6 +85,28 @@ def check_field(page, base):
     page.click('#itemReader [data-erase]')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.goto(base+'#account')
+    page.wait_for_selector('#scan')
+    assert page.evaluate('''() => {
+      const rows=Field.collectFrames([381,381,420].map((n,at)=>({at,text:"Атака "+n})),Lab.context().c);
+      return rows.length===2 && rows.every(r=>r.conflict) && rows[0].times.length===2;
+    }''')
+    if page.locator('#profileMovie').count():
+        page.click('#profileMovie summary')
+        page.evaluate('''() => {
+          window.prevReader=Reader.create;
+          let n=0;
+          Reader.create=async()=>({recognize:async()=>({data:{text:'Атака '+(n++<2?381:420)}}),terminate(){}})
+        }''')
+        page.set_input_files('#profileMovie input','tests/stage-ru.webm')
+        page.select_option('#profileMovie select','4')
+        page.click('#profileMovie [data-read]')
+        expect(page.locator('#profileMovie [data-found]')).to_contain_text('спорных полей 1')
+        expect(page.locator('#previewRows input:not(:checked)')).to_have_count(2)
+        for item in page.locator('#previewRows input').all(): item.check()
+        page.click('#useRows')
+        expect(page.locator('main')).to_contain_text('Оставьте одно значение')
+        page.evaluate('Reader.create=window.prevReader')
+
     page.fill('#scan','Атака 381\nУченик 1 шаг 8\nПосох ур. 20\n№2 Легендарный ×6\nРуна Коготь | Урон +4% | 11/01\nМонеты 14306\nМетель')
     page.click('#inspect')
     expect(page.locator('#previewRows input')).to_have_count(6)
