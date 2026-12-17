@@ -279,7 +279,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-110.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-120.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.

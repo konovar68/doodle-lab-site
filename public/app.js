@@ -763,18 +763,18 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-${suffix.endsWith(".zip")||suffix.endsWith(".pdf")?"95.0":catalog.doodleLab.slice(0,-2)}-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-${suffix.endsWith(".zip")||suffix.endsWith(".pdf")?"95.0":suffix.endsWith(".apk")?"110.0":catalog.doodleLab.slice(0,-2)}-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 110.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "Веб-версия обновляется автоматически. Последние Android-сборки 110.0 доступны в архиве.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
  <p><a href="https://github.com/konovar68/doodle-lab-site/releases/tag/apk-archive-60">Архив APK 3.1–60.0 · GitHub Releases ↗</a></p><p>На телефоне можно установить сайт из меню браузера. После первой загрузки и завершения кеширования лаборатория работает без интернета.</p></section>
  <section class="sheet"><h2>Схемы и описания</h2>${file("diagrams.pdf", "Все схемы · PDF")}${file("PNG.zip", `${allTrees.length + Object.keys(catalog.hardVideo).length} изображений · ZIP`)}${file("guide.html", "Офлайн-справочник · HTML")}</section>
- <section class="sheet"><h2>Выпуски тренера</h2><p>Автономные справочники 82.0–109.0 без подключения к сети</p>
- ${Array.from({length:28},(_,i)=>`<a class="file" href="${document.documentElement.hasAttribute("data-offline")?"https://konovar68.github.io/doodle-lab-site/":""}files/DoodleLab-${82+i}.0-guide.html" download>Выпуск ${82+i}.0 · HTML</a>`).join("")}</section>
+ <section class="sheet"><h2>Выпуски тренера</h2><p>Автономные справочники 82.0–110.0 без подключения к сети</p>
+ ${Array.from({length:29},(_,i)=>`<a class="file" href="${document.documentElement.hasAttribute("data-offline")?"https://konovar68.github.io/doodle-lab-site/":""}files/DoodleLab-${82+i}.0-guide.html" download>Выпуск ${82+i}.0 · HTML</a>`).join("")}</section>
  <section class="sheet"><h2>Проверка файлов</h2><p>Сравните контрольную сумму скачанного файла со значением из списка.</p><a href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/SHA256SUMS">Суммы SHA-256 ↗</a></section></div>`;
 }
 
@@ -842,6 +842,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>120.0 · Видео и траектории</h2><p>Поиск мобов в тренере работает в Web Worker. В разделе скорости видны остановки, замедления и отступления. Можно перейти к нужному кадру и проверить гипотезу.</p></section>
     <section class="sheet"><h2>110.0 · Единый план следующей попытки</h2><p>После анализа видео откройте план под тремя шагами. Тренер покажет спорные места, бесплатные замены, цену улучшения и недостающие ресурсы. Быстрые переходы ведут к тренировке, контролю и истории.</p></section>
     <section class="sheet"><h2>109.0 · Проверка советов на следующих боях</h2><p>Сохраните отчёт после поражения и после новой попытки. Тренер сопоставит предложенную замену с последующим составом и покажет частоту поражений с каждым риском и без него.</p></section>
     <section class="sheet"><h2>108.0 · Тренировка и альтернативный маршрут</h2><p>После подтверждения улучшений пересмотрите момент перед меню, выберите карту и сравните решения. Можно изменить несколько выборов до спада HP и посмотреть остаток стены по волнам.</p></section>

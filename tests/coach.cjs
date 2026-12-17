@@ -1241,3 +1241,12 @@ assert.deepEqual(
   assert.deepEqual(rows,await A.purchaseEvidence(build,zero,zero,()=>true));
   assert.equal(await A.purchaseEvidence(build,zero,zero,()=>false),undefined);
 })().catch(err=>{console.error(err);process.exitCode=1;});
+{
+ const path=[0,5,10,15,15,5,40].map((y,i)=>({x:20,y,at:i===6?6:i/2}));
+ const m=A.movement({path},400);
+ assert.equal(m.seconds,2.5);
+ assert.equal(m.back,1);
+ assert.equal(m.turn,2.5);
+ assert.equal(m.stopped,.5);
+ assert.equal(A.movement({path:[]},400).speed,null);
+}

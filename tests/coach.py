@@ -434,6 +434,7 @@ with sync_playwright() as pw:
     page.click("#aiGo")
     page.wait_for_selector("#aiHitMode",timeout=60000)
     expect(page.locator("#aiSpecies")).to_have_count(1)
+    expect(page.locator("#aiMotion")).to_contain_text("Web Worker")
     page.select_option("#aiHitMode","verified")
     expect(page.locator("#aiInspect")).to_be_disabled()
     page.select_option("#aiHitMode","long")

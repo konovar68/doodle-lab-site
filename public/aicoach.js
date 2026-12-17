@@ -483,7 +483,11 @@ const AICoach = (() => {
           if (bar?.count > w * 0.39) lock = bar;
           const sample = { at, bar };
           samples.push(sample);
-          for (const m of stages) m.frame?.(run, sample, p, i);
+          for (const m of stages) {
+            const work = m.frame?.(run, sample, p, i);
+            if (work?.then) await work;
+            if (signal.aborted) return;
+          }
           if (sample.menu) sample.bar = null;
           $("Progress").value = (i + 1) / n;
           info("Кадр " + (i + 1) + " / " + n);
@@ -563,6 +567,7 @@ const AICoach = (() => {
           );
         }
       } finally {
+        run.closeDetector?.();
         if (!signal.aborted) {
           const completed = job;
           job = null;
@@ -1912,12 +1917,13 @@ const AICoach = (() => {
       r.detect = r.$("Detect").checked;
       r.crowd = r.$("Crowd").checked;
       r.net = train(r.examples);
+      startDetector(r);
       const cv = document.createElement("canvas");
       cv.width = 240;
       r.height = cv.height = Math.round((r.h * 240) / r.w);
       r.small = cv.getContext("2d", { willReadFrequently: true });
     },
-    frame(r, s) {
+    async frame(r, s) {
       if (
         !r.detect ||
         s.menu ||
@@ -1933,7 +1939,10 @@ const AICoach = (() => {
         gray[i] = Math.round(
           data[j] * 0.299 + data[j + 1] * 0.587 + data[j + 2] * 0.114,
         );
-      s.objects = detect(gray, height, r.net, r.crowd).filter((o) => {
+      const boxes = await r.detectOffThread?.(gray, height, r.crowd);
+      if (r.signal.aborted) return;
+      if (boxes) r.workerUsed = true;
+      s.objects = (boxes ?? detect(gray, height, r.net, r.crowd)).filter((o) => {
         o.tone = tone(data, 240, o.x, o.y, o.side);
         const refs = r.net.filter((n) => n.foe === o.foe && n.tone);
         const distance = Math.min(...refs.map((n) => colorGap(n.tone, o.tone)));
@@ -2772,7 +2781,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 110.0 · " + title,
+      "Doodle AI Coach 120.0 · " + title,
       ...(r.gameVersion?["Версия игры · "+r.gameVersion]:[]),
       stamp(r.start) +
         "–" +
@@ -2923,7 +2932,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 110.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 120.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2939,7 +2948,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             personal(r).body,
-            "Doodle-Coach-110.0.txt",
+            "Doodle-Coach-120.0.txt",
           );
         $("Keep").onclick = () => {
           const result = personal(r);
@@ -5584,6 +5593,7 @@ const AICoach = (() => {
       ["WaveReport","Разбор по волнам"],
       ["Practice","Тренировка"],
       ["Danger","Опасные зоны"],
+      ["Motion","Скорость"],
       ["ProgressStudy","Проверка советов"],
       ["PanelcontrolAudit","Контроль"],
       ["Rematch","Замена после поражения",r.rematchResult?.best],
@@ -9664,7 +9674,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 110.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 120.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>
@@ -10929,6 +10939,173 @@ const AICoach = (() => {
   }
   Object.assign(api, { purchaseEvidence, briefCards });
   stages.push({ render: quickPlan });
+  function startDetector(r) {
+    if (
+      !r.detect ||
+      !globalThis.Worker ||
+      document.documentElement.hasAttribute("data-offline")
+    )
+      return;
+    let worker, pending;
+    const close = () => {
+      worker?.terminate();
+      worker = null;
+      pending?.(null);
+      pending = null;
+      r.signal.removeEventListener("abort", close);
+    };
+    try {
+      worker = new Worker("analysisWorker.js");
+      worker.onerror = (e) => {
+        e.preventDefault();
+        close();
+      };
+      worker.onmessageerror = close;
+      worker.onmessage = (e) => {
+        const done = pending;
+        pending = null;
+        done?.(e.data);
+      };
+      worker.postMessage({ init: r.net });
+      r.signal.addEventListener("abort", close, { once: true });
+      r.closeDetector = close;
+      r.detectOffThread = (gray, height, crowd) =>
+        worker
+          ? new Promise((resolve) => {
+              const timer = setTimeout(close, 30000);
+              pending = (x) => {
+                clearTimeout(timer);
+                resolve(x);
+              };
+              try {
+                worker.postMessage({ gray, height, crowd });
+              } catch {
+                close();
+              }
+            })
+          : null;
+    } catch {
+      close();
+    }
+  }
+  // Only use neighbouring measurements inside a continuous trajectory.
+  function movement(t, height) {
+    const path = t.path,
+      steps = [];
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1],
+        b = path[i],
+        dt = b.at - a.at;
+      if (!(dt > 0 && dt <= 0.8) || !height) continue;
+      const speed = (100 * (b.y - a.y)) / height / dt;
+      steps.push({
+        dt,
+        speed,
+        at: b.at,
+        still: Math.hypot(b.x - a.x, b.y - a.y) <= 2,
+      });
+    }
+    const ahead = steps
+      .map((s) => s.speed)
+      .filter((v) => v > 1)
+      .sort((a, b) => a - b);
+    const baseline =
+      ahead.length >= 3 ? ahead[Math.floor(0.75 * (ahead.length - 1))] : null;
+    const stats = {
+      seconds: 0,
+      back: 0,
+      stopped: 0,
+      slow: 0,
+      speed: null,
+      turn: null,
+    };
+    for (const s of steps) {
+      stats.seconds += s.dt;
+      if (s.still) stats.stopped += s.dt;
+      else if (s.speed * s.dt <= -1.6) {
+        stats.back++;
+        stats.turn ??= s.at;
+      } else if (baseline && s.speed > 0 && s.speed < 0.55 * baseline)
+        stats.slow += s.dt;
+    }
+    if (steps.length)
+      stats.speed = steps.reduce((n, s) => n + s.dt * s.speed, 0) / stats.seconds;
+    return stats;
+  }
+  api.movement = movement;
+  stages.push({
+    render(r) {
+      if (!r.detect) return;
+      const box = document.createElement("details");
+      box.id = "aiMotion";
+      const list = r.tracks
+        .map((t) => ({ t, x: movement(t, r.height) }))
+        .filter(({ x }) => x.seconds);
+      const tests = [
+        [2, 4, 4],
+        [3, 10, 12],
+        [10, 6, 9],
+        [12, 28, 42],
+      ];
+      box.innerHTML =
+        "<summary>Скорость и движение · " +
+        list.length +
+        "</summary><p>Обработка · " +
+        (r.workerUsed ? "Web Worker" : "вкладка браузера") +
+        ". Скорость по вертикали в процентах высоты кадра за секунду. Минус означает движение от стены. Паузы и развороты требуют сверки с видео.</p><details><summary>Проверка детектора по видам</summary><p>Вид определён верно среди размеченных целей на 17 кадрах вне обучения. Неразмеченные рамки в знаменатель не входят. Остальные виды требуют личных примеров.</p>" +
+        tests
+          .map(
+            ([id, n, total]) =>
+              "<p>" +
+              Sim.monsters[id - 1][0] +
+              " · " +
+              n +
+              " из " +
+              total +
+              "</p>",
+          )
+          .join("") +
+        '<a href="https://github.com/konovar68/doodle-lab-site/tree/main/training">Протокол и ограничения ↗</a></details><div data-traces></div>';
+      if (!list.length)
+        box.append("Нет непрерывных замеров. Попробуйте короткий фрагмент.");
+      const target = box.querySelector("[data-traces]");
+      let start = 0;
+      function more() {
+        target.querySelector("[data-more]")?.remove();
+        for (const { t, x } of list.slice(start, start + 12)) {
+          const line = document.createElement("article");
+          line.innerHTML =
+            '<button data-seek="' +
+            Math.max(r.start, (x.turn ?? t.at) - 0.5) +
+            '">' +
+            stamp(x.turn ?? t.at) +
+            " · " +
+            Sim.monsters[t.foe - 1][0] +
+            (t.verified ? " ✓" : " ?") +
+            "</button><p>" +
+            x.speed.toFixed(1) +
+            " %/с · пауза " +
+            x.stopped.toFixed(1) +
+            " с · медленнее обычного " +
+            x.slow.toFixed(1) +
+            " с · отходов " +
+            x.back +
+            "</p>";
+          target.append(line);
+        }
+        start += 12;
+        if (start < list.length) {
+          const b = document.createElement("button");
+          b.dataset.more = "";
+          b.textContent = "Ещё траектории";
+          b.onclick = more;
+          target.append(b);
+        }
+      }
+      more();
+      r.$("Review").append(box);
+    },
+  });
   api.nextThree = nextThree;
   return api;
 })();
