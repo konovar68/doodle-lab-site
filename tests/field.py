@@ -45,6 +45,24 @@ def check_field(page, base):
     expect(page.locator('#layouts')).to_contain_text('40 б.')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
+    page.goto(base+'#account')
+    page.fill('#scan','Атака 381\nУченик 1 шаг 8\nПосох ур. 20\n№2 Легендарный ×6\nРуна Коготь | Урон +4% | 11/01\nМонеты 14306\nМетель')
+    page.click('#inspect')
+    expect(page.locator('#previewRows input')).to_have_count(6)
+    expect(page.locator('#previewRows a[href="#skill/23"]')).to_have_count(1)
+    page.click('#useRows')
+    assert page.evaluate('Lab.context().c.attack===381 && Lab.context().read("inventory",{})[3]===6 && Lab.context().read("runeBag",{}).items.at(-1).cells.length===3')
+    page.click('#undoImport')
+    assert page.evaluate('Lab.context().c.attack!==381')
+    page.fill('#foundName','<test>')
+    page.fill('#observation','Босс')
+    page.fill('#proofUrl','https://example.org/test')
+    page.click('#keepFinding')
+    expect(page.locator('#myFindings')).to_contain_text('<test>')
+    expect(page.locator('#myFindings test')).to_have_count(0)
+    page.click('[data-forget]')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
     # Next checks
     assert not errors,errors
     page.close()

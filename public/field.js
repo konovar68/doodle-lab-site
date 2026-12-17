@@ -370,6 +370,29 @@ const Field = (() => {
         : active.concat(i);
       renderShape();
     };
+    const waiting = read("unshaped", []);
+    const importBox = document.createElement("div");
+    $("#rName").parentNode.before(importBox);
+    function showPending() {
+      importBox.innerHTML = waiting
+        .map(
+          (r, j) =>
+            '<button data-wait="' +
+            j +
+            '">Заполнить · ' +
+            esc(r.name) +
+            "</button>",
+        )
+        .join("");
+    }
+    let pending = null;
+    importBox.onclick = (e) => {
+      if (e.target.dataset.wait == null) return;
+      pending = waiting[+e.target.dataset.wait];
+      $("#rName").value = pending.name;
+      $("#rText").value = pending.text;
+    };
+    showPending();
     $("#addRune").onclick = () => {
       const value = +$("#rValue").value;
       if (
@@ -395,6 +418,12 @@ const Field = (() => {
           }),
         "Руна добавлена. Выберите её для размещения или запустите подбор",
       );
+      if (pending) {
+        waiting.splice(waiting.indexOf(pending), 1);
+        save("unshaped", waiting);
+        pending = null;
+        showPending();
+      }
       $("#rName").value = "";
       $("#rText").value = "";
       $("#rItems").lastElementChild.scrollIntoView({ block: "center" });
@@ -463,6 +492,430 @@ const Field = (() => {
     draw();
     note(root, "Нажмите свободную клетку, чтобы заблокировать её");
   });
+
+  const normalize = (s) =>
+    String(s)
+      .toLowerCase()
+      .replace(/ё/g, "е")
+      .replace(/[^a-zа-я0-9]+/g, " ")
+      .trim();
+  function matchScreen(raw) {
+    const lines = raw
+      .split(/\n/)
+      .map(normalize)
+      .filter((s) => s.length >= 3);
+    const entries = [
+      ...atlasSkills.map((t) => [t.ru, t.en, "skill/" + t.source]),
+      ...battleCards().map((t) => [
+        t.ru,
+        t.en,
+        "skill/" + t.skill + "/v" + t.key.split("-")[1],
+      ]),
+      ...Sim.monsters.map(([ru, en]) => [ru, en, "bestiary"]),
+    ];
+    return entries
+      .filter(([ru, en]) =>
+        [ru, en].some((s) =>
+          lines.some(
+            (l) => l === normalize(s) || l.startsWith(normalize(s) + " "),
+          ),
+        ),
+      )
+      .slice(0, 15);
+  }
+  function profileRows(raw, c) {
+    const lines = raw
+      .replace(/\u00a0/g, " ")
+      .replace(/[：]/g, ":")
+      .slice(0, 6000);
+    const rows = Planner.scan(lines, c).map(([k, v]) => {
+      const [type, i, part] = k.split(".");
+      let label = {
+          attack: "Атака",
+          crit: "Крит",
+          rampart: "Стена",
+          guard: "Броня",
+        }[type],
+        value = v;
+      if (type === "pupils") {
+        label =
+          "Ученик " + (+i + 1) + (part === "skill" ? " · навык" : " · шаг");
+        if (part === "skill") value = Sim.trees[v - 1].ru;
+      }
+      if (type === "gear") {
+        label = Sim.slots[i];
+        if (part === "socket")
+          value =
+            GemBook.items[Math.floor(v / 3)].name + " · " + Sim.ranks[v % 3];
+      }
+      if (type === "levels") label = Sim.trees[i - 1].ru;
+      return { type: "stat", key: k, v, label: label + " · " + value };
+    });
+    const found = new Map(),
+      add = (k, row) => found.set(k, found.has(k) ? null : row);
+    for (const line of lines
+      .split(/\n/)
+      .map((x) => x.trim())
+      .filter(Boolean)) {
+      const m = line.match(
+        /^(монеты|монет|coins?|книги|books|осколки|shards|рунные камни|rune stones|этап|stage)\s*[:=]?\s*([\d ]+)$/i,
+      );
+      if (m) {
+        const key = /этап|stage/i.test(m[1])
+          ? "stage"
+          : /монет|coin/i.test(m[1])
+            ? "coins"
+            : /книги|books/i.test(m[1])
+              ? "books"
+              : /shards|осколки/i.test(m[1])
+                ? "shards"
+                : "stones";
+        const v = +m[2].replace(/ /g, "");
+        if (v <= 999999999 && (key !== "stage" || (v >= 1 && v <= 100)))
+          add(key, {
+            key,
+            v,
+            type: key === "stage" ? "stat" : "wallet",
+            label: (Planner.units[key] || "Этап") + " · " + v,
+          });
+      }
+      const gem = line.match(
+        /^(?:(?:самоцвет|gem|камень)\s+)?(.+?)\s+(легендарный|legendary|несравненный|nonpareil|мифический|mythic)(?:\s*[xх×]\s*(\d{1,2}))?$/i,
+      );
+      if (gem) {
+        const j = GemBook.items.findIndex(
+          (g) =>
+            g &&
+            [normalize(g.name), "№" + g.id, "#" + g.id].includes(
+              gem[1].startsWith("#") || gem[1].startsWith("№")
+                ? gem[1]
+                : normalize(gem[1]),
+            ),
+        );
+        const rank = /леген|legend/i.test(gem[2])
+          ? 0
+          : /несрав|nonpareil/i.test(gem[2])
+            ? 1
+            : 2;
+        const key = 3 * j + rank,
+          v = +(gem[3] || 1);
+        if (j > 0 && Planner.stock({ [key]: v }).length)
+          add("gem" + key, {
+            type: "inventory",
+            key,
+            v,
+            label: GemBook.items[j].name + " · " + Sim.ranks[rank] + " × " + v,
+          });
+      }
+      const rune = line.match(
+        /^(?:руна|rune)\s*[: ]\s*([^|]{1,40})(?:\|\s*([^|]{1,80}))?(?:\|\s*([01]{1,4}(?:\/[01]{1,4}){0,3}))?\s*$/i,
+      );
+      if (rune) {
+        const name = rune[1].trim(),
+          text = (rune[2] || "").trim();
+        const cells = (rune[3] || "")
+          .split("/")
+          .flatMap((s, y) =>
+            [...s].flatMap((x, i) => (x === "1" ? [y * 4 + i] : [])),
+          );
+        if (name)
+          rows.push({
+            type: "rune",
+            label:
+              "Руна · " +
+              name +
+              " · " +
+              text +
+              (cells.length
+                ? " · " + cells.length + " кл."
+                : " · задайте форму в мешке"),
+            v: { name, text, cells, rank: 0, value: 1, effect: 4 },
+          });
+      }
+    }
+    return [...rows, ...[...found.values()].filter(Boolean)];
+  }
+  function takeProfile(ctx) {
+    return {
+      hero: Lab.context().c,
+      wallet: Planner.budget(ctx.read("wallet", {})),
+      inventory: ctx.read("inventory", {}),
+      runeBag: ctx.read("runeBag", newBag()),
+      unshaped: ctx.read("unshaped", []),
+    };
+  }
+  function storeProfile(ctx, p) {
+    const old = takeProfile(ctx);
+    const fields = ["wallet", "inventory", "runeBag", "unshaped", "active"];
+    const objects = (s) => ({ ...s, active: s.hero });
+    if (!fields.every((k) => ctx.save(k, objects(p)[k]))) {
+      fields.forEach((k) => ctx.save(k, objects(old)[k]));
+      return false;
+    }
+    ctx.change(p.hero);
+    return true;
+  }
+  function daily(root, ctx) {
+    const p = takeProfile(ctx),
+      target = root.querySelector("#daily");
+    const offers = Planner.offers(p.hero, p.wallet),
+      possible = offers.filter((o) => o.affordable);
+    const money = (cost) =>
+      Object.entries(cost)
+        .map(([k, v]) => Planner.units[k] + " " + v)
+        .join(" · ");
+    target.innerHTML =
+      "<h2>План на " + new Date().toLocaleDateString("ru-RU") + "</h2>";
+    if (!possible.length) {
+      target.innerHTML +=
+        "<p>Нет доступного улучшения в рамках бюджета. Для следующих шагов не хватает</p>" +
+        offers
+          .slice(0, 3)
+          .map((o) => "<p>" + o.name + " · " + money(o.missing) + "</p>")
+          .join("") +
+        '<a href="#advisor">Уточнить запасы →</a>';
+      return;
+    }
+    const baseline = Planner.evaluate(p.hero, 3);
+    const ranked = possible
+      .map((o) => ({ ...o, result: Planner.evaluate(o.build, 3) }))
+      .sort((a, b) => Planner.compare(a.result, b.result));
+    const top = ranked[0];
+    target.innerHTML +=
+      "<p>Сейчас · " +
+      Planner.score(baseline) +
+      "</p><p><b>" +
+      (Planner.compare(top.result, baseline) < 0
+        ? "Лучший из доступных шагов"
+        : "В трёх пробах улучшение не доказано. Сохраните ресурсы") +
+      " </b></p>" +
+      ranked
+        .slice(0, 3)
+        .map(
+          (o) =>
+            '<div class="entry">' +
+            o.name +
+            "<p>" +
+            money(o.cost) +
+            "</p>" +
+            Planner.score(o.result) +
+            "</div>",
+        )
+        .join("") +
+      '<small>Три одинаковых набора случайных условий для каждого варианта. Сначала победы, затем остаток стены. Ресурсы не списываются.</small><p><a href="#advisor">Подробный расчёт →</a></p>';
+  }
+  register("account", "Профиль со снимка", "Import profile", (root, ctx) => {
+    const { read, save, esc } = ctx;
+    root.innerHTML =
+      heading(
+        "Профиль со снимка",
+        "Проверьте распознанные строки. Применяются только отмеченные изменения к активному профилю.",
+      ) +
+      '<section class="sheet">' +
+      ctx.scanBox() +
+      "<details><summary>Примеры подписей</summary><p>Атака 381<br>Сосулька ур. 17<br>Посох ур. 20<br>Ученик 1 шаг 8<br>Монеты 14306<br>№2 Легендарный ×6<br>Руна Коготь | Урон +4% | 11/01</p><p>В форме руны 1 означает занятую клетку, 0 — пустую. При отсутствии формы её можно задать отдельно. Количество камней заменяется указанным числом.</p></details>" +
+      '<div class="tokens"><button class="btn" id="inspect">Разобрать</button><button id="undoImport">Отменить импорт</button></div><div id="previewRows"></div><p role="status"></p></section>' +
+      '<section class="sheet" id="daily"></section><section class="sheet" id="findings"></section>';
+    let rows = [];
+    const box = $("#scan"),
+      out = $("#previewRows");
+    function reset() {
+      rows = [];
+      out.replaceChildren();
+      $("#undoImport").disabled = !read("undoAccount", null);
+    }
+    box.addEventListener("input", reset);
+    $("#inspect").onclick = () => {
+      rows = profileRows(box.value, Lab.context().c);
+      const links = matchScreen(box.value);
+      out.innerHTML =
+        rows
+          .map(
+            (r, j) =>
+              '<label><input type="checkbox" value="' +
+              j +
+              '" checked> ' +
+              esc(r.label) +
+              "</label>",
+          )
+          .join("") +
+        (rows.length
+          ? '<button id="useRows" class="btn">Применить отмеченное</button>'
+          : "<p>Нет распознанных параметров. Уточните подписи или сохраните находку ниже.</p>") +
+        links
+          .map(
+            ([ru, en, k]) =>
+              '<p><a href="#' +
+              k +
+              '">' +
+              esc(ru) +
+              " · " +
+              esc(en) +
+              "</a></p>",
+          )
+          .join("");
+      note(root, "Проверьте значения. Снимки не публикуются.");
+      if (!$("#useRows")) return;
+      $("#useRows").onclick = () => {
+        const before = takeProfile(ctx),
+          next = structuredClone(before),
+          fields = [];
+        const selected = [...out.querySelectorAll("input:checked")].map(
+          (x) => rows[+x.value],
+        );
+        if (!selected.length) return note(root, "Нет отмеченных строк");
+        for (const r of selected) {
+          if (r.type === "stat") fields.push([r.key, r.v]);
+          else if (r.type === "rune") {
+            if (next.runeBag.items.length + next.unshaped.length >= 24)
+              return note(
+                root,
+                "В мешке недостаточно места. Уберите лишние руны.",
+              );
+            (r.v.cells.length ? next.runeBag.items : next.unshaped).push(r.v);
+          } else next[r.type][r.key] = r.v;
+        }
+        next.hero = Planner.applyFields(before.hero, fields);
+        if (
+          !save("undoAccount", { before, after: next }) ||
+          !storeProfile(ctx, next)
+        )
+          return note(root, "Не удалось сохранить профиль");
+        reset();
+        note(root, "Сохранено строк · " + selected.length);
+        daily(root, ctx);
+      };
+    };
+    $("#undoImport").onclick = () => {
+      const snap = read("undoAccount", null);
+      if (
+        !snap ||
+        JSON.stringify(takeProfile(ctx)) !== JSON.stringify(snap.after)
+      )
+        return note(root, "Профиль уже изменился. Откат отменён.");
+      if (storeProfile(ctx, snap.before)) {
+        save("undoAccount", null);
+        reset();
+        daily(root, ctx);
+        note(root, "Импорт отменён");
+      }
+    };
+    reset();
+    daily(root, ctx);
+    findings($("#findings"), ctx);
+  });
+  function findings(el, { read, save, esc }) {
+    const url = "https://github.com/konovar68/doodle-lab-site/issues";
+    el.innerHTML =
+      "<h2>База находок</h2><p>Новый противник или навык со снимка? Перепишите только нужную подпись, укажите версию и публичное доказательство. Скриншот и исходный текст не отправляются.</p>" +
+      '<label>Название<input id="foundName" maxlength="70"></label><label>Что изменилось<textarea id="observation" maxlength="400"></textarea></label><label>Версия игры<input id="patch" maxlength="30"></label><label>Публичная ссылка на подтверждение<input type="url" id="proofUrl" placeholder="https://…"></label>' +
+      '<button id="keepFinding">Сохранить локально</button><div id="myFindings"></div><p><button id="checkFindings">Показать находки GitHub</button></p><div id="community"></div>';
+    const render = () => {
+      const records = read("fieldReports", []);
+      $("#myFindings").innerHTML = records
+        .map(
+          (r, j) =>
+            '<div class="entry"><b>' +
+            esc(r.name) +
+            "</b><p>" +
+            esc(r.desc) +
+            "</p><small>" +
+            esc(r.date + " · " + r.version + " · не проверено") +
+            '</small><p><a href="' +
+            url +
+            "/new?title=" +
+            encodeURIComponent("[DL98] " + r.name) +
+            "&body=" +
+            encodeURIComponent(
+              [r.desc, r.version, r.date, r.source].join("\n"),
+            ) +
+            '" rel="noreferrer" target="_blank">Проверить и отправить через GitHub ↗</a></p><button data-forget="' +
+            j +
+            '">Удалить</button></div>',
+        )
+        .join("");
+    };
+    $("#keepFinding").onclick = () => {
+      const name = $("#foundName").value.trim(),
+        desc = $("#observation").value.trim(),
+        version = $("#patch").value.trim() || "Версия неизвестна",
+        source = $("#proofUrl").value.trim();
+      if (
+        !name ||
+        !desc ||
+        !/^https:\/\/[^ ]+$/i.test(source) ||
+        !$("#proofUrl").checkValidity()
+      ) {
+        note(el.parentNode, "Нужны название, описание и ссылка HTTPS");
+        return;
+      }
+      if (
+        save(
+          "fieldReports",
+          [
+            {
+              name,
+              desc,
+              version,
+              source,
+              date: new Date().toISOString().slice(0, 10),
+            },
+            ...read("fieldReports", []),
+          ].slice(0, 40),
+        )
+      )
+        render();
+    };
+    $("#myFindings").onclick = (e) => {
+      if (e.target.dataset.forget != null) {
+        save(
+          "fieldReports",
+          read("fieldReports", []).filter(
+            (_, j) => j !== +e.target.dataset.forget,
+          ),
+        );
+        render();
+      }
+    };
+    $("#checkFindings").onclick = async () => {
+      const list = $("#community");
+      list.textContent = "Загрузка…";
+      try {
+        const res = await fetch(
+          "https://api.github.com/repos/konovar68/doodle-lab-site/issues?state=all&per_page=100",
+          { credentials: "omit", referrerPolicy: "no-referrer" },
+        );
+        if (!res.ok) throw Error();
+        const posts = (await res.json()).filter(
+          (x) =>
+            !x.pull_request &&
+            x.title.startsWith("[DL98]") &&
+            Number.isInteger(x.number),
+        );
+        list.innerHTML =
+          posts
+            .map(
+              (x) =>
+                '<p><a href="' +
+                url +
+                "/" +
+                x.number +
+                '">' +
+                esc(x.title.slice(6)) +
+                "</a> · " +
+                (x.labels.some((l) => l.name === "verified")
+                  ? "Есть метка verified"
+                  : "Ожидает проверки") +
+                "</p>",
+            )
+            .join("") || "Среди последних 100 обсуждений находок пока нет.";
+      } catch {
+        list.innerHTML =
+          '<a href="' + url + '?q=DL98">Открыть GitHub в браузере ↗</a>';
+      }
+    };
+    render();
+  }
 
   // Modules
   return { routes, nav, findOrder };
