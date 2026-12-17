@@ -8,7 +8,7 @@ from PIL import Image
 
 root = Path(__file__).resolve().parents[1]
 mode = "crowd" if "--crowd" in sys.argv else "standard"
-args = [s for s in sys.argv[2:] if s != "--crowd"]
+args = [s for s in sys.argv[2:] if s not in ("--crowd","--agreement")]
 net = Path(args[0]).resolve() if args else root / "public/aimodel.js"
 script = """
 const fs = require('node:fs');
@@ -25,6 +25,8 @@ def score(name, labels):
     hits = json.loads(subprocess.check_output(
         ["node", "-e", script, str(net), mode], input=frame.tobytes(), cwd=root
     ))
+    if "--agreement" in sys.argv:
+        hits = [h for h in hits if h.get("second") == h["foe"]]
     # Nearest pairs first, without consulting the predicted class.
     pairs = sorted((np.hypot(p["x"]-x, p["y"]-y) / side, i, j)
                    for i, (target, x, y, side) in enumerate(labels) if target

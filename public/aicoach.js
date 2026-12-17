@@ -1634,7 +1634,7 @@ const AICoach = (() => {
       hidden,
     );
   }
-  function classifyWindow(plane, offsets, x, y, side, vec, hidden) {
+  function classifyWindow(plane, offsets, x, y, side, vec, hidden, layers = CoachModel.layers) {
     let sum = 0,
       sq = 0;
     const center = y * 240 + x;
@@ -1647,7 +1647,7 @@ const AICoach = (() => {
     const mean = sum / 144;
     if (mean < 135 || sq / 144 - mean * mean < 165) return null;
     for (let i = 0; i < 144; i++) vec[i] = (vec[i] - mean) / 48;
-    const [[weights, bias], [output, base]] = CoachModel.layers;
+    const [[weights, bias], [output, base]] = layers;
     // Four independent accumulators reuse the input vector. Keep the
     // original summation order for every neuron and the original rounding.
     let i = 0;
@@ -1847,6 +1847,17 @@ const AICoach = (() => {
         continue;
       found.push(obj);
       if (found.length === 20) break;
+    }
+    // Independent weights, shared training recordings. Never suppress the
+    // original box or override a player correction on a disagreement.
+    if (CoachModel.verifier) {
+      const second = new Float32Array(CoachModel.verifier[0][1].length);
+      for (const p of found) {
+        if (p.local || p.transfer || p.x < p.side/2 || p.x > 240-p.side/2) continue;
+        const other = classifyWindow(plane, sampleOffsets(p.side), p.x, p.y,
+          p.side, vec, second, CoachModel.verifier);
+        p.second = other?.foe || 0;
+      }
     }
     return found;
   }
@@ -2051,6 +2062,11 @@ const AICoach = (() => {
             : o.local || o.transfer
               ? "Личный пример"
               : "Силуэт";
+          if (o.second !== undefined && o.choice == null)
+            method.textContent += o.second === o.foe
+              ? " · вторая сеть согласна"
+              : o.second ? " · проверьте, возможен " + Sim.monsters[o.second-1][0]
+              : " · вторая сеть не уверена";
           row.append(tag, species, method);
           if (o.track !== undefined) {
             const check = document.createElement("button");
@@ -2753,7 +2769,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 103.0 · " + title,
+      "Doodle AI Coach 104.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2900,7 +2916,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 103.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 104.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2916,7 +2932,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             personal(r).body,
-            "Doodle-Coach-103.0.txt",
+            "Doodle-Coach-104.0.txt",
           );
         $("Keep").onclick = () => {
           const result = personal(r);
@@ -9635,7 +9651,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 103.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 104.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>

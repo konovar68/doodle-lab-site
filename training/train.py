@@ -9,7 +9,8 @@ from sklearn.neural_network import MLPClassifier
 from sklearn.metrics import confusion_matrix
 from anchors import write_model
 
-rng = np.random.default_rng(42)
+verify = "--verifier" in sys.argv
+rng = np.random.default_rng(104 if verify else 42)
 data = json.loads(Path("training/boxes.json").read_text())
 train_ids = {k.split("-")[0] for k in data["train"]}
 assert not (train_ids & {k.split("-")[0] for k in data["test"]})
@@ -74,7 +75,7 @@ for name, boxes in data['train'].items():
         Y.append(labels)
 X = np.concatenate(X)
 Y = np.concatenate(Y)
-model = MLPClassifier(hidden_layer_sizes=(64,), max_iter=125, alpha=.19,random_state=42, batch_size=384)
+model = MLPClassifier(hidden_layer_sizes=(32 if verify else 64,), max_iter=125, alpha=.19,random_state=104 if verify else 42, batch_size=384)
 model.fit(X,Y)
 # Find plausible false matches on recordings marked as background, then refit.
 hard = []
@@ -104,4 +105,12 @@ print(model.classes_,confusion_matrix(target,pred,labels=model.classes_))
 net = {"ids":model.classes_.tolist(),
        "layers":[[w.T.round(6).tolist(), b.round(6).tolist()]
                  for w,b in zip(model.coefs_,model.intercepts_)]}
-write_model(net, Path(sys.argv[1]), data["train"])
+if verify:
+    path = Path("public/aimodel.js")
+    header,raw = path.read_text().split("CoachModel=")
+    model = json.loads(raw.strip().rstrip(";"))
+    assert net["ids"] == model["ids"]
+    model["verifier"] = net["layers"]
+    path.write_text(header + "CoachModel=" + json.dumps(model,separators=(",",":")) + ";\n")
+else:
+    write_model(net, Path(sys.argv[1]), data["train"])

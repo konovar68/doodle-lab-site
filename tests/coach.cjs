@@ -674,6 +674,8 @@ assert.equal(A.matchup(6, 15), "Слабость");
   paint(2, 135, 333, 400); // below battlefield
   for (const crowd of [false, true]) {
     const boxes = A.detect(field, 400, [], crowd).filter((p) => p.anchor);
+    assert.equal(model.verifier[0][1].length,32);
+    assert(boxes.filter(p=>p.x>=20).every(p=>model.ids.includes(p.second)));
     assert.deepEqual(
       boxes.map((p) => [p.foe, p.x, p.y]).sort((a, b) => a[1] - b[1]),
       [
