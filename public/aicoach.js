@@ -2243,7 +2243,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 85.0 · " + title,
+      "Doodle AI Coach 86.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2260,6 +2260,7 @@ const AICoach = (() => {
       "",
       ...quality(r),
       ...d.findings,
+      ...lossWindows(r).map((w) => "Эпизод · " + w.text),
       ...d.threats.map((x) => x.text),
       ...(d.config.hm ? [ruleText(d.config)] : []),
       ...d.problems,
@@ -2380,7 +2381,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 85.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 86.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2396,7 +2397,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-85.0.txt",
+            "Doodle-Coach-86.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -8264,6 +8265,107 @@ const AICoach = (() => {
       : { selected: -1, support: 0, observed };
   }
   Object.assign(api, { chooseSlot });
+
+  function lossWindows(r) {
+    const { clean, rows } = r.summary;
+    const drops = rows.slice(0, 8);
+    const last = rows.reduce((a, b) => (a && a.at > b.at ? a : b), null);
+    if (last && !drops.includes(last)) drops.push(last);
+    return drops
+      .map((p) => {
+        const end = clean.findIndex((x) => x[0] === p.at),
+          from = clean[end - 1]?.[0] ?? p.at;
+        const gap =
+          end < 1 ||
+          p.at - from > 1.5 ||
+          r.points?.some(([at, hp]) => at > from && at < p.at && hp === null);
+        const near = (t) => t >= from - 2 && t <= p.at && t >= r.start;
+        const ids = new Set();
+        for (const n of r.notes || [])
+          if (n.foe && near(n.at) && (n.y + n.side / 2) / n.h >= 0.69)
+            ids.add(n.foe);
+        let signals = 0;
+        for (const t of r.tracks || [])
+          if (t.path.some((q) => near(q.at) && q.y >= 0.69 * r.height)) {
+            if (t.verified) ids.add(t.foe);
+            else signals++;
+          }
+        const burst = rows.filter(
+          (q) => q.at <= p.at && q.at > p.at - 6,
+        ).length;
+        const overlaps = [...ids].flatMap(
+          (id) => enemyRisk(id, r.diagnosis.config).bad,
+        );
+        const impaired = [...new Set(overlaps)];
+        const pick = r.offers
+          .filter((o) => o.confirmed && o.key && (o.pickedAt ?? o.at) <= from)
+          .at(-1);
+        const evidence = gap
+          ? "Пропуск шкалы"
+          : ids.size
+            ? "Цель подтверждена"
+            : signals
+              ? "Только силуэт"
+              : "Источник не виден";
+        const names = [...ids].map((id) => Sim.monsters[id - 1][0]).join(", ");
+        const action = gap
+          ? "Сверьте HP до и после пропуска."
+          : impaired.length
+            ? "Проверьте замену против этой цели · " +
+              impaired.map(spell).join(", ")
+            : ids.size
+              ? "Проверьте удержание у стены и контроль."
+              : signals
+                ? "Откройте проверку мобов и уточните тип."
+                : burst >= 3
+                  ? "Проверьте повторные атаки за шесть секунд."
+                  : "Сверьте дальние атаки и эффекты на видео.";
+        const text = [
+          stamp(from) + "–" + stamp(p.at) + " · −" + p.drop + " п. п.",
+          evidence,
+          names,
+          burst >= 3 ? "Спадов за 6 с · " + burst : "",
+          pick ? "До спада · " + label(pick.key) : "",
+          action,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        return {
+          at: p.at,
+          from,
+          drop: p.drop,
+          gap: !!gap,
+          ids: [...ids],
+          impaired,
+          burst,
+          evidence,
+          action,
+          text,
+          last: p === last,
+        };
+      })
+      .sort((a, b) => a.at - b.at);
+  }
+  stages.push({
+    render(r) {
+      const windows = lossWindows(r);
+      if (!windows.length) return;
+      const el = document.createElement("details");
+      el.id = "aiEpisodes";
+      el.innerHTML = `<summary>Эпизоды потери HP · ${windows.length}</summary>
+        <p>Крупнейшие спады и последний видимый спад. Сверяем две секунды перед потерей. Совпадение по времени не устанавливает причину.</p>
+        ${windows
+          .map(
+            (
+              w,
+            ) => `<article><button data-seek="${Math.max(r.start, w.from - 2)}">▶ ${stamp(w.at)} · −${w.drop} п. п.</button>
+          <b>${w.last ? "Последний спад · " : ""}${w.evidence}</b><p>${w.text}</p></article>`,
+          )
+          .join("")}`;
+      r.$("Reasons").after(el);
+    },
+  });
+  api.lossWindows = lossWindows;
 
   return api;
 })();

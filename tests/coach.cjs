@@ -873,3 +873,31 @@ assert.deepEqual(
   assert(!A.dealt(same).some((x) => x.selected));
   assert(A.dealt({ ...same, selected: 1 })[0].skipped);
 }
+
+{
+  const log = {
+    start: 0,
+    height: 400,
+    notes: [],
+    summary: {
+      clean: [
+        [0, 100],
+        [1, 88],
+        [4, 50],
+      ],
+      rows: [
+        { at: 4, drop: 38 },
+        { at: 1, drop: 12 },
+      ],
+    },
+    offers: [],
+    diagnosis: { config: Sim.config({ skills: [1, 3] }) },
+    tracks: [{ foe: 3, path: [{ y: 300, at: 0.9 }] }],
+  };
+  assert.equal(A.lossWindows(log)[0].impaired.length, 0);
+  log.tracks[0].verified = true;
+  const [a, b] = A.lossWindows(log);
+  assert.deepEqual(a.impaired, [1, 3]);
+  assert(b.gap && b.last);
+  assert(b.action.includes("пропуска"));
+}

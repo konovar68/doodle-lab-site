@@ -2347,3 +2347,8 @@ body:has(.startPanel) .quickbar{display:none}
 #aiTrackReview canvas{width:100%;height:auto;max-height:none;display:block;margin:0;border-radius:8px;aspect-ratio:1}
 .aiTrackActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #aiTrackReview [data-apply]{background:var(--purple);color:white}
+
+#aiEpisodes article,#aiNames article,#aiSpecies article{border-top:1px solid var(--border);padding:10px 0}
+#aiEpisodes summary,#aiSpecies summary,#aiNames summary{color:var(--purple);font-weight:750;padding:12px 0}
+#aiEpisodes article b{display:block;margin-top:8px}
+#aiSpecies select,#aiTrackReview button{max-width:100%}
