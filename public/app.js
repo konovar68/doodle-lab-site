@@ -716,14 +716,14 @@ function downloads() {
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 100.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 101.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
  <p><a href="https://github.com/konovar68/doodle-lab-site/releases/tag/apk-archive-60">Архив APK 3.1–60.0 · GitHub Releases ↗</a></p><p>На телефоне можно установить сайт из меню браузера. После первой загрузки и завершения кеширования лаборатория работает без интернета.</p></section>
  <section class="sheet"><h2>Схемы и описания</h2>${file("diagrams.pdf", "Все схемы · PDF")}${file("PNG.zip", `${allTrees.length + Object.keys(catalog.hardVideo).length} изображений · ZIP`)}${file("guide.html", "Офлайн-справочник · HTML")}</section>
- <section class="sheet"><h2>Выпуски тренера</h2><p>Автономные справочники 82.0–99.0 без подключения к сети</p>
- ${Array.from({length:18},(_,i)=>`<a class="file" href="${document.documentElement.hasAttribute("data-offline")?"https://konovar68.github.io/doodle-lab-site/":""}files/DoodleLab-${82+i}.0-guide.html" download>Выпуск ${82+i}.0 · HTML</a>`).join("")}</section>
+ <section class="sheet"><h2>Выпуски тренера</h2><p>Автономные справочники 82.0–100.0 без подключения к сети</p>
+ ${Array.from({length:19},(_,i)=>`<a class="file" href="${document.documentElement.hasAttribute("data-offline")?"https://konovar68.github.io/doodle-lab-site/":""}files/DoodleLab-${82+i}.0-guide.html" download>Выпуск ${82+i}.0 · HTML</a>`).join("")}</section>
  <section class="sheet"><h2>Проверка файлов</h2><p>Сравните контрольную сумму скачанного файла со значением из списка.</p><a href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/SHA256SUMS">Суммы SHA-256 ↗</a></section></div>`;
 }
 
@@ -791,6 +791,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>101.0 · Проверка выбора</h2><p>В <a href="#aicoach">тренере</a> спорные кадры можно просмотреть и вернуть в разбор. В <a href="#guide100">плане прохождения</a> закрепляйте обязательные навыки и сравнивайте равные по размеру составы.</p></section>
     <section class="sheet"><h2>100.0 · План прохождения</h2><p><a href="#guide100">Подбор навыков</a> с запасными картами и проверкой на 32 вариантах боя.</p>
     <p>99.0 · <a href="#aicoach">Разбор меню ХМ по видео</a>. 98.0 · <a href="#account">Импорт профиля и база находок</a>. 97.0 · <a href="#runebag">Мешок рун</a>. 96.0 · <a href="#evidence">История изменений и совместимость</a>.</p></section>
     <section class="sheet"><h2>95.0 · Порядок выбора карт ХМ</h2><p><a href="#hard">Значки мешка рун</a> и 31 карта из записей боёв. Проверьте сочетания для <a href="#skill/21">Призрачного шага</a>, <a href="#skill/22">Извлечения души</a>, <a href="#skill/24">Гравитационного шара</a> и <a href="#skill/26">Астрального ветра</a>. В бестиарии появились Белый тигр, Тарбаган и Забытый.</p></section>

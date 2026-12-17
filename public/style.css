@@ -2473,3 +2473,11 @@ body:has(.startPanel) .quickbar{display:none}
 .tileGrid .grade3{background:#85cffa;color:#15274c}
 .tileGrid .grade4{background:#dca2f4;color:#351146}
 .tileGrid .grade5{background:#f9c663;color:#442910}
+.planSkill:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--border)}
+.planSkill button{font-size:13px;padding:8px 10px;flex-shrink:0}
+.planSkill button[aria-pressed=true]{background:#5537b7;color:white}
+#planDelta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;text-align:center}
+#planDelta span{border-radius:12px;padding:10px 4px;background:#f3f2fa;color:#383353;font-size:13px;line-height:1.35}
+#planDelta strong{display:block;font-size:22px}
+#planDelta span:first-child{background:#dbf6ed;color:#065345}
+#planDelta span:last-child{background:#ffede9;color:#883a32}

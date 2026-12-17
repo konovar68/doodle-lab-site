@@ -1075,3 +1075,25 @@ assert.deepEqual(
   assert.equal(new Set(tips.map((x) => x.dest)).size, 3);
   assert(!JSON.stringify(tips).includes("undefined"));
 }
+{
+  const flash = {at:5.5,last:5.5,contrast:46,selected:-1,keys:[],text:["?"]};
+  const suspect = data => A.uncertainMenu({...flash,...data}, t => t === "Gravity Tornado");
+  assert(suspect({}));
+  for (const data of [{contrast:110},{last:7},{keys:["1.1"]},{selected:0},{text:["Gravity Tornado"]}])
+    assert.equal(suspect(data),false);
+}
+
+(async () => {
+  const c = Sim.config({skills:[1, 2], stage:8});
+  const search = pins => Planner.search(c, [1,2,3,4], 2, () => true, pins);
+  const partial = await search([4]);
+  assert.equal(partial.results.length,3);
+  assert(partial.results.every(x => x.build.skills.includes(4)));
+  assert.equal((await search([1,4])).trials,1);
+  assert.equal((await search([5])).results.length,0);
+  assert.equal((await search([1,2,3])).results.length,0);
+  const trace = [];
+  const stats = Planner.evaluate(c, 4, undefined, won => trace.push(won));
+  assert.equal(trace.length,4);
+  assert.equal(stats.wins,trace.filter(Boolean).length);
+})().catch(err => { console.error(err); process.exitCode = 1; });

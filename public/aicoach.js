@@ -1017,6 +1017,14 @@ const AICoach = (() => {
       $("ProfileStage").onclick = () => apply(r.c.stage, true);
   }
   Object.assign(api, { stageNumber, stageVote, stageBadge, stageOf });
+  // Keep short low-contrast flashes available for review. A title, a pick,
+  // or a sustained grid is enough to keep the menu in the main timeline.
+  function uncertainMenu(o, hmTitle) {
+    return o.last - o.at < 0.9 && o.contrast < 72 &&
+      o.selected < 0 && !o.keys.some(Boolean) &&
+      !(o.text || []).some((text) => hmTitle(text));
+  }
+  Object.assign(api, { uncertainMenu });
   async function scanCards(r) {
     const { $, v, w, h, ctx, signal, offers } = r;
     if (!offers.length && !r.badges.length && !r.scenes.length) return;
@@ -1103,6 +1111,10 @@ const AICoach = (() => {
           }
         }
       }
+      for (let i = offers.length - 1; i >= 0; i--) {
+        if (uncertainMenu(offers[i], Field.readHM))
+          r.uncertain.unshift(offers.splice(i, 1)[0]);
+      }
     } finally {
       if (worker) await worker.terminate();
     }
@@ -1131,6 +1143,7 @@ const AICoach = (() => {
     },
     init(r) {
       r.offers = [];
+      r.uncertain = [];
       r.badges = [];
       r.scenes = [];
       r.rankSamples = [];
@@ -1177,16 +1190,17 @@ const AICoach = (() => {
         r.rankSamples.push({ image, at: s.at });
       }
       if (h < w * 1.35) return;
+      let contrast;
       const last = offers.at(-1),
         slots = [3, 4].find((k) => {
           const values = panels(p, w, h, k);
-          return (
-            Math.min(...values) > 23 && values.reduce((a, b) => a + b) / k > 38
-          );
+          contrast = values.reduce((a, b) => a + b) / k;
+          return Math.min(...values) > 23 && contrast > 38;
         });
       if (slots) {
         s.menu = true;
         if (last && !last.after) {
+          last.contrast = Math.max(last.contrast, contrast);
           if (last.imgs?.length && s.at - last.at <= 0.9)
             last.imgs = capture(r, slots);
           last.last = s.at;
@@ -1196,6 +1210,7 @@ const AICoach = (() => {
         if (offers.length < 48)
           offers.push({
             slots,
+            contrast,
             at: s.at,
             last: s.at,
             imgs: r.$("OCR")?.checked ? capture(r, slots) : [],
@@ -1212,6 +1227,29 @@ const AICoach = (() => {
         `<section class="sheet"><h2>Выбор навыков · ${offers.length}</h2>${r.capped ? "<p>Достигнут предел 48 меню. Добавьте пропущенные вручную или сократите отрывок.</p>" : ""}<p>${r.ocrFailed ? "Не удалось прочитать текст. " : ""}Проверяйте выбор по анимации. Подтвердите карту перед расчётом. На записи могут быть пропущены короткие меню.</p><div id="aiCards"></div><button id="aiAdd">Добавить выбор на этом кадре</button></section>`,
       );
       const wrap = $("Cards");
+      if (r.uncertain.length) {
+        const review = document.createElement("details");
+        review.id = "aiUncertain";
+        review.innerHTML =
+          '<summary>Проверить спорные кадры · ' + r.uncertain.length +
+          '</summary><p>Короткие вспышки без распознанной карты или выбора. В расчёт не входят.</p>' +
+          r.uncertain.map((o, i) =>
+            '<div class="tokens"><button data-seek="' + o.at + '">' + stamp(o.at) +
+            ' · К кадру</button><button data-restore-menu="' + i +
+            '">Вернуть в разбор</button></div>').join("");
+        review.onclick = (e) => {
+          const index = e.target.dataset.restoreMenu;
+          if (index == null) return;
+          if (offers.length >= 64) return r.info("Достигнут предел записей.");
+          const [o] = r.uncertain.splice(+index, 1);
+          o.open = true;
+          offers.push(o);
+          offers.sort((a, b) => a.at - b.at);
+          r.render();
+          $("Cards").querySelectorAll("details")[offers.indexOf(o)]?.scrollIntoView({block:"center"});
+        };
+        wrap.after(review);
+      }
       const draft = route(r.c, offers, r.mode);
       if (offers.length) {
         wrap.innerHTML = `<p>Порядок выбора · ${offers.filter((o) => o.confirmed).length} из ${offers.length} подтверждено</p><div class="tokens">${draft.map((x, i) => `<button data-index="${i}">${stamp(x.at)} · ${x.confirmed ? "✓ " : "? "}${label(x.key)}</button>`).join("")}</div><p>Знак вопроса означает, что нужно проверить кадр. Пропущенные меню можно добавить вручную.</p>`;
@@ -2666,7 +2704,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 100.0 · " + title,
+      "Doodle AI Coach 101.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2811,7 +2849,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 100.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 101.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2827,7 +2865,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-100.0.txt",
+            "Doodle-Coach-101.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -9410,7 +9448,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 100.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 101.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>

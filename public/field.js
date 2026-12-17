@@ -1283,10 +1283,37 @@ const Field = (() => {
   function pairedForecast(before, build, steps, count = 32) {
     const seed = 1 + ((build.seed + 300) % 99999999),
       options = { priority: steps };
-    const base = Planner.evaluate({ ...before, seed }, count);
-    const candidate = Planner.evaluate({ ...build, seed }, count, options);
-    const without = Planner.evaluate({ ...build, seed }, count);
-    return { base, candidate, without };
+    const prior = [],
+      planned = [],
+      automatic = [];
+    const base = Planner.evaluate(
+      { ...before, seed },
+      count,
+      undefined,
+      (won) => prior.push(won),
+    );
+    const candidate = Planner.evaluate(
+      { ...build, seed },
+      count,
+      options,
+      (won) => planned.push(won),
+    );
+    const without = Planner.evaluate(
+      { ...build, seed },
+      count,
+      undefined,
+      (won) => automatic.push(won),
+    );
+    const changed = (a, b) => a.filter((won, i) => won && !b[i]).length;
+    return {
+      base,
+      candidate,
+      without,
+      gained: changed(planned, prior),
+      lost: changed(prior, planned),
+      helped: changed(planned, automatic),
+      hurt: changed(automatic, planned),
+    };
   }
   register("guide100", "План прохождения", "Stage plan", (root, ctx) => {
     const { c, read, change, onStop } = ctx;
@@ -1306,8 +1333,8 @@ const Field = (() => {
  <div class="fields"><label>Мест под навыки<input id="planSlots" type="number" min="1" max="5" value="${c.skills.length}"></label>
  <label>Лимит карт ХМ<input id="planLimit" type="number" min="0" max="19" value="${c.hm ? c.limit : 4}"></label>
  <label>Снижение урона ХМ, %<input id="planReduction" type="number" min="0" max="85" value="${c.hm ? c.reduction : 20}"></label></div>
- <details id="planPool"><summary>Доступные навыки</summary><p>Если список доступных навыков не задан, отмечены навыки текущего билда. Добавьте другие открытые навыки. Выбор действует только на этот расчёт.</p>
- ${Sim.trees.map((t) => '<label><input type="checkbox" data-owned="' + t.source + '" ' + (known.includes(t.source) ? "checked" : "") + "> " + t.ru + " · ур. " + (c.levels[t.source] ?? c.level) + "</label>").join("")}</details>
+ <details id="planPool"><summary>Доступные навыки</summary><p>Если список доступных навыков не задан, отмечены навыки текущего билда. Добавьте открытые навыки и закрепите те, которые должны войти в каждый вариант. Выбор действует только на этот расчёт.</p>
+ ${Sim.trees.map((t) => '<div class="planSkill"><label><input type="checkbox" data-owned="' + t.source + '" ' + (known.includes(t.source) ? "checked" : "") + "> " + t.ru + " · ур. " + (c.levels[t.source] ?? c.level) + '</label><button type="button" aria-label="Закрепить · ' + t.ru + '" aria-pressed="false" data-pin="' + t.source + '">Закрепить</button></div>').join("")}</details>
  <p id="poolInfo"></p><small>Проверяются только навыки с моделью боя. Противник задаётся для всех волн. Пользовательская расстановка волн заменяется на время расчёта. Баллы мешка рун в урон не входят.</small>
  <div class="tokens"><button class="btn" id="planRun">Рассчитать план</button><button id="planStop" hidden>Остановить</button></div>
  <p role="status"></p></section><div id="planResult"></div><p><a href="#account">Импорт профиля и рекомендации на сегодня</a> · <a href="#aicoach">Разобрать видео</a> · <a href="#mission">Мои ограничения</a></p>`;
@@ -1317,6 +1344,18 @@ const Field = (() => {
       [...root.querySelectorAll("[data-owned]:checked:not(:disabled)")].map(
         (el) => +el.dataset.owned,
       );
+    const pinned = () =>
+      [...root.querySelectorAll("[data-pin][aria-pressed=true]:enabled")].map(
+        (b) => +b.dataset.pin,
+      );
+    for (const btn of root.querySelectorAll("[data-pin]")) {
+      btn.onclick = () => {
+        const active = btn.getAttribute("aria-pressed") !== "true";
+        btn.setAttribute("aria-pressed", String(active));
+        btn.textContent = active ? "Снять" : "Закрепить";
+        refresh(false);
+      };
+    }
     const busy = (state) => {
       q("planRun").disabled = state;
       q("planStop").hidden = !state;
@@ -1341,14 +1380,23 @@ const Field = (() => {
       for (const el of root.querySelectorAll("[data-owned]")) {
         const id = +el.dataset.owned,
           hide = !hard && id > 15;
-        el.parentNode.hidden = hide;
+        el.closest(".planSkill").hidden = hide;
         el.disabled =
           hide || (!!profile && Sim.traitResistance(profile, id) >= 100);
+        const btn = root.querySelector('[data-pin="' + id + '"]');
+        btn.disabled = el.disabled || !el.checked;
+        if (btn.disabled) {
+          btn.setAttribute("aria-pressed", "false");
+          btn.textContent = "Закрепить";
+        }
         if (!hide && el.disabled && el.checked) blocked.push(spellName(id));
       }
       q("poolInfo").textContent =
         "Доступно для расчёта · " +
         checked().length +
+        (pinned().length
+          ? ". Закреплено · " + pinned().map(spellName).join(", ")
+          : "") +
         (blocked.length
           ? ". Исключены из-за иммунитета · " + blocked.join(", ")
           : "");
@@ -1399,8 +1447,33 @@ const Field = (() => {
         q("planPool").open = true;
         return note(root, "Отметьте ещё навыки или уменьшите число мест");
       }
+      const locked = pinned();
+      if (locked.length > size) {
+        q("planPool").open = true;
+        return note(
+          root,
+          "Закреплено больше навыков, чем мест. Снимите закрепление или добавьте места.",
+        );
+      }
+      // Never compare a full team with a partial one. Prefer the active skills
+      // and use the order of the catalogue only to fill remaining slots.
+      const current = Lab.context().c;
+      const reference = [
+        ...new Set([
+          ...locked,
+          ...current.skills.filter((id) => pool.includes(id)),
+          ...pool,
+        ]),
+      ]
+        .slice(0, size)
+        .sort((a, b) => a - b);
+      const adjusted =
+        reference.length !== current.skills.length ||
+        reference.some((id) => !current.skills.includes(id));
       const base = Sim.config({
         ...c,
+        skills: reference,
+        target: -1,
         stage,
         hm,
         trial,
@@ -1417,8 +1490,12 @@ const Field = (() => {
       };
       busy(true);
       try {
-        const found = await Planner.search(base, pool, size, (n) =>
-          check("Сравниваю наборы · " + n),
+        const found = await Planner.search(
+          base,
+          pool,
+          size,
+          (n) => check("Сравниваю наборы · " + n),
+          locked,
         );
         if (!found || job !== token) return;
         const candidates = found.results
@@ -1439,6 +1516,10 @@ const Field = (() => {
             base: ref,
             candidate,
             without,
+            gained,
+            lost,
+            helped,
+            hurt,
           } = pairedForecast(base, best, plan);
           if (job !== token) return;
           const records = read("coachHistory", []);
@@ -1477,8 +1558,12 @@ const Field = (() => {
           );
           out.innerHTML = `<section class="sheet"><small>${hm ? "ХМ" : "Этап"} ${stage} · ${trial ? Sim.monsters[trial - 1][0] : "Смешанные волны"} · проверено наборов ${found.trials}</small>
     <h2>${names}</h2><p><b>${candidate.wins} из 32 побед в модели</b> · средний остаток стены ${Math.round(candidate.wall * 100)}%</p>
-    <p>Для сравнения в выбранном режиме · ${base.skills.map(spellName).join(" + ")} · ${ref.wins}/32. Новый набор без приоритета карт · ${without.wins}/32.</p>
-    <p>${Planner.compare(candidate, ref) < 0 ? "В этих прогонах новый вариант показал лучший результат." : "Преимущество перед текущим набором не подтверждено."}</p>
+    <p id="planReference">${adjusted ? "Состав для сравнения" : "Текущие навыки"} · ${base.skills.map(spellName).join(" + ")} · ${ref.wins}/32.</p>
+    ${adjusted ? "<p>Для равного числа мест сначала взяты закреплённые навыки, затем доступные из текущего набора. Свободные места заполнены по порядку справочника.</p>" : ""}
+    <h3>32 пары боёв на одинаковых волнах</h3>
+    <div id="planDelta"><span><strong>${gained}</strong>Победил только план</span><span><strong>${32 - gained - lost}</strong>Исход совпал</span><span><strong>${lost}</strong>Победил только второй состав</span></div>
+    <p>Новый набор без приоритета карт · ${without.wins}/32. ${helped + hurt ? "Благодаря приоритету карт побед добавилось · " + helped + ". Потеряно · " + hurt + "." : "Приоритет карт не изменил исход ни одной пары."}</p>
+    ${hurt > helped ? "<strong>В этих боях автоматический выбор дал больше побед. Порядок ниже стоит пересмотреть.</strong>" : ""}
     <p>${explain}</p><small>Достоверность для игры ограничена. Это результат симулятора на 32 начальных состояниях, не вероятность победы в игре. Поиск сохраняет шесть лучших частичных наборов. На каждом шаге карты сравниваются в двух пробах с доступными улучшениями со старта. В итоговой проверке карты берутся только при появлении в меню.</small>
     ${backup ? "<p>Запасной состав · " + backup.build.skills.map(spellName).join(" + ") + "</p>" : ""}
     <div class="tokens"><button class="btn" id="equipPlan">Применить состав</button><a href="#lab">Открыть бой</a></div>
@@ -1522,12 +1607,22 @@ const Field = (() => {
       "При текущих ограничениях нет доступных карт с эффектом в модели."
     }
     ${path.length ? '<button id="originalPlan">Вернуть исходный план</button>' : ""}</section>`;
-          q("equipPlan").disabled = applied;
-          q("equipPlan").onclick = () => {
-            change(best);
-            applied = true;
-            q("equipPlan").disabled = true;
-            note(root, "Состав применён в лаборатории");
+          const equip = q("equipPlan");
+          const updateEquip = () =>
+            (equip.textContent = applied
+              ? "Отменить применение"
+              : "Применить состав");
+          updateEquip();
+          equip.onclick = () => {
+            change(applied ? current : best);
+            applied = !applied;
+            updateEquip();
+            note(
+              root,
+              applied
+                ? "Состав применён в лаборатории"
+                : "Прежний состав и условия боя восстановлены",
+            );
           };
           const redraw = async (prefix) => {
             out

@@ -35,7 +35,7 @@ const Planner = (() => {
     };
   }
 
-  function evaluate(build, count = 3, options) {
+  function evaluate(build, count = 3, options, onResult) {
     let clean = 0,
       boss = 0,
       damage = 0,
@@ -53,6 +53,7 @@ const Planner = (() => {
         },
         options,
       );
+      onResult?.(r.won);
       clean += +(r.won && !r.wallLoss);
       boss += r.events.bossDamage;
       damage += r.damage;
@@ -189,11 +190,16 @@ const Planner = (() => {
   }
   const conflicts = (m, skills) => skills.filter((id) => m[4].includes(id));
 
-  async function search(c, pool, size, step) {
-    let beam = [[]],
+  async function search(c, pool, size, step, pinned = []) {
+    const required = [...new Set(pinned)].sort((a,b) => a-b);
+    if (required.length > size || required.some(id => !pool.includes(id)))
+      return { results: [], trials: 0 };
+    if (required.length === size)
+      return { results: [evaluate({...c,skills:required})], trials: 1 };
+    let beam = [required],
       trials = 0,
       top = [];
-    for (let n = 1; n <= size; n++) {
+    for (let n = required.length + 1; n <= size; n++) {
       const candidates = new Map();
       for (const prev of beam)
         for (const id of pool) {
@@ -209,6 +215,7 @@ const Planner = (() => {
     }
     if (
       c.skills.length === size &&
+      required.every(id => c.skills.includes(id)) &&
       c.skills.every((k) => pool.includes(k)) &&
       !beam.some((b) => b.join() === c.skills.join())
     )
