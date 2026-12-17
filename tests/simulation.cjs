@@ -360,6 +360,28 @@ for (let trial = 1; trial <= Sim.monsters.length; trial++) {
   assert(Plan.trialInfo(trial));
 }
 assert.equal(Sim.config({ trial: 99 }).trial, 0);
+// Screenshot-backed profiles use stable IDs alongside the existing reports.
+assert.equal(Sim.monsters[36][1], "Ghost");
+assert.equal(Sim.monsters[35][1], "Fast Cats");
+assert.equal(Sim.traits(19).dodge, 30);
+assert.equal(Sim.traits(37).dodge, 50);
+assert.equal(trialRun(37, 4).damage, 0);
+assert(trialRun(37, 3).events.dodges > 0);
+assert.equal(trialRun(14, 3).damage, 0);
+assert.equal(trialRun(14, 13).stats[13].control, 0);
+assert.equal(Sim.traits(40).shields, 6);
+assert.equal(trialRun(40, 1).damage, 0);
+assert(trialRun(40, 10).stats[10].blocked > 0);
+assert.equal(Sim.traits(39).immune.length, 0);
+assert.equal(trialRun(38, 2).stats[2].control, 0);
+assert.equal(trialRun(41, 2).stats[2].control, 0);
+assert.equal(Sim.traitResistance(Sim.traits(42), 10), -100);
+assert.equal(Sim.traitResistance(Sim.traits(42), 15), 60);
+assert.equal(trialRun(42, 13).stats[13].control, 0);
+assert(trialRun(42, 13).events.bonus > 0);
+assert(trialRun(42, 15).events.resisted > 0);
+assert(Plan.trialInfo(42).includes("Лёд ×2"));
+assert(Plan.trialInfo(19).includes("30%"));
 assert.equal(trialRun(9, 17).damage, 0);
 assert(trialRun(9, 17, { pierce: 100 }).damage > 0);
 assert.equal(trialRun(6, 23).damage, 0);
@@ -1063,15 +1085,30 @@ assert.equal(
   0,
 );
 {
- const p=journey.clean({schema:1,name:"private",c:Sim.config(),wallet:{books:300},inventory:{3:5}});
- assert.equal(journey.decodeProfile(journey.profileCode(p)).wallet.books,0);
- assert.equal(journey.decodeProfile(journey.profileCode(p,true)).inventory[3],5);
- assert.equal(journey.decodeProfile("xyz"),null);
- assert.equal(journey.readPost({...issue,body:issue.body+"\nDL60-WIN 1"}).victory,true);
+  const p = journey.clean({
+    schema: 1,
+    name: "private",
+    c: Sim.config(),
+    wallet: { books: 300 },
+    inventory: { 3: 5 },
+  });
+  assert.equal(journey.decodeProfile(journey.profileCode(p)).wallet.books, 0);
+  assert.equal(
+    journey.decodeProfile(journey.profileCode(p, true)).inventory[3],
+    5,
+  );
+  assert.equal(journey.decodeProfile("xyz"), null);
+  assert.equal(
+    journey.readPost({ ...issue, body: issue.body + "\nDL60-WIN 1" }).victory,
+    true,
+  );
 }
 {
-const split = X.captureWizard("Staff\nLv. 20\n#2 Legendary\nPupil 1\nIcicle\nStep 8\n#2\nLegendary\nx5", frost);
-assert.equal(split.entries.length,4);
-assert.equal(split.stock[3],5);
-assert.equal(X.captureWizard("Staff 20\nStaff 30",frost).entries.length,0);
+  const split = X.captureWizard(
+    "Staff\nLv. 20\n#2 Legendary\nPupil 1\nIcicle\nStep 8\n#2\nLegendary\nx5",
+    frost,
+  );
+  assert.equal(split.entries.length, 4);
+  assert.equal(split.stock[3], 5);
+  assert.equal(X.captureWizard("Staff 20\nStaff 30", frost).entries.length, 0);
 }

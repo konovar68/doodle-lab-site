@@ -8,6 +8,8 @@ const Locale = (() => {
   for (const t of catalog.hardExtras) terms[t.ru] = t.en;
   for (const [ru, en] of Sim.monsters) terms[ru] = en;
   Object.assign(terms, {
+    "Есть снимок в источнике":"Screenshot available",
+    "Снимок в игре":"In-game screenshot",
     "Снимок в бестиарий":"Save frame to bestiary",
     "Кровожадное извлечение":"Bloodthirsty Extraction",
     "После прохождения ХМ 65":"Clear HM 65 to unlock",

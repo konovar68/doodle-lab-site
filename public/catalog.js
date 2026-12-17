@@ -3,7 +3,7 @@ const catalog = {
   "reviewed": "2026-12-17",
   "gameVersion": "UNKNOWN",
   "status": "TRANSCRIBED",
-  "doodleLab": "93.0.0",
+  "doodleLab": "94.0.0",
   "legend": {
     "source": "Номер изображения с единицы",
     "id": "Номер блока внутри схемы. Ссылки incoming и excludes относятся к той же схеме.",
@@ -4828,6 +4828,10 @@ const catalog = {
     "soulPatch": {
       "title": "App Store · 1.8.1 · 24.12.2024",
       "url": "https://apps.apple.com/us/app/doodle-magic-wizard-vs-slime/id6467103305"
+    },
+    "solarVideo": {
+      "title": "Видео игрока · Solar, 130F · 01.10.2026",
+      "url": "https://www.reddit.com/r/Doodle_Magic/comments/1wvelj2/"
     }
   },
   "costs": {
@@ -6203,9 +6207,10 @@ const catalog = {
       "en": "Solar Eruption",
       "alias": "солнечная вспышка ХМ 65",
       "label": "После прохождения ХМ 65",
-      "description": "Пройдите ХМ 65, чтобы открыть навык и его книгу в магазине испытаний. Обновление 1.21.1 также добавило связанные с навыком исследования ассоциации.",
+      "description": "Пройдите ХМ 65, чтобы открыть навык и его книгу в магазине испытаний. Обновление 1.21.1 также добавило связанные с навыком исследования ассоциации. На записи «Solar» с этажа 130 видны расходящиеся огненные лучи (0–5 с и 17–19 с). Список карт в кадре отсутствует. По ролику нельзя определить базовое число лучей, урон и перезарядку.",
       "refs": [
-        "solarPatch"
+        "solarPatch",
+        "solarVideo"
       ]
     }
   ]

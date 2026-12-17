@@ -85,7 +85,7 @@ with sync_playwright() as pw:
     assert page.locator("#aiNextThree [data-focus]").count()==3
     page.click("#aiNextThree [data-focus=Episodes]")
     assert page.locator("#aiEpisodes").evaluate("el=>el.open")
-    assert page.locator("#aiSpecies select option").count()==36
+    assert page.locator("#aiSpecies select option").count()==44
     assert page.is_disabled("#aiExchange [data-create]")
     assert page.evaluate("document.documentElement.scrollWidth <= 360")
     assert not errors, errors
@@ -242,7 +242,7 @@ with sync_playwright() as pw:
     assert "Ледяной голем" in page.inner_text("#aiRisks p:nth-of-type(2)")
     page.click("#aiMatrix summary")
     page.select_option("#aiColumn","1")
-    assert page.locator("#aiGrid tbody tr").count()==36
+    assert page.locator("#aiGrid tbody tr").count()==44
     assert "Блок" in page.inner_text("#aiGrid")
     page.click("#aiPanelrobust summary")
     page.click("#aiPanelrobust [data-run]")

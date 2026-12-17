@@ -499,7 +499,7 @@ const Ultimate = (() => {
         q("matrixRows").innerHTML = Sim.monsters
           .map(([ru, en, kind, desc, blocked, good, url, date], i) => {
             const p = Sim.traits(i + 1);
-            return `<details open><summary>${ru} · ${kind}</summary><p>${desc}</p>${ids.map((id) => `<div class="stat"><span>${tree(id).ru}</span><b>${Sim.traitResistance(p, id) === 100 ? "Не наносит урон" : Sim.traitResistance(p, id) < 0 ? "Уязвимость" : good.includes(id) ? "Совет игроков" : "—"}</b></div>`).join("")}${source(url, date)}</details>`;
+            return `<details open><summary>${ru} · ${kind}</summary><p>${desc}</p>${ids.map((id) => `<div class="stat"><span>${tree(id).ru}</span><b>${Sim.traitResistance(p, id) === 100 ? "Не наносит урон" : Sim.traitResistance(p, id) < 0 ? "Уязвимость" : Sim.traitResistance(p,id) > 0 ? `Урон −${Sim.traitResistance(p,id)}%` : good.includes(id) ? "Совет игроков" : "—"}</b></div>`).join("")}${source(url, date)}</details>`;
           })
           .join("");
       })();

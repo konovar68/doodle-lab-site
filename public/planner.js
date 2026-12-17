@@ -165,6 +165,7 @@ const Planner = (() => {
       FREEZE: "заморозка",
       PUSH: "отбрасывание",
       STUN: "оглушение и паралич",
+      SLOW:"замедление",
     };
     return (
       [
@@ -176,8 +177,10 @@ const Planner = (() => {
           ? "Не действует · " + profile.immune.map((x) => modes[x]).join(", ")
           : "",
         profile.burnProof ? "Иммунитет к горению" : "",
-        profile.weak ? "Огонь ×2" : "",
-        profile.dodge ? "Уклонение 75%" : "",
+        profile.weak==="ice" ? "Лёд ×2" : profile.weak==="fire" ? "Огонь ×2" : "",
+        profile.resistance?.fire ? `Сопротивление огню ${profile.resistance.fire}%` : "",
+        profile.shields ? `Щит · ${profile.shields} поглощений` : "",
+        profile.dodge ? `Уклонение ${profile.dodge}%` : "",
         profile.rage ? "Ярость · 6 с, скорость ×2 по допущению модели" : "",
       ]
         .filter(Boolean)
@@ -741,7 +744,7 @@ const Planner = (() => {
 
     if (tab === "bestiary") {
       show(`<section class="sheet"><div class="sub"><h2>Противники · ${monsters.length}</h2><a href="#enemies">Профили симулятора →</a></div>
- <p>Добавьте скриншот из игры в карточке, чтобы заменить иллюстрацию на своём устройстве. В списке есть прозвища и встречи с неизвестными боссами. Возможны повторы. Версия игры в сообщениях не указана. Рекомендации камней учитывают школу атаки.</p><p>Выберите противника для пробного боя. Все цели получат его свойства поверх нейтрального профиля. Иммунитеты ХМ определены по школе базового навыка. Здоровье, скорость и состав волн остаются учебными. Призывы, коррозия стены и дальность не моделируются. Версия игры неизвестна.</p>
+ <p>Добавьте скриншот из игры в карточке, чтобы заменить иллюстрацию на своём устройстве. В списке есть прозвища и встречи с неизвестными боссами. Возможны повторы. Ссылки «Снимок в игре» ведут к исходным публикациям. Версия игры в сообщениях не указана. Русские названия переведены для справочника. Рекомендации камней учитывают школу атаки.</p><p>Выберите противника для пробного боя. Все цели получат его свойства поверх нейтрального профиля. Иммунитеты ХМ определены по школе базового навыка. Здоровье, скорость и состав волн остаются учебными. Призывы, коррозия стены и дальность не моделируются. Версия игры неизвестна.</p>
  <p>Роль в списке условная. Она служит фильтром и не меняет параметры волны.</p><details><summary>Таблица встреч</summary>${Creatures.sightings.map(([stage, ids, url, date, hm]) => `<p><a href="#mission/${stage}/${hm ? 1 : 0}">${hm ? "ХМ" : "Этап"} ${stage}</a> · ${ids.map((id) => monsters[id - 1][0]).join(", ")} · ${source(url, date)}</p>`).join("")}</details>
  <div class="fields"><label>Роль<select id="enemyRole"><option value="">Все</option><option>Обычный</option><option>Элита</option><option>Босс</option><option>Не уточнено</option></select></label><label>Этап<select id="sighting"><option value="">Все встречи</option>${[...new Set(Creatures.sightings.map(([stage, , , , hm]) => (hm ? "ХМ " : "Обычный ") + stage))].map((s) => `<option>${s}</option>`).join("")}</select></label><label>Поиск<input type="search" id="monster" placeholder="Например, голем"></label>
  ${select(
@@ -750,6 +753,7 @@ const Planner = (() => {
    ["Все", ...new Set(monsters.map((m) => m[2]))].map((s, i) => [i, s]),
    0,
  )}</div>
+ <label class="inline"><input type="checkbox" id="screensOnly"> Есть снимок в источнике · ${monsters.filter(m=>m[8]?.screen).length}</label>
  <label class="inline"><input type="checkbox" id="risk"> Только с риском для моего билда</label></section><div class="grid" id="beasts"></div>`);
       const filter = () => {
         $("#beasts").innerHTML =
@@ -767,6 +771,7 @@ const Planner = (() => {
                       $("#sighting").value ===
                         (hm ? "ХМ " : "Обычный ") + stage,
                   )) ||
+                ($("#screensOnly").checked && !m[8]?.screen) ||
                 ($("#risk").checked && !risks.length) ||
                 (+field("trait").value &&
                   field("trait").selectedOptions[0].textContent !== trait) ||
@@ -780,10 +785,10 @@ const Planner = (() => {
                   .map((k) => `<a href="#skill/${k}">${tree(k).ru}</a>`)
                   .join(" · ");
               return `<article class="sheet"><small>${Creatures.role(i + 1)} · ${en} · ${trait}</small><h2>${name}</h2><p>${info}</p>${Creatures.dossier(i + 1, c.skills)}
- ${i >= 19 ? "<p>В симуляторе действуют базовые параметры. Особые свойства пока не учтены.</p>" : risks.length ? `<p><b>Под риском</b> · ${links(risks)}</p>` : "<p>Для выбранных атак нет известного запрета на урон.</p>"}
+ ${i >= 19 && !m[8] ? "<p>В симуляторе действуют базовые параметры. Особые свойства пока не учтены.</p>" : risks.length ? `<p><b>Под риском</b> · ${links(risks)}</p>` : "<p>Для выбранных атак нет известного запрета на урон.</p>"}
  ${good.length ? `<p>Рекомендуют · ${links(good)}</p>` : ""}
  <details><summary>Что учитывается в бою</summary><p>${trialInfo(i + 1)}</p></details>
- <small>${source(id, (id === "1f6wzfn" ? "Обновление игры" : id.includes("comment") || i >= 19 ? "Сообщение игрока" : "Monster Handbook") + " · " + date)}</small>
+ <small>${source(id, (m[8]?.screen ? "Снимок в игре ↗" : id === "1f6wzfn" ? "Обновление игры" : id.includes("comment") || i >= 19 ? "Сообщение игрока" : "Monster Handbook") + " · " + date)}</small>
  <details data-match="${i + 1}"><summary>Рейтинг навыков в модели</summary><div></div></details>
  <button data-trial="${i + 1}">Проверить в бою →</button></article>`;
             })
@@ -830,6 +835,7 @@ const Planner = (() => {
         }
       };
       $("#monster").oninput =
+        $("#screensOnly").onchange =
         $("#risk").onchange =
         field("trait").onchange =
           filter;

@@ -213,10 +213,23 @@ def check_planner(page, base):
     expect(page.locator('[data-option="gear.0.level"]')).to_have_value('65')
     expect(page.locator('[data-option="pupils.0.level"]')).to_have_value('0')
     visit('bestiary')
-    expect(page.locator('#beasts article')).to_have_count(36)
+    expect(page.locator('#beasts article')).to_have_count(44)
     assert page.evaluate("new Set([...document.querySelectorAll('[data-beast]')].map(c=>c.toDataURL())).size") == 19
+    page.check('#screensOnly')
+    expect(page.locator('#beasts article')).to_have_count(10)
+    page.fill('#monster','Ghost')
+    expect(page.locator('#beasts article')).to_have_count(1)
+    expect(page.locator('#beasts')).to_contain_text('Уклонение 50%')
+    expect(page.locator('#beasts a[href*="m4l1kxm"]')).to_have_count(1)
+    page.fill('#monster','')
+    page.select_option('#sighting',label='ХМ 59')
+    expect(page.locator('#beasts')).to_contain_text('Great Rockspawn')
+    page.uncheck('#screensOnly')
+    page.select_option('#sighting',label='ХМ 12')
+    expect(page.locator('#beasts')).to_contain_text('Ogre')
+    page.select_option('#sighting','')
     page.select_option('#enemyRole','Элита')
-    expect(page.locator('#beasts article')).to_have_count(3)
+    expect(page.locator('#beasts article')).to_have_count(4)
     page.select_option('#enemyRole','')
     page.select_option('#sighting',label='Обычный 14')
     expect(page.locator('#beasts article')).to_have_count(3)
@@ -266,7 +279,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-93.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-94.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -710,7 +723,7 @@ def check_journey(page, base):
     page.click('#weigh')
     expect(page.locator('#fortResult')).to_contain_text('ремонт')
     page.goto(base+'#matrix')
-    expect(page.locator('#matrixRows details')).to_have_count(36)
+    expect(page.locator('#matrixRows details')).to_have_count(44)
     page.goto(base+'#arena')
     page.fill('#waveN','3')
     expect(page.locator('#waveRows details:visible')).to_have_count(3)
@@ -898,6 +911,7 @@ def check_photos(page, base):
     expect(page.locator('main')).to_contain_text('Bloodthirsty Extraction')
     page.goto(base+'#skill/25')
     expect(page.locator('.sheet')).to_contain_text('ХМ 65')
+    expect(page.locator('.sheet a[href*="1wvelj2"]')).to_have_count(1)
     expect(page.locator('#graph')).to_have_count(0)
     # Use a generated two-colour test image. Cropping from the right must yield blue.
     import base64

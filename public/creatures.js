@@ -2,6 +2,10 @@
 // Sightings are reports of a particular encounter, never an exhaustive spawn table.
 const Creatures = (() => {
   const sightings = [
+    [35, [6], "1900tkq", "06.01.24"],
+    [70, [41], "1f66jep", "01.09.24"],
+    [12, [43], "1lykjdr", "13.07.25", true],
+    [59, [38], "1l985ap/comment/mxe5v59", "12.06.25", true],
     [26, [3], "1ars8ox/comment/kqodzsn", "16.02.24"],
     [43, [4], "1be13u1/comment/kuqgqe1", "13.03.24"],
     [66, [7], "1d54ow7", "31.05.24"],
@@ -313,15 +317,15 @@ const Creatures = (() => {
       : [...new Set([...skills, 15, 3, 5, 7])]
           .filter((k) => !m[4].includes(k))
           .slice(0, 3);
-    return `${photo("mob-" + id, id <= colors.length ? portrait(id) : "")}<div class="matrix">${controls.map(([key, label]) => `<span>${label}</span><b>${trait.immune.includes(key) ? (id >= 13 && id <= 15 ? "Под вопросом" : "Иммунитет") : id === 9 && key === "STUN" ? "Действует" : "Нет данных"}</b>`).join("")}</div>
+    return `${photo("mob-" + id, id <= colors.length ? portrait(id) : "")}<div class="matrix">${controls.map(([key, label]) => `<span>${label}</span><b>${trait.immune.includes(key) ? ((id === 13 || id === 15) && key === "PUSH" ? "Под вопросом" : "Иммунитет") : id === 9 && key === "STUN" ? "Действует" : "Нет данных"}</b>`).join("")}</div>
  <p>Замечен · ${places.join(" · ") || "этап неизвестен"}</p><p>Для пробы · ${pool.map((j) => `<a href="#skill/${j}">${Sim.trees[j - 1].ru}</a>`).join(" · ")}</p>
  <p>Самоцветы под эти навыки · ${gemHints(id, pool)}</p>`;
   }
   // Categories for grouping practice fights, not a confirmed in-game roster.
   const role = (id) =>
-    [1, 6, 9, 13, 14, 15, 20, 21, 24, 33, 34].includes(id)
+    [1, 6, 9, 13, 15, 20, 21, 24, 33, 34, 38, 41, 43].includes(id)
       ? "Босс"
-      : [8, 10, 22].includes(id)
+      : [8, 10, 14, 22].includes(id)
         ? "Элита"
         : id === 19 || id >= 27
           ? "Не уточнено"
