@@ -2490,3 +2490,6 @@ body:has(.startPanel) .quickbar{display:none}
 #aiRematch [data-rematch] p:nth-child(2) {color:var(--purple);font-size:18px;font-weight:750}
 #aiRematch {border-top:4px solid var(--purple)}
 .aiHeat span{padding:9px 0;text-align:center;border-radius:6px;font-weight:700;color:#312638}
+#itemReader canvas{max-width:100%;max-height:62vh;cursor:crosshair;outline:1px solid var(--line);margin:10px auto}
+#itemReader canvas:not([hidden]){display:block}
+#itemReader input,#rItems select,#rSkill{max-width:100%;min-width:0}

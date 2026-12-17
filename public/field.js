@@ -199,11 +199,236 @@ const Field = (() => {
     }
     return list;
   }
-  function pack(bag) {
+  // Normalized crop. Use saturated regions for footprint and an 8x8
+  // colour/shape signature for comparison to the owner's examples.
+  function itemScan(pixels, w, h) {
+    const grids = Array.from({ length: 16 }, () => [0, 0]),
+      colors = [0, 0, 0, 0, 0, 0],
+      vec = Array(64 * 3).fill(0);
+    for (let y = 0; y < 96; y++)
+      for (let x = 0; x < 96; x++) {
+        const i = 4 * (96 * y + x),
+          [r, g, b, a] = pixels.subarray(i, i + 4);
+        const cell =
+          grids[Math.floor((x * w) / 96) + 4 * Math.floor((y * h) / 96)];
+        cell[1]++;
+        const k = (Math.floor(y / 12) * 8 + Math.floor(x / 12)) * 3;
+        for (let j = 0; j < 3; j++)
+          vec[k + j] += (pixels[i + j] * a) / (255 * 144);
+        const max = Math.max(r, g, b),
+          delta = max - Math.min(r, g, b);
+        if (a < 120 || max < 80 || delta < 45 || delta < max * 0.28) continue;
+        cell[0]++;
+        const hue =
+          ((max === r
+            ? (g - b) / delta
+            : max === g
+              ? 2 + (b - r) / delta
+              : 4 + (r - g) / delta) *
+            60 +
+            360) %
+          360;
+        colors[
+          hue < 20 || hue >= 340
+            ? 5
+            : hue < 70
+              ? 4
+              : hue < 165
+                ? 1
+                : hue < 250
+                  ? 2
+                  : 3
+        ]++;
+      }
+    const cells = grids.flatMap(([n, d], i) => (n / d >= 0.22 ? [i] : []));
+    const top = Math.max(...colors);
+    return {
+      cells,
+      color: top > 230 ? colors.indexOf(top) : 0,
+      vec: vec.map(Math.round),
+    };
+  }
+  function visualMatch(vec, examples) {
+    const matches = examples
+      .filter(
+        (x) =>
+          Array.isArray(x?.vec) &&
+          x.vec.length === vec.length &&
+          typeof x.name === "string",
+      )
+      .map((x) => ({
+        name: x.name,
+        d: Math.sqrt(
+          x.vec.reduce((n, c, i) => n + (c - vec[i]) ** 2, 0) / vec.length,
+        ),
+      }))
+      .sort((a, b) => a.d - b.d);
+    const best = matches[0];
+    if (!best || best.d > 36) return "";
+    if (matches.some((x) => x.name !== best.name && x.d - best.d < 5))
+      return "";
+    return best.name;
+  }
+  function itemReader(box, ctx, apply) {
+    box.innerHTML =
+      '<summary>Считать руну или самоцвет со снимка</summary><p>Загрузите снимок и укажите два противоположных угла одной фигуры. Для руны задайте её размер в клетках. Лучше видны яркие фигуры на сером фоне.</p><input type="file" accept="image/*"><canvas hidden></canvas><div class="fields"><label>Предмет<select id="scanType"><option>Руна</option><option>Самоцвет</option></select></label>' +
+      ["Ширина", "Высота"]
+        .map(
+          (s, i) =>
+            "<label>" +
+            s +
+            '<select data-axis="' +
+            i +
+            '"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>',
+        )
+        .join("") +
+      '</div><button data-read>Распознать область</button><p aria-live="polite"></p><button data-use disabled>Перенести в форму руны</button><label>Название образца<input maxlength="60" type="text"></label><button data-learn disabled>Запомнить образец</button> <button data-erase>Очистить образцы</button><p>Сравнение по цвету и форме работает с вашими примерами. Редкость и бонус требуют проверки. Снимок не сохраняется.</p>';
+    const q = (s) => box.querySelector(s),
+      canvas = q("canvas"),
+      paint = canvas.getContext("2d"),
+      status = q("[aria-live]"),
+      name = q("[type=text]");
+    let img,
+      rect,
+      start,
+      scan,
+      job = 0;
+    const kind = () => q("#scanType").selectedIndex;
+    const bank = () => {
+      const v = ctx.read("itemPatterns", []);
+      return Array.isArray(v) ? v : [];
+    };
+    const reset = () => {
+      scan = null;
+      name.value = "";
+      q("[data-use]").disabled = q("[data-learn]").disabled = true;
+      status.textContent = "";
+    };
+    const draw = () => {
+      paint.drawImage(img, 0, 0, canvas.width, canvas.height);
+      paint.strokeStyle = "#ff397a";
+      paint.lineWidth = 3;
+      if (rect) paint.strokeRect(...rect);
+      if (start) paint.strokeRect(start[0] - 4, start[1] - 4, 8, 8);
+    };
+    q("[type=file]").onchange = async (e) => {
+      const file = e.target.files[0],
+        ticket = ++job;
+      reset();
+      canvas.hidden = true;
+      img = rect = start = null;
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      try {
+        const source = new Image();
+        source.src = url;
+        await source.decode();
+        if (ticket !== job) return;
+        img = source;
+        const k = Math.min(1, 1400 / Math.max(img.height, img.width));
+        canvas.width = Math.max(1, img.width * k);
+        canvas.height = Math.max(1, img.height * k);
+        canvas.hidden = false;
+        draw();
+        status.textContent = "Выделите фигуру или используйте весь снимок.";
+      } catch {
+        if (ticket === job)
+          status.textContent = "Не удалось прочитать изображение.";
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    canvas.onclick = (e) => {
+      reset();
+      const b = canvas.getBoundingClientRect(),
+        x = ((e.clientX - b.left) * canvas.width) / b.width,
+        y = ((e.clientY - b.top) * canvas.height) / b.height;
+      if (!start) {
+        rect = null;
+        start = [x, y];
+        status.textContent = "Теперь укажите противоположный угол.";
+      } else {
+        rect = [
+          Math.min(x, start[0]),
+          Math.min(y, start[1]),
+          Math.abs(x - start[0]),
+          Math.abs(y - start[1]),
+        ];
+        start = null;
+      }
+      draw();
+    };
+    box.querySelectorAll("select").forEach((s) => (s.onchange = reset));
+    q("[data-read]").onclick = () => {
+      reset();
+      if (!img || start || (rect && (rect[2] < 5 || rect[3] < 5))) {
+        status.textContent = "Загрузите снимок и проверьте границы.";
+        return;
+      }
+      const out = document.createElement("canvas");
+      out.width = out.height = 96;
+      const c = out.getContext("2d");
+      paint.drawImage(img, 0, 0, canvas.width, canvas.height);
+      c.drawImage(
+        canvas,
+        ...(rect || [0, 0, canvas.width, canvas.height]),
+        0,
+        0,
+        96,
+        96,
+      );
+      draw();
+      scan = itemScan(
+        c.getImageData(0, 0, 96, 96).data,
+        ...[...box.querySelectorAll("[data-axis]")].map((x) => +x.value),
+      );
+      const match = visualMatch(
+        scan.vec,
+        bank().filter((x) => x?.kind === kind()),
+      );
+      name.value = match;
+      status.textContent =
+        ["Цвет неясен", "Зелёный", "Синий", "Фиолетовый", "Жёлтый", "Красный"][
+          scan.color
+        ] +
+        (kind() ? "" : " · клеток " + scan.cells.length) +
+        (match ? " · похоже на " + match : " · нет однозначного совпадения");
+      q("[data-use]").disabled = !!kind() || !scan.cells.length;
+      q("[data-learn]").disabled = false;
+    };
+    q("[data-use]").onclick = () => {
+      apply(scan, name.value.trim());
+      status.textContent = "Проверьте форму и редкость перед добавлением.";
+    };
+    q("[data-learn]").onclick = () => {
+      const label = name.value.trim();
+      if (!label) {
+        status.textContent = "Введите название.";
+        return;
+      }
+      const rows = [
+        { name: label, kind: kind(), vec: scan.vec },
+        ...bank(),
+      ].slice(0, 60);
+      status.textContent = ctx.save("itemPatterns", rows)
+        ? "Сохранено образцов · " + rows.length
+        : "Не удалось сохранить.";
+    };
+    q("[data-erase]").onclick = () => {
+      if (ctx.save("itemPatterns", [])) {
+        reset();
+        status.textContent = "Образцы удалены.";
+      }
+    };
+  }
+  function pack(bag, skills = []) {
     const items = bag.items.map((r, i) => ({
       i,
       places: placements(r, bag),
-      value: r.value * (r.effect === bag.focus ? 2 : 1),
+      value:
+        r.value *
+        (r.effect === bag.focus ? 2 : 1) *
+        (r.skill && skills.includes(r.skill) ? 2 : 1),
       size: r.cells.length,
       rank: r.rank,
     }));
@@ -264,11 +489,13 @@ const Field = (() => {
  <label><input id="rotate" type="checkbox" ${bag.turn ? "checked" : ""}> Разрешить поворот при подборе</label>
  <div class="tokens"><button id="lock">Закрыть ячейки</button><button id="rewind">Отменить ход</button></div>
  <div id="board" class="tileGrid"></div><p role="status"></p><div id="rItems"></div></section>
- <section class="sheet"><h2>Добавить руну</h2><label>Название<input id="rName" maxlength="40" placeholder="Например, коготь"></label>
+ <section class="sheet"><h2>Добавить руну</h2><details id="itemReader"></details>
+ <label>Усиливает навык<select id="rSkill"><option value="0">Общая или неизвестно</option>${atlasSkills.map((t, i) => '<option value="' + (i + 1) + '">' + t.ru + "</option>").join("")}</select></label><label>Название<input id="rName" maxlength="40" placeholder="Например, коготь"></label>
  <div class="fields"><label>Редкость<select id="rRank">${options(grades)}</select></label><label>Свойство<select id="rType">${options(effects)}</select></label></div>
  <label>Ценность в баллах<input type="number" min="1" max="9999" value="10" id="rValue"></label><label>Эффект из игры<input maxlength="80" id="rText" placeholder="Например, урон +4%"></label>
  <p>Закрасьте клетки, занятые руной</p><div id="shape" class="tileGrid"></div><button class="btn" id="addRune">Добавить в мешок</button></section>
  <section class="sheet"><h2>Сравнение раскладок</h2><label>Приоритет ×2<select id="rFocus"><option value="-1">Все свойства равны</option>${options(effects)}</select></label>
+ <label><input id="rProfile" type="checkbox" ${bag.profile ? "checked" : ""}> ×2 за навык текущего профиля</label><p>${ctx.c.skills.map(spellName).join(" · ")}. Вместе с приоритетом свойства множитель ×4.</p>
  <p>Подбор максимизирует ваши баллы. При равной сумме выше ценится редкость. Баллы не изменяют урон симулятора.</p>
  <button class="btn" id="solveBag">Подобрать раскладку</button><div id="layouts"></div></section>`;
     const grid = (el, w, h, paint) => {
@@ -280,7 +507,15 @@ const Field = (() => {
     };
     const renderShape = () =>
       grid($("#shape"), 4, 4, (i) => (active.includes(i) ? ["●", 2] : ["", 0]));
+    itemReader($("#itemReader"), ctx, (scan, name) => {
+      active = scan.cells.slice();
+      $("#rName").value = name;
+      if (scan.color > 0 && scan.color <= 4) $("#rRank").value = scan.color;
+      renderShape();
+      $("#shape").scrollIntoView({ block: "center" });
+    });
     function draw() {
+      $("#rProfile").checked = !!bag.profile;
       grid($("#board"), bag.w, bag.h, (i) => {
         if (bag.blocked.includes(i)) return ["×", "X"];
         const j = bag.items.findIndex((r) => r.placed?.includes(i));
@@ -290,7 +525,7 @@ const Field = (() => {
         bag.items
           .map(
             (r, i) =>
-              `<div class="entry"><b>${i + 1}. ${esc(r.name)}</b> · ${grades[r.rank]} · ${r.value} б. · ${r.cells.length} кл.<div>${effects[r.effect]} ${esc(r.text)} · ${r.placed ? "на поле" : "в запасе"}</div><div class="tokens"><button data-place="${i}">Поставить</button><button data-drop="${i}">Убрать из списка</button></div></div>`,
+              `<div class="entry"><b>${i + 1}. ${esc(r.name)}</b> · ${grades[r.rank]} · ${r.value} б. · ${r.cells.length} кл.<div>${effects[r.effect]} ${esc(r.text)}<label>Навык<select data-bind="${i}"><option value="0">Общая</option>${atlasSkills.map((t, k) => '<option value="' + (k + 1) + '" ' + (r.skill === k + 1 ? "selected" : "") + ">" + t.ru + "</option>").join("")}</select></label> · ${r.placed ? "на поле" : "в запасе"}</div><div class="tokens"><button data-place="${i}">Поставить</button><button data-drop="${i}">Убрать из списка</button></div></div>`,
           )
           .join("") || "Пока нет рун.";
       $("#rw").value = bag.w;
@@ -411,6 +646,7 @@ const Field = (() => {
           bag.items.push({
             name: $("#rName").value.trim() || "Руна",
             rank: +$("#rRank").value,
+            skill: +$("#rSkill").value,
             effect: +$("#rType").value,
             text: $("#rText").value.trim(),
             cells: [...active],
@@ -452,8 +688,17 @@ const Field = (() => {
       }, "Условия изменены");
     $("#rFocus").onchange = (e) =>
       commit(() => (bag.focus = +e.target.value), "Приоритет изменён");
+    $("#rItems").onchange = (e) => {
+      if (e.target.dataset.bind != null)
+        commit(
+          () => (bag.items[+e.target.dataset.bind].skill = +e.target.value),
+          "Навык изменён",
+        );
+    };
+    $("#rProfile").onchange = (e) =>
+      commit(() => (bag.profile = e.target.checked), "Профиль обновлён");
     $("#solveBag").onclick = () => {
-      const { pruned, variants } = pack(bag);
+      const { pruned, variants } = pack(bag, bag.profile ? ctx.c.skills : []);
       layouts = variants;
       $("#layouts").innerHTML =
         `<p>${pruned ? "Поиск ограничен 96 вариантами на шаг. Лучший результат не гарантирован." : "Перебраны все доступные состояния поля."}</p>` +
@@ -1669,6 +1914,9 @@ const Field = (() => {
   return {
     routes,
     nav,
+    pack,
+    itemScan,
+    visualMatch,
     findOrder,
     readHM,
     mapRun,

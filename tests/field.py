@@ -45,6 +45,37 @@ def check_field(page, base):
     expect(page.locator('#layouts')).to_contain_text('40 б.')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
+    # Profile weighting changes the preferred piece in a one-cell bag.
+    assert page.evaluate("""() => {
+      const bag={w:1,h:1,blocked:[],items:[{value:10,rank:0,cells:[0],skill:2},{value:14,rank:0,cells:[0]}]};
+      return Field.pack(bag).variants[0].picks[0].i===1 && Field.pack(bag,[2]).variants[0].picks[0].i===0;
+    }""")
+    page.check('#rProfile')
+    page.select_option('#rItems [data-bind="0"]','2')
+    page.click('#itemReader summary')
+    page.evaluate("""async () => {
+      const c=document.createElement('canvas');c.width=c.height=96;
+      const g=c.getContext('2d'); g.fillStyle='gray';g.fillRect(0,0,96,96);
+      g.fillStyle='#22cc44';g.fillRect(0,0,96,48);g.fillRect(0,48,48,48);
+      const input=document.querySelector('#itemReader [type=file]'),dt=new DataTransfer();
+      dt.items.add(new File([await new Promise(r=>c.toBlob(r))],'shape.png',{type:'image/png'}));
+      input.files=dt.files;input.dispatchEvent(new Event('change'));
+    }""")
+    expect(page.locator('#itemReader canvas')).to_be_visible()
+    for i in [0,1]: page.select_option(f'#itemReader [data-axis="{i}"]','2')
+    page.click('#itemReader [data-read]')
+    expect(page.locator('#itemReader')).to_contain_text('Зелёный · клеток 3')
+    page.click('#itemReader [data-use]')
+    expect(page.locator('#shape .grade2')).to_have_count(3)
+    page.select_option('#scanType',index=1)
+    page.click('#itemReader [data-read]')
+    expect(page.locator('#itemReader [data-use]')).to_be_disabled()
+    page.fill('#itemReader [type=text]','Камень')
+    page.click('#itemReader [data-learn]')
+    page.click('#itemReader [data-read]')
+    expect(page.locator('#itemReader')).to_contain_text('похоже на Камень')
+    page.click('#itemReader [data-erase]')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.goto(base+'#account')
     page.fill('#scan','Атака 381\nУченик 1 шаг 8\nПосох ур. 20\n№2 Легендарный ×6\nРуна Коготь | Урон +4% | 11/01\nМонеты 14306\nМетель')
     page.click('#inspect')
