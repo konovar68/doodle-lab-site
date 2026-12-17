@@ -1334,7 +1334,7 @@ const AICoach = (() => {
       const { $, v } = env;
       env.notes = [];
       $("Editor").innerHTML =
-        `<details><summary>Разметить моба на кадре</summary><p>Снимите кадр, выберите размер рамки и коснитесь центра цели. Метки хранятся до замены записи или закрытия страницы.</p><button id="aiSnap">Снять кадр</button><div class="fields"><label>Класс<select id="aiClass"><option value="0">Фон</option>${Sim.monsters.map((m, i) => `<option value="${i + 1}">${m[0]}</option>`).join("")}</select></label><label>Ранг<select id="aiRank">${rankNames.map((name, i) => `<option value="${i}">${name}</option>`).join("")}</select></label><label>Размер рамки, % ширины<input id="aiSize" type="range" min="4" max="35" value="13"></label></div><canvas id="aiBox" style="max-height:none;display:none;cursor:crosshair"></canvas><label><input id="aiLearn" type="checkbox"> Учиться на этой отметке. Сохранить миниатюру 12 × 12 в оттенках серого и средний цвет на устройстве</label><p id="aiLearned"></p><details><summary>База примеров</summary><p>Для предположения о ранге нужны хотя бы три похожих образца одного вида с согласованным рангом. Отмечайте разные кадры.</p><div id="aiBank"></div></details><button id="aiForget">Забыть примеры</button><button id="aiSave" disabled>Сохранить отметку</button><div id="aiNotes"></div><button id="aiExport">Разметка JSON</button><div id="aiData"></div></details>`;
+        `<details><summary>Разметить моба на кадре</summary><p>Снимите кадр, выберите размер рамки и коснитесь центра цели. Метки хранятся до замены записи или закрытия страницы.</p><button id="aiSnap">Снять кадр</button><div class="fields"><label>Класс<select id="aiClass"><option value="0">Фон</option>${Sim.monsters.map((m, i) => `<option value="${i + 1}">${m[0]}</option>`).join("")}</select></label><label>Ранг<select id="aiRank">${rankNames.map((name, i) => `<option value="${i}">${name}</option>`).join("")}</select></label><label>Размер рамки, % ширины<input id="aiSize" type="range" min="4" max="35" value="13"></label></div><canvas id="aiBox" style="max-height:none;display:none;cursor:crosshair"></canvas><div><button id="aiPortrait" type="button" disabled>Снимок в бестиарий</button><small id="aiPortraitStatus" role="status">Выберите моба и выделите его на кадре. Фрагмент сохранится только на устройстве.</small></div><label><input id="aiLearn" type="checkbox"> Учиться на этой отметке. Сохранить миниатюру 12 × 12 в оттенках серого и средний цвет на устройстве</label><p id="aiLearned"></p><details><summary>База примеров</summary><p>Для предположения о ранге нужны хотя бы три похожих образца одного вида с согласованным рангом. Отмечайте разные кадры.</p><div id="aiBank"></div></details><button id="aiForget">Забыть примеры</button><button id="aiSave" disabled>Сохранить отметку</button><div id="aiNotes"></div><button id="aiExport">Разметка JSON</button><div id="aiData"></div></details>`;
       const box = $("Box"),
         ctx = box.getContext("2d"),
         still = document.createElement("canvas");
@@ -1381,13 +1381,34 @@ const AICoach = (() => {
           +$("Class").value,
         );
         ctx.drawImage(still, 0, 0);
+        $("Portrait").disabled = !n?.foe;
+        $("PortraitStatus").textContent = n?.foe
+          ? (Creatures.thumbnail("mob-" + n.foe)
+              ? "Заменить снимок · "
+              : "Сохранить на устройстве · ") + Sim.monsters[n.foe - 1][0]
+          : "Для сохранения снимка выберите моба вместо фона.";
         if (!n) return;
         ctx.lineWidth = 3;
         ctx.strokeStyle = "#00ffad";
         ctx.strokeRect(n.x, n.y, n.side, n.side);
         $("Save").disabled = false;
       }
+      $("Portrait").onclick = () => {
+        if (!n?.foe) return;
+        const ok = Creatures.saveFrame(still, n);
+        $("PortraitStatus").textContent = ok
+          ? "Снимок сохранён · " +
+            Sim.monsters[n.foe - 1][0] +
+            ". Удалить можно в бестиарии."
+          : "Не удалось сохранить снимок. Проверьте свободное место.";
+        if (ok) {
+          env.enemyIndex = n.foe - 1;
+          env.coverage?.();
+        }
+      };
       env.clearNote = () => {
+        $("Portrait").disabled = true;
+        $("PortraitStatus").textContent = "";
         at = undefined;
         n = null;
         box.style.display = "none";
@@ -2616,7 +2637,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 92.0 · " + title,
+      "Doodle AI Coach 93.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2756,7 +2777,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 92.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 93.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2772,7 +2793,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-92.0.txt",
+            "Doodle-Coach-93.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -8515,16 +8536,17 @@ const AICoach = (() => {
       t
         .toLowerCase()
         .replace(/ё/g, "е")
-        .replace(/[^\p{L}]+/gu, " ")
+        .replace(/[^\p{L}\d]+/gu, " ")
         .trim();
     const found = new Set();
     for (const line of String(text).split(/\r?\n/)) {
-      const name = clean(line).replace(
+      const full = clean(line);
+      const name = full.replace(
         /^(?:boss|elite|босс|элита|элитный|элитная) /,
         "",
       );
       const idx = Sim.monsters.findIndex((m) =>
-        [m[0], m[1]].some((n) => clean(n) === name),
+        [m[0], m[1]].some((n) => clean(n) === full || clean(n) === name),
       );
       if (idx >= 0) found.add(idx + 1);
     }
@@ -8560,6 +8582,7 @@ const AICoach = (() => {
             ? "Базовая модель"
             : "Нужны свои примеры";
           panel.querySelector("article").innerHTML = `<h3>${m[0]} · ${m[1]}</h3>
+            ${Creatures.thumbnail("mob-" + id)}
             <p>${centers.some((c) => c.foe === id) ? "Есть личная модель" : base} · образцов ${rows.length}</p>
             <p>${enemyRisk(id, env.c).text}</p><small>Сообщество · ${m[7]} · версия игры неизвестна</small>
             <p><button>Разметить этот вид</button> <a href="#bestiary">Бестиарий</a></p>`;
@@ -9345,7 +9368,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 92.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 93.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>

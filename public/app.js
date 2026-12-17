@@ -1,7 +1,12 @@
 const $ = (s) => document.querySelector(s);
 const trees = catalog.trees,
   allTrees = [...trees, ...catalog.hard],
+  hardSkills = [...catalog.hard, ...catalog.hardExtras],
+  atlasSkills = [...trees,...hardSkills],
   main = $("main");
+function skillIcon(id) {
+  return Creatures.thumbnail("skill-"+id,id <= allTrees.length ? drawing(id) : '<span class="spell hm-label">ХМ</span>');
+}
 const sections = {
   atlas: "Навыки",
   lab: "Бой",
@@ -38,15 +43,15 @@ function atlas(hard = false) {
   main.innerHTML = `<section class="hero">
  <img src="assets/mage.svg" alt="">
  <div class="intro"><h1>${hard ? "Навыки ХМ" : "Атлас навыков"}</h1>
- <p>${hard ? "Hard Mode · Частичные схемы" : "15 навыков и 174 улучшения"} · <a class="benefit" href="#updates">Источники</a> · <a class="benefit" href="#advisor">Помощник →</a></p>
+ <p>${hard ? "Hard Mode · 8 схем и 2 справочные карточки" : "15 навыков и 174 улучшения"} · <a class="benefit" href="#updates">Источники</a> · <a class="benefit" href="#advisor">Помощник →</a></p>
  <label class="search">${icon("search", 23)}<input type="search" placeholder="Найти навык или улучшение…" aria-label="Поиск по русским и английским названиям"><kbd>/</kbd></label></div>
  </section>
- <div class="calc-tabs atlas-tabs"><a href="#atlas" ${hard ? "" : 'aria-current="page"'}>Обычные · ${trees.length}</a><a href="#hard" ${hard ? 'aria-current="page"' : ""}>ХМ · ${catalog.hard.length}</a></div>
+ <div class="calc-tabs atlas-tabs"><a href="#atlas" ${hard ? "" : 'aria-current="page"'}>Обычные · ${trees.length}</a><a href="#hard" ${hard ? 'aria-current="page"' : ""}>ХМ · ${hardSkills.length}</a></div>
  ${
    hard
      ? `<div class="hard-note">Пунктирные стрелки показывают пути, которые описали игроки. В книге указаны уровни навыка, в бою — эффекты карт. <a class="benefit" href="#updates/pending">Что ещё проверить →</a>
- <details><summary>Что удалось проверить</summary><p>Для пяти навыков найдены боевые карты. Для трёх других показаны записи в книге, взаимодействия и сообщения о формах. Игроки также упоминают Гравитационный шар (Gravity Ball). Его карточек пока нет. На снимке последняя ячейка закрыта до прохождения ХМ 45. Название в ней не видно.</p>
- <p>Для ХМ доступен <a href="#equipment">расчёт стоимости до 30-го шага</a>. <a href="#hmplan/16">Проверить сочетания ХМ →</a> На снимке первый уровень Серповидного импульса стоит 112 осколков и 750 монет. Общая таблица мага к нему не подходит.</p>${references(...catalog.hardRefs, catalog.hard[0].guide)}</details></div>`
+ <details><summary>Что удалось проверить</summary><p>Для пяти навыков найдены боевые карты. Для трёх других показаны записи в книге, взаимодействия и сообщения о формах. Для <a href="#skill/24">Гравитационного шара</a> и <a href="#skill/25">Солнечного извержения</a> пока нет проверенных деревьев. Они доступны в справочнике. В карточку каждого навыка можно добавить скриншот из игры.</p>
+ <p>Для ХМ доступен <a href="#equipment">расчёт стоимости до 30-го шага</a>. <a href="#hmplan/16">Проверить сочетания ХМ →</a> На снимке первый уровень Серповидного импульса стоит 112 осколков и 750 монет. Общая таблица мага к нему не подходит.</p>${references(...catalog.hardRefs, catalog.hard[0].guide,"gravity","gravityBuild","solarPatch","soulPatch")}</details></div>`
      : ""
  }
  <div class="toolbar"><div class="filters">${Object.entries(elements)
@@ -92,8 +97,8 @@ function results() {
   $("#saved").setAttribute("aria-pressed", state.bookmarks);
   const term = text(state.query.trim());
   const found = [];
-  for (const t of hardMode ? catalog.hard : trees) {
-    const k = family[t.source];
+  for (const t of hardMode ? hardSkills : trees) {
+    const k = family[t.source] || "all";
     if (
       (state.filter !== "all" && state.filter !== k) ||
       (state.bookmarks && !marked.has(t.source))
@@ -102,9 +107,9 @@ function results() {
     const match = (n) =>
       text(n.ru + " " + n.en + " " + (n.alias || "")).includes(term);
     if (match(t)) found.push({ t });
-    else for (const n of t.nodes.filter(match)) found.push({ t, n });
+    else for (const n of (t.nodes || []).filter(match)) found.push({ t, n });
   }
-  const count = (t) => (t.hard ? t.nodes.length : unique(t).length);
+  const count = (t) => !t.nodes ? 0 : t.hard ? t.nodes.length : unique(t).length;
   if (state.sort === "abc")
     found.sort((a, b) => (a.n || a.t).ru.localeCompare((b.n || b.t).ru, "ru"));
   if (state.sort === "count") found.sort((a, b) => count(b.t) - count(a.t));
@@ -113,14 +118,14 @@ function results() {
   $("#cards").innerHTML =
     found
       .map(({ t, n }) => {
-        const k = family[t.source],
+        const k = family[t.source] || "all",
           i = t.source,
           m = count(t),
           active = marked.has(i);
         return `<article class="card" style="--ink:${elements[k][1]}">
-   <a href="#skill/${i}${n ? "/" + n.id : ""}"><div class="art">${drawing(i)}</div>
+   <a href="#skill/${i}${n ? "/" + n.id : ""}"><div class="art">${skillIcon(i)}</div>
    <div><h3>${(n || t).ru}</h3><div class="en">${n ? t.ru : t.en}</div>${n ? badge(n) : ""}</div>
-   <div class="line"><span>${icon("branch", 16)}${n ? n.effect : t.hard ? (t.nodes.some((node) => node.role === "card") ? `Карты и эффекты · ${m}` : `Связи · ${m}`) : `${m} ${m % 10 === 1 && m !== 11 ? "улучшение" : m % 10 >= 2 && m % 10 <= 4 && (m < 12 || m > 14) ? "улучшения" : "улучшений"}`}</span>${icon("go")}</div></a>
+   <div class="line"><span>${icon("branch", 16)}${n ? n.effect : t.label ? t.label : t.hard ? (t.nodes.some((node) => node.role === "card") ? `Карты и эффекты · ${m}` : `Связи · ${m}`) : `${m} ${m % 10 === 1 && m !== 11 ? "улучшение" : m % 10 >= 2 && m % 10 <= 4 && (m < 12 || m > 14) ? "улучшения" : "улучшений"}`}</span>${icon("go")}</div></a>
    <button class="mark" data-id="${i}" aria-pressed="${active}" aria-label="${active ? "Убрать из избранного" : "В избранное"} · ${t.ru}">${icon("bookmark", 20)}</button>
    </article>`;
       })
@@ -147,12 +152,23 @@ function results() {
 }
 function skill(t, id) {
   const i = t.source;
+  if (!t.nodes) {
+    main.innerHTML = `<a class="back" href="#hard">${icon("back")} Навыки ХМ</a>
+      <div class="title">${skillIcon(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div></div>
+      <section class="sheet"><h2>${t.label}</h2><p>${t.description}</p>${references(...t.refs)}
+      <p>Русское название рабочее. Для схемы и расчёта боя нужны подтверждённые описания карт, их условий и эффектов.</p>
+      ${Creatures.photo("skill-"+i)}</section>`;
+    Creatures.mount();
+    return;
+  }
   const file = t.kind.toLowerCase() + ".svg";
   const path = document.documentElement.hasAttribute("data-offline")
     ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(charts[t.kind])
     : "charts/" + file;
-  main.innerHTML = `${t.hard ? `<a class="back" href="#hard">${icon("back")} Навыки ХМ</a>` : back}<div class="title">${drawing(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div>${t.hard ? button("#hmplan/" + i, "Сочетания ХМ") : button("#calc/" + i, icon("calc") + " Проверить сочетания")}</div>
+  main.innerHTML = `${t.hard ? `<a class="back" href="#hard">${icon("back")} Навыки ХМ</a>` : back}<div class="title">${skillIcon(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div>${t.hard ? button("#hmplan/" + i, "Сочетания ХМ") : button("#calc/" + i, icon("calc") + " Проверить сочетания")}</div>
  <div class="summary"><p>${t.description}</p>${t.hard ? references(t.guide, ...t.refs) : references("base", ...(i === 1 ? ["june"] : []), t.guide)}<a class="benefit" href="#updates">Как читать схемы →</a></div>
+ ${i===22 ? `<section class="sheet"><h2>Кровожадное извлечение</h2><p>Bloodthirsty Extraction появилось в книге «Извлечение души» в версии 1.8.1. Условия и эффект в описании обновления не указаны. Связь с красной формой требует проверки.</p>${references("soulPatch")}</section>` : ""}
+ ${t.hard ? Creatures.photo("skill-"+i) : ""}
  <section class="sheet chart">
  <div class="sub"><b>Нажмите на блок, чтобы узнать эффект</b>
  <div class="controls"><button aria-label="Уменьшить" id="minus">−</button><button id="fit">По ширине</button><button aria-label="Увеличить" id="plus">+</button>
@@ -160,6 +176,7 @@ function skill(t, id) {
  <div id="graph"></div></section>
  <div id="detail" class="sheet" aria-live="polite"></div><h2>Все блоки схемы</h2>
  <div class="grid nodes">${t.nodes.map((n) => `<a href="#skill/${i}/${n.id}" class="sheet" data-node="${n.id}"><b>${n.ru}</b><div class="en">${n.en}</div>${badge(n)}<div class="node-label">${n.effect}</div></a>`).join("")}</div>`;
+  if(t.hard) Creatures.mount();
   const graph = $("#graph");
   let zoom = 1;
   function resize(factor) {
@@ -537,18 +554,18 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-92.0-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-93.0-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 92.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 93.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
  <p><a href="https://github.com/konovar68/doodle-lab-site/releases/tag/apk-archive-60">Архив APK 3.1–60.0 · GitHub Releases ↗</a></p><p>На телефоне можно установить сайт из меню браузера. После первой загрузки и завершения кеширования лаборатория работает без интернета.</p></section>
  <section class="sheet"><h2>Схемы и описания</h2>${file("diagrams.pdf", "Все схемы · PDF")}${file("PNG.zip", `${allTrees.length} изображений · ZIP`)}${file("guide.html", "Офлайн-справочник · HTML")}</section>
- <section class="sheet"><h2>Выпуски тренера</h2><p>Автономные справочники 82.0–91.0 без подключения к сети</p>
- ${Array.from({length:10},(_,i)=>`<a class="file" href="${document.documentElement.hasAttribute("data-offline")?"https://konovar68.github.io/doodle-lab-site/":""}files/DoodleLab-${82+i}.0-guide.html" download>Выпуск ${82+i}.0 · HTML</a>`).join("")}</section>
+ <section class="sheet"><h2>Выпуски тренера</h2><p>Автономные справочники 82.0–92.0 без подключения к сети</p>
+ ${Array.from({length:11},(_,i)=>`<a class="file" href="${document.documentElement.hasAttribute("data-offline")?"https://konovar68.github.io/doodle-lab-site/":""}files/DoodleLab-${82+i}.0-guide.html" download>Выпуск ${82+i}.0 · HTML</a>`).join("")}</section>
  <section class="sheet"><h2>Проверка файлов</h2><p>Сравните контрольную сумму скачанного файла со значением из списка.</p><a href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/SHA256SUMS">Суммы SHA-256 ↗</a></section></div>`;
 }
 
@@ -616,6 +633,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>93.0 · Навыки ХМ и бестиарий</h2><p><a href="#skill/24">Гравитационный шар</a> · <a href="#skill/25">Солнечное извержение</a> · <a href="#skill/22">Кровожадное извлечение</a></p>${references("gravity","gravityBuild","solarPatch","soulPatch")}<p>В <a href="#bestiary">бестиарии</a> добавлено 17 записей. В карточках мобов и навыков ХМ можно сохранить фрагмент игрового скриншота на устройстве.</p></section>
     <section class="sheet"><h2>92.0 · Быстрый поиск и проверка совпадений</h2><p><a href="#aicoach">Разберите видео</a> и откройте «Мобы по кадрам». Отберите длинные следы, проверьте вид под нужной рамкой и вернитесь к тому же моменту.</p></section>
     <section class="sheet"><h2>91.0 · Мобы по кадрам</h2><p><a href="#aicoach">Разберите видео</a> и выберите вид в разделе «Мобы по кадрам». Стрелки переключают совпадения. Пунктиром выделены находки по части силуэта.</p></section>
     <section class="sheet"><h2>90.0 · Три шага на следующий бой</h2><p><a href="#aicoach">Разберите видео</a>, сверьте этап и выберите один из трёх советов. Тренер покажет эпизод потери HP, карту или прогноз. В «Аккаунте» есть подбор по личным боям. Примеры для распознавания сохраняются только по вашему выбору.</p></section>
@@ -678,8 +696,8 @@ let current = "";
 function route() {
   Lab.dispose();
   const [page, key, card] = location.hash.slice(1).split("/");
-  const t = (page === "skill" ? allTrees : trees)[+key - 1] || trees[0];
-  const id = t.nodes[+card - 1]?.id;
+  const t = (page === "skill" ? atlasSkills : trees)[+key - 1] || trees[0];
+  const id = t.nodes?.[+card - 1]?.id;
   const pages = {
     ...Object.fromEntries(
       Object.keys(Planner.tabs).map((k) => [k, () => Lab.plan(k)]),

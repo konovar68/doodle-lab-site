@@ -85,7 +85,7 @@ with sync_playwright() as pw:
     assert page.locator("#aiNextThree [data-focus]").count()==3
     page.click("#aiNextThree [data-focus=Episodes]")
     assert page.locator("#aiEpisodes").evaluate("el=>el.open")
-    assert page.locator("#aiSpecies select option").count()==19
+    assert page.locator("#aiSpecies select option").count()==36
     assert page.is_disabled("#aiExchange [data-create]")
     assert page.evaluate("document.documentElement.scrollWidth <= 360")
     assert not errors, errors
@@ -242,7 +242,7 @@ with sync_playwright() as pw:
     assert "Ледяной голем" in page.inner_text("#aiRisks p:nth-of-type(2)")
     page.click("#aiMatrix summary")
     page.select_option("#aiColumn","1")
-    assert page.locator("#aiGrid tbody tr").count()==19
+    assert page.locator("#aiGrid tbody tr").count()==36
     assert "Блок" in page.inner_text("#aiGrid")
     page.click("#aiPanelrobust summary")
     page.click("#aiPanelrobust [data-run]")
@@ -308,6 +308,14 @@ with sync_playwright() as pw:
     if not page.locator("#aiEditor details").first.evaluate("(el)=>el.open"):
         page.locator("#aiEditor summary").first.click()
     page.click("#aiSnap")
+    page.select_option("#aiClass","0")
+    expect(page.locator("#aiPortrait")).to_be_disabled()
+    page.select_option("#aiClass","20")
+    page.click("#aiPortrait")
+    expect(page.locator("#aiPortraitStatus")).to_contain_text("Повелитель бури")
+    expect(page.locator("#aiSpecies img.game-photo")).to_have_count(1)
+    assert page.evaluate("localStorage.getItem('doodle-photo.mob-20').startsWith('data:image/jpeg;base64,')")
+    assert page.evaluate("Lab.context().read('vision',[]).length===0")
     page.select_option("#aiClass","19")
     page.check("#aiLearn")
     page.locator("#aiBox").evaluate("""el=>{const b=el.getBoundingClientRect();el.dispatchEvent(new MouseEvent("click",{clientX:b.x+b.width*.5,clientY:b.y+b.height*.25}))}""")

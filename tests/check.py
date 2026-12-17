@@ -110,7 +110,7 @@ def check_sources(page, base):
 def check_hard_mode(page, base):
     page.goto(base+'#atlas')
     page.click('.atlas-tabs a[href="#hard"]')
-    expect(page.locator('.card')).to_have_count(8)
+    expect(page.locator('.card')).to_have_count(10)
     page.click('.hard-note summary')
     expect(page.locator('.hard-note')).to_contain_text('112 осколков')
     page.fill('.search input','Steady Saw')
@@ -213,10 +213,10 @@ def check_planner(page, base):
     expect(page.locator('[data-option="gear.0.level"]')).to_have_value('65')
     expect(page.locator('[data-option="pupils.0.level"]')).to_have_value('0')
     visit('bestiary')
-    expect(page.locator('#beasts article')).to_have_count(19)
+    expect(page.locator('#beasts article')).to_have_count(36)
     assert page.evaluate("new Set([...document.querySelectorAll('[data-beast]')].map(c=>c.toDataURL())).size") == 19
     page.select_option('#enemyRole','Элита')
-    expect(page.locator('#beasts article')).to_have_count(2)
+    expect(page.locator('#beasts article')).to_have_count(3)
     page.select_option('#enemyRole','')
     page.select_option('#sighting',label='Обычный 14')
     expect(page.locator('#beasts article')).to_have_count(3)
@@ -266,7 +266,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-92.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-93.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -710,7 +710,7 @@ def check_journey(page, base):
     page.click('#weigh')
     expect(page.locator('#fortResult')).to_contain_text('ремонт')
     page.goto(base+'#matrix')
-    expect(page.locator('#matrixRows details')).to_have_count(19)
+    expect(page.locator('#matrixRows details')).to_have_count(36)
     page.goto(base+'#arena')
     page.fill('#waveN','3')
     expect(page.locator('#waveRows details:visible')).to_have_count(3)
@@ -885,6 +885,55 @@ def check_journey(page, base):
     # ULTIMATE
     page.close()
 
+def check_photos(page, base):
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(base+'#hard')
+    page.fill('.search input', 'Gravity Ball')
+    expect(page.locator('.card')).to_have_count(1)
+    page.click('.card a')
+    expect(page.locator('h1')).to_have_text('Гравитационный шар')
+    expect(page.locator('.sheet .refs a')).to_have_count(2)
+    page.goto(base+'#skill/22')
+    expect(page.locator('main')).to_contain_text('Bloodthirsty Extraction')
+    page.goto(base+'#skill/25')
+    expect(page.locator('.sheet')).to_contain_text('ХМ 65')
+    expect(page.locator('#graph')).to_have_count(0)
+    # Use a generated two-colour test image. Cropping from the right must yield blue.
+    import base64
+    png = page.evaluate("""() => {
+      const c=document.createElement("canvas"),g=c.getContext("2d");
+      c.width=400;c.height=200;
+      g.fillStyle="red";g.fillRect(0,0,200,200);
+      g.fillStyle="blue";g.fillRect(200,0,200,200);
+      return c.toDataURL().split(",")[1];
+    }""")
+    for key in ['skill-25','mob-20','mob-2']:
+        if key.startswith('mob'):
+            page.goto(base+'#bestiary')
+            if key=='mob-20':
+                page.select_option('#sighting',label='ХМ 20')
+                expect(page.locator('#beasts article')).to_have_count(1)
+                expect(page.locator('#beasts')).to_contain_text('Повелитель бури')
+            else:
+                page.select_option('#sighting','')
+        box = page.locator(f'[data-photo="{key}"]')
+        box.locator('summary').click()
+        box.locator('input[type=file]').set_input_files(dict(name='test.png',mimeType='image/png',buffer=base64.b64decode(png)))
+        expect(box.locator('[data-save-photo]')).to_be_visible()
+        box.locator('input[type=range]').nth(1).fill("1000")
+        assert box.locator('canvas:not([data-beast])').evaluate('c=>c.getContext("2d").getImageData(96,96,1,1).data[2]')==255
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        box.locator('[data-save-photo]').click()
+        page.reload()
+        saved = page.locator('.title img.game-photo') if key.startswith('skill') else box.locator('.game-photo')
+        expect(saved).to_have_attribute('src',re.compile('^data:image/jpeg;base64,'))
+        box.locator('summary').click()
+        box.locator('[data-remove-photo]').click()
+        expect(saved).to_have_count(0)
+    assert not errors, errors
+    page.close()
+
 if __name__ == "__main__":
     import subprocess
     subprocess.run(["node","tests/coach.cjs"],check=True)
@@ -896,6 +945,7 @@ with sync_playwright() as pw:
     threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         base = os.getenv('SITE_URL', f'http://127.0.0.1:{server.server_port}/public/')
+        check_photos(browser.new_page(viewport={"width":360,"height":800}), base)
         check_journey(browser.new_page(), base)
         check_planner(browser.new_page(), base)
         check(browser.new_page(), base)

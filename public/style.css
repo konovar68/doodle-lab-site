@@ -2397,3 +2397,14 @@ body:has(.startPanel) .quickbar{display:none}
 #aiSightings #aiSources [data-review-track]{max-width:108px;overflow-wrap:anywhere}
 #aiSources span{overflow-wrap:anywhere}
 #aiBackToFrame{width:100%;margin:12px 0}
+
+/* Device-only screenshots */
+.game-picker {margin:12px 0; min-width:0; overflow-wrap:anywhere}
+.game-picker input {max-width:100%; min-width:0; box-sizing:border-box}
+.game-picker input[type=range] {display:block;width:100%;padding:0;accent-color:var(--primary)}
+.game-picker button {margin:8px 4px 8px 0;white-space:normal}
+.game-picker canvas:not(.portrait),.game-picker .game-photo {display:block;width:min(192px,100%);height:auto;margin:12px auto;border-radius:12px}
+.game-picker .game-photo {width:min(112px,100%)}
+.game-photo,.hm-label {border-radius:16px;aspect-ratio:1;object-fit:cover}
+.hm-label {display:grid;place-items:center;background:#ede9ff;color:#583cb7;font-weight:800}
+#aiSpecies .game-photo {max-width:112px}

@@ -17,6 +17,15 @@ const Creatures = (() => {
     [67, [4], "1ermgrn", "13.08.24"],
     [67, [7], "1g3zkdh", "15.10.24"],
     [10, [7], "1glrvni/comment/lvzsp1x", "08.11.24", true],
+    [20, [20], "1i21py5", "15.01.25", true],
+    [16, [2, 23], "1afecju", "31.01.24"],
+    [26, [24], "1dmb09j", "23.06.24"],
+    [11, [25], "1b9z3fu", "08.03.24"],
+    [65, [26], "1boh00w/comment/kwoxrm8", "26.03.24"],
+    [15, [33], "1jr0d9q", "04.04.25", true],
+    [40, [34], "1nrezx9/comment/ngepgyk", "27.09.25", true],
+    [43, [35], "1ixmlln", "25.02.25", true],
+    [48, [36], "1wrq0pc", "27.09.26", true],
   ];
   const ink = "#201c40",
     colors = [
@@ -129,7 +138,141 @@ const Creatures = (() => {
     if (id === 15) oval(35, 40, 6, 4, "#fff9", false);
     g.restore();
   }
+  const portrait = (id) =>
+    `<canvas width="200" height="200" class="portrait" data-beast="${id}" role="img" aria-label="Образ Doodle Lab · ${Sim.monsters[id - 1][0]}"></canvas>`;
+  // Only a cropped JPEG is persisted. Keep screenshots out of profile exports.
+  const photoKey = (id) => "doodle-photo." + id;
+  function saveFrame(still, { foe, x, y, side }) {
+    if (!Sim.monsters[foe - 1]) return false;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 192;
+      canvas
+        .getContext("2d")
+        .drawImage(still, x, y, side, side, 0, 0, 192, 192);
+      localStorage.setItem(
+        photoKey("mob-" + foe),
+        canvas.toDataURL("image/jpeg", 0.88),
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function thumbnail(id, fallback = "") {
+    try {
+      const url = localStorage.getItem(photoKey(id));
+      if (url && /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(url))
+        return `<img class="spell game-photo" alt="Мой снимок из игры" src="${url}">`;
+    } catch {}
+    return fallback;
+  }
+  function photo(id, fallback = "") {
+    const saved = thumbnail(id);
+    return `<div class="game-picker" data-photo="${id}">
+    ${id.startsWith("mob-") ? saved || fallback : ""}
+    <details><summary>${saved ? "Изменить снимок" : "Добавить снимок из игры"}</summary>
+    <p>Выберите скриншот и настройте рамку. На устройстве останется только квадратная миниатюра. Очистка данных сайта удалит её.</p>
+    <input type="file" accept="image/*" aria-label="Скриншот из игры">
+    <div hidden>
+      <canvas width="192" height="192" aria-label="Фрагмент снимка"></canvas>
+      <label>Масштаб<input type="range" min="1" max="18" step="0.1" value="1"></label>
+      <label>По горизонтали<input type="range" min="0" max="1000" value="500"></label>
+      <label>По вертикали<input type="range" min="0" max="1000" value="500"></label>
+      <button type="button" data-save-photo>Сохранить фрагмент</button>
+    </div>
+    ${saved ? '<button type="button" data-remove-photo>Удалить снимок</button>' : ""}
+    <span role="status"></span></details></div>`;
+  }
+  function setupPhoto(box) {
+    const key = photoKey(box.dataset.photo);
+    const status = box.querySelector('[role="status"]');
+    const input = box.querySelector('[type="file"]');
+    const editor = box.querySelector("div");
+    const canvas = editor.querySelector("canvas");
+    const [zoom, x, y] = editor.querySelectorAll("input");
+    const store = (value) => {
+      try {
+        if (value) localStorage.setItem(key, value);
+        else localStorage.removeItem(key);
+      } catch {
+        status.textContent =
+          "Не удалось изменить снимок. Проверьте свободное место и доступ к хранилищу.";
+        return;
+      }
+      const [type, raw] = box.dataset.photo.split("-");
+      const id = Number(raw);
+      const tmp = document.createElement("div");
+      tmp.innerHTML = photo(
+        box.dataset.photo,
+        type === "mob" && id <= colors.length ? portrait(id) : "",
+      );
+      const next = tmp.firstElementChild;
+      box.replaceWith(next);
+      setupPhoto(next);
+      const c = next.querySelector("[data-beast]");
+      if (c) paint(c.getContext("2d"), id, 100, 100, 186);
+      if (type === "skill")
+        document.querySelector(".title .spell").outerHTML = skillIcon(id);
+    };
+    box
+      .querySelector("[data-remove-photo]")
+      ?.addEventListener("click", () => store(null));
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      editor.hidden = true;
+      status.textContent = "";
+      input.disabled = true;
+      const image = new Image();
+      const url = URL.createObjectURL(file);
+      try {
+        image.src = url;
+        await image.decode();
+        const w = image.naturalWidth,
+          h = image.naturalHeight;
+        zoom.value = 1;
+        x.value = y.value = 500;
+        const draw = () => {
+          const side = Math.min(w, h) / zoom.value;
+          const g = canvas.getContext("2d");
+          g.clearRect(0, 0, 192, 192);
+          g.drawImage(
+            image,
+            ((w - side) * x.value) / 1000,
+            ((h - side) * y.value) / 1000,
+            side,
+            side,
+            0,
+            0,
+            192,
+            192,
+          );
+        };
+        editor.oninput = draw;
+        draw();
+        editor.hidden = false;
+      } catch {
+        status.textContent =
+          "Не удалось открыть снимок. Попробуйте PNG или JPEG.";
+      } finally {
+        URL.revokeObjectURL(url);
+        input.disabled = false;
+        input.value = "";
+      }
+    };
+    editor.querySelector("button").onclick = () =>
+      store(canvas.toDataURL("image/jpeg", 0.88));
+    box.querySelector("details").ontoggle = (e) => {
+      if (!e.target.open) {
+        editor.oninput = null;
+        editor.hidden = true;
+        canvas.width = canvas.width;
+      }
+    };
+  }
   function mount() {
+    document.querySelectorAll(".game-picker").forEach(setupPhoto);
     for (const canvas of document.querySelectorAll("canvas[data-beast]"))
       paint(canvas.getContext("2d"), +canvas.dataset.beast, 100, 100, 186);
   }
@@ -170,18 +313,28 @@ const Creatures = (() => {
       : [...new Set([...skills, 15, 3, 5, 7])]
           .filter((k) => !m[4].includes(k))
           .slice(0, 3);
-    return `<canvas width="200" height="200" class="portrait" data-beast="${id}" role="img" aria-label="Образ Doodle Lab · ${m[0]}"></canvas><div class="matrix">${controls.map(([key, label]) => `<span>${label}</span><b>${trait.immune.includes(key) ? (id >= 13 && id <= 15 ? "Под вопросом" : "Иммунитет") : id === 9 && key === "STUN" ? "Действует" : "Нет данных"}</b>`).join("")}</div>
+    return `${photo("mob-" + id, id <= colors.length ? portrait(id) : "")}<div class="matrix">${controls.map(([key, label]) => `<span>${label}</span><b>${trait.immune.includes(key) ? (id >= 13 && id <= 15 ? "Под вопросом" : "Иммунитет") : id === 9 && key === "STUN" ? "Действует" : "Нет данных"}</b>`).join("")}</div>
  <p>Замечен · ${places.join(" · ") || "этап неизвестен"}</p><p>Для пробы · ${pool.map((j) => `<a href="#skill/${j}">${Sim.trees[j - 1].ru}</a>`).join(" · ")}</p>
  <p>Самоцветы под эти навыки · ${gemHints(id, pool)}</p>`;
   }
   // Categories for grouping practice fights, not a confirmed in-game roster.
   const role = (id) =>
-    [1, 6, 9, 13, 14, 15].includes(id)
+    [1, 6, 9, 13, 14, 15, 20, 21, 24, 33, 34].includes(id)
       ? "Босс"
-      : [8, 10].includes(id)
+      : [8, 10, 22].includes(id)
         ? "Элита"
-        : id === 19
+        : id === 19 || id >= 27
           ? "Не уточнено"
           : "Обычный";
-  return { role, dossier, mount, paint, sightings, gemHints };
+  return {
+    photo,
+    thumbnail,
+    saveFrame,
+    role,
+    dossier,
+    mount,
+    paint,
+    sightings,
+    gemHints,
+  };
 })();

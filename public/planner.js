@@ -741,7 +741,7 @@ const Planner = (() => {
 
     if (tab === "bestiary") {
       show(`<section class="sheet"><div class="sub"><h2>Противники · ${monsters.length}</h2><a href="#enemies">Профили симулятора →</a></div>
- <p>Иллюстрации Doodle Lab. Встречи отмечены по сообщениям игроков, список неполный. Рекомендации камней учитывают школу атаки.</p><p>Выберите противника для пробного боя. Все цели получат его свойства поверх нейтрального профиля. Иммунитеты ХМ определены по школе базового навыка. Здоровье, скорость и состав волн остаются учебными. Призывы, коррозия стены и дальность не моделируются. Версия игры неизвестна.</p>
+ <p>Добавьте скриншот из игры в карточке, чтобы заменить иллюстрацию на своём устройстве. В списке есть прозвища и встречи с неизвестными боссами. Возможны повторы. Версия игры в сообщениях не указана. Рекомендации камней учитывают школу атаки.</p><p>Выберите противника для пробного боя. Все цели получат его свойства поверх нейтрального профиля. Иммунитеты ХМ определены по школе базового навыка. Здоровье, скорость и состав волн остаются учебными. Призывы, коррозия стены и дальность не моделируются. Версия игры неизвестна.</p>
  <p>Роль в списке условная. Она служит фильтром и не меняет параметры волны.</p><details><summary>Таблица встреч</summary>${Creatures.sightings.map(([stage, ids, url, date, hm]) => `<p><a href="#mission/${stage}/${hm ? 1 : 0}">${hm ? "ХМ" : "Этап"} ${stage}</a> · ${ids.map((id) => monsters[id - 1][0]).join(", ")} · ${source(url, date)}</p>`).join("")}</details>
  <div class="fields"><label>Роль<select id="enemyRole"><option value="">Все</option><option>Обычный</option><option>Элита</option><option>Босс</option><option>Не уточнено</option></select></label><label>Этап<select id="sighting"><option value="">Все встречи</option>${[...new Set(Creatures.sightings.map(([stage, , , , hm]) => (hm ? "ХМ " : "Обычный ") + stage))].map((s) => `<option>${s}</option>`).join("")}</select></label><label>Поиск<input type="search" id="monster" placeholder="Например, голем"></label>
  ${select(
@@ -780,10 +780,10 @@ const Planner = (() => {
                   .map((k) => `<a href="#skill/${k}">${tree(k).ru}</a>`)
                   .join(" · ");
               return `<article class="sheet"><small>${Creatures.role(i + 1)} · ${en} · ${trait}</small><h2>${name}</h2><p>${info}</p>${Creatures.dossier(i + 1, c.skills)}
- ${risks.length ? `<p><b>Под риском</b> · ${links(risks)}</p>` : "<p>Для выбранных атак нет известного запрета на урон.</p>"}
+ ${i >= 19 ? "<p>В симуляторе действуют базовые параметры. Особые свойства пока не учтены.</p>" : risks.length ? `<p><b>Под риском</b> · ${links(risks)}</p>` : "<p>Для выбранных атак нет известного запрета на урон.</p>"}
  ${good.length ? `<p>Рекомендуют · ${links(good)}</p>` : ""}
  <details><summary>Что учитывается в бою</summary><p>${trialInfo(i + 1)}</p></details>
- <small>${source(id, (id.includes("comment") ? "Сообщение игрока" : "Monster Handbook") + " · " + date)}</small>
+ <small>${source(id, (id === "1f6wzfn" ? "Обновление игры" : id.includes("comment") || i >= 19 ? "Сообщение игрока" : "Monster Handbook") + " · " + date)}</small>
  <details data-match="${i + 1}"><summary>Рейтинг навыков в модели</summary><div></div></details>
  <button data-trial="${i + 1}">Проверить в бою →</button></article>`;
             })

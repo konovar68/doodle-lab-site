@@ -5,8 +5,20 @@ const Locale = (() => {
     terms[t.ru] = t.en;
     for (const n of t.nodes) if (n.en) terms[n.ru] = n.en;
   }
+  for (const t of catalog.hardExtras) terms[t.ru] = t.en;
   for (const [ru, en] of Sim.monsters) terms[ru] = en;
   Object.assign(terms, {
+    "Снимок в бестиарий":"Save frame to bestiary",
+    "Кровожадное извлечение":"Bloodthirsty Extraction",
+    "После прохождения ХМ 65":"Clear HM 65 to unlock",
+    "Сообщения игроков":"Player reports",
+    "Добавить снимок из игры":"Add game screenshot",
+    "Изменить снимок":"Edit screenshot",
+    "Удалить снимок":"Delete screenshot",
+    "Сохранить фрагмент":"Save crop",
+    "По горизонтали":"Horizontal position",
+    "По вертикали":"Vertical position",
+    "Выберите скриншот и настройте рамку. На устройстве останется только квадратная миниатюра. Очистка данных сайта удалит её.":"Choose a screenshot and adjust the crop. Only a square thumbnail is kept on this device. Clearing site data removes it.",
     "Показывать":"Show",
     "Все совпадения":"All matches",
     "От трёх кадров подряд":"At least three consecutive frames",

@@ -221,7 +221,7 @@ assert.equal(A.sceneText("Stage 10").mode, 0);
 
 {
   const pixels = Array.from({ length: 144 }, (_, i) => (i * 13) % 256);
-  for (let foe = 0; foe <= 19; foe++) {
+  for (let foe = 0; foe <= Sim.monsters.length; foe++) {
     const net = A.train([{ foe, side: 24, pixels }]);
     assert.equal(A.matchPatch(A.features(pixels), net).foe, foe);
     assert.equal(
@@ -232,7 +232,10 @@ assert.equal(A.sceneText("Stage 10").mode, 0);
       null,
     );
   }
-  assert.deepEqual(A.train([{}, null, { foe: 20, pixels, side: 20 }]), []);
+  assert.deepEqual(
+    A.train([{}, null, { foe: Sim.monsters.length + 1, pixels, side: 20 }]),
+    [],
+  );
   assert.equal(A.features(Array(144).fill(60)), null);
   const gray = new Uint8Array(240 * 400);
   for (let y = 0; y < 24; y++)

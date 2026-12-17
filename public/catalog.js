@@ -1,9 +1,9 @@
 const catalog = {
   "source": "Advanced Skill Info · 15 схем и дополнения ХМ · 2023–2026",
-  "reviewed": "2026-12-16",
+  "reviewed": "2026-12-17",
   "gameVersion": "UNKNOWN",
   "status": "TRANSCRIBED",
-  "doodleLab": "92.0.0",
+  "doodleLab": "93.0.0",
   "legend": {
     "source": "Номер изображения с единицы",
     "id": "Номер блока внутри схемы. Ссылки incoming и excludes относятся к той же схеме.",
@@ -4586,7 +4586,7 @@ const catalog = {
       "url": "https://www.reddit.com/r/Doodle_Magic/comments/1jm0d6a/comment/mk895ze/"
     },
     "gravity": {
-      "title": "Обсуждение превращений · 28.11.2025",
+      "title": "Обсуждение сочетаний ХМ · 28.11.2025",
       "url": "https://www.reddit.com/r/Doodle_Magic/comments/1p6juql/comment/nr7wgfa/"
     },
     "gravityBuild": {
@@ -4820,6 +4820,14 @@ const catalog = {
     "comboJune": {
       "url": "https://www.reddit.com/r/Doodle_Magic/comments/1dfz4xm/comment/l8n00f1/",
       "title": "Связи навыков · игрок · 14.06.2024"
+    },
+    "solarPatch": {
+      "title": "App Store · 1.21.1 · 04.06.2026",
+      "url": "https://apps.apple.com/us/app/doodle-magic-wizard-vs-slime/id6467103305"
+    },
+    "soulPatch": {
+      "title": "App Store · 1.8.1 · 24.12.2024",
+      "url": "https://apps.apple.com/us/app/doodle-magic-wizard-vs-slime/id6467103305"
     }
   },
   "costs": {
@@ -6019,7 +6027,8 @@ const catalog = {
           ],
           "needsCheck": true
         }
-      ]
+      ],
+      "alias": "Bloodthirsty Extraction Кровожадное извлечение"
     },
     {
       "source": 23,
@@ -6172,6 +6181,31 @@ const catalog = {
             "blizArea"
           ]
         }
+      ]
+    }
+  ],
+  "hardExtras": [
+    {
+      "source": 24,
+      "ru": "Гравитационный шар",
+      "en": "Gravity Ball",
+      "alias": "шар гравитации гравитационная сфера",
+      "label": "Сообщения игроков",
+      "description": "Игроки описывают несколько сочетаний Гравитационного шара с другими навыками. На ХМ 48 его брали вместе с электромагнитной сетью и ледяной новой. Это пример билда, условие открытия навыка неизвестно.",
+      "refs": [
+        "gravity",
+        "gravityBuild"
+      ]
+    },
+    {
+      "source": 25,
+      "ru": "Солнечное извержение",
+      "en": "Solar Eruption",
+      "alias": "солнечная вспышка ХМ 65",
+      "label": "После прохождения ХМ 65",
+      "description": "Пройдите ХМ 65, чтобы открыть навык и его книгу в магазине испытаний. Обновление 1.21.1 также добавило связанные с навыком исследования ассоциации.",
+      "refs": [
+        "solarPatch"
       ]
     }
   ]
