@@ -347,6 +347,10 @@ assert.ok(A.enemyRisk(6, Sim.config()).effects.includes("оглушение"));
   assert.ok(A.practice(r).join(" ").includes("Земляной голем"));
   assert.ok(A.localAdvice(r, "какие иммунитеты?").includes("электричеству"));
   assert.ok(A.localAdvice(r, "stage").includes("19"));
+  assert.ok(A.localAdvice({ offers: [
+    { at: 2, keys: ["10.6","10.6"], key: "10.6", confirmed: true },
+    { at: 5, keys: ["10.6"], key: "10.6", confirmed: false }
+  ] }, "Как часто предлагали карты?").includes("предложено 2 · выбрано 1"));
 }
 
 {

@@ -1220,6 +1220,190 @@ const Field = (() => {
     };
     render();
   });
+  function cardPlan(c, goal, owned = []) {
+    const order = [],
+      issues = new Set(),
+      seen = new Set(owned);
+    function visit(key) {
+      if (seen.has(key)) return;
+      seen.add(key);
+      const i = +key.split(".")[0],
+        card = Sim.card(key);
+      if (!c.skills.includes(i))
+        issues.add("Добавьте навык «" + Sim.trees[i - 1].ru + "»");
+      if (card.levelStatus === "unclear")
+        issues.add("Уровень не уточнён · " + card.ru);
+      else if (card.level > (c.levels[i] ?? c.level))
+        issues.add(Sim.trees[i - 1].ru + " · нужен ур. " + card.level);
+      for (const j of card.incoming) {
+        const n = Sim.card(i + "." + j);
+        if (n.linkedTree) {
+          if (!c.skills.includes(n.linkedTree))
+            issues.add("Добавьте навык «" + Sim.trees[n.linkedTree - 1].ru + "»");
+        } else visit(n.linkedNode?.join(".") || i + "." + j);
+      }
+      order.push(key);
+    }
+    visit(goal);
+    if (order.length + owned.length > c.limit)
+      issues.add("Недостаточно выборов до лимита");
+    const probe = owned.slice();
+    for (const key of order) {
+      if (!Sim.available(c, probe, true).includes(key) && !issues.size)
+        issues.add("Проверьте совместимость и порядок · " + Sim.card(key).ru);
+      probe.push(key);
+    }
+    return { order, issues: [...issues] };
+  }
+  async function cardTrials(c, goal, owned, count, stop) {
+    const { order, issues } = cardPlan(c, goal, owned);
+    if (issues.length) return { issues };
+    const results = [];
+    for (const guide of [true, false]) {
+      let hits = 0,
+        steps = 0;
+      for (let run = 0; run < count; run++) {
+        const rand = Sim.rng(Math.imul(2654435761, run + 1) ^ c.seed),
+          held = owned.slice();
+        while (held.length < c.limit && !held.includes(goal)) {
+          const pool = Sim.available(c, held, true),
+            hand = [];
+          if (!pool.length) break;
+          while (pool.length && hand.length < 3)
+            hand.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+          const pick = guide
+            ? order.find((k) => hand.includes(k)) ||
+              hand.find(
+                (k) =>
+                  !order.some(
+                    (id) =>
+                      id.split(".")[0] === k.split(".")[0] &&
+                      [
+                        ...Sim.card(id).excludes,
+                        ...(Sim.card(id).blockedAfter || []),
+                      ].includes(+k.split(".")[1]),
+                  ),
+              ) ||
+              hand[0]
+            : hand[0];
+          held.push(pick);
+        }
+        if (held.includes(goal)) {
+          hits++;
+          steps += held.length - owned.length;
+        }
+        if (run % 32 === 0) {
+          await new Promise((r) => setTimeout(r, 0));
+          if (stop()) return null;
+        }
+      }
+      results.push({ hits, steps });
+    }
+    return { results, issues };
+  }
+  register("draft", "Выбор карт", "Card draws", (root, { c }) => {
+    const choices = c.skills.flatMap((i) =>
+      Sim.trees[i - 1].nodes
+        .filter((n) => !n.linkedTree && !n.linkedNode && n.role !== "note")
+        .map((n) => i + "." + n.id),
+    );
+    const label = (k) => Sim.card(k).ru + " · " + k;
+    const options = (keys) =>
+      keys
+        .map((k) => '<option value="' + k + '">' + label(k) + "</option>")
+        .join("");
+    root.innerHTML =
+      heading(
+        "Как добраться до карты",
+        "Навыки текущего профиля. Модель считает все входящие линии обязательными. Для части схем это предположение.",
+      ) +
+      '<section class="sheet"><label>Цель<select id="drawGoal">' +
+      options(choices) +
+      '</select></label><div class="tokens">' +
+      c.skills
+        .map(
+          (i) =>
+            '<a href="#skill/' +
+            i +
+            '">' +
+            Sim.trees[i - 1].ru +
+            " · ур. " +
+            (c.levels[i] ?? c.level) +
+            "</a>",
+        )
+        .join("") +
+      '</div><label>Уже выбрано в бою<select id="drawAdd"></select></label><div class="tokens"><button id="drawTake">Добавить карту</button><button id="drawBack">Отменить ход</button></div><p id="drawPath"></p><div id="drawAdvice"></div><button id="drawRun" class="btn">Оценить шанс</button><p role="status"></p><small>Две серии по 500 проб. В каждой раздаче до трёх случайных разных карт без весов. Первая стратегия берёт карты ветки и избегает блокировок, вторая выбирает наугад. Это сценарии тренировки, реальные веса игры неизвестны.</small></section>';
+    const owned = [];
+    let job = 0;
+    function draw() {
+      job++;
+      note(root, "");
+      const goal = $("#drawGoal").value,
+        legal = Sim.available(c, owned, true),
+        { order, issues } = cardPlan(c, goal, owned);
+      $("#drawPath").textContent =
+        owned.length + " / " + c.limit + " · " + owned.map(label).join(" → ");
+      $("#drawAdd").innerHTML = options(legal);
+      $("#drawTake").disabled = owned.length >= c.limit || !legal.length;
+      $("#drawBack").disabled = !owned.length;
+      $("#drawRun").disabled = !order.length || !!issues.length;
+      $("#drawAdvice").innerHTML =
+        "<p>" +
+        (order.length ? order.map(label).join(" → ") : "Цель уже взята") +
+        "</p><p>" +
+        (issues.join(" · ") ||
+          (order.length
+            ? "В приоритете сейчас · " +
+              order
+                .filter((k) => legal.includes(k))
+                .map(label)
+                .join(", ")
+            : "")) +
+        "</p>";
+    }
+    $("#drawTake").onclick = () => {
+      owned.push($("#drawAdd").value);
+      draw();
+    };
+    $("#drawBack").onclick = () => {
+      owned.pop();
+      draw();
+    };
+    $("#drawGoal").onchange = draw;
+    $("#drawRun").onclick = async () => {
+      const token = ++job;
+      $("#drawRun").disabled = true;
+      note(root, "Проверяю обе стратегии…");
+      const data = await cardTrials(
+        c,
+        $("#drawGoal").value,
+        owned,
+        500,
+        () => token !== job || !root.isConnected,
+      );
+      if (!data || token !== job) return;
+      $("#drawRun").disabled = false;
+      note(
+        root,
+        data.results
+          .map(
+            ({ hits, steps }, i) =>
+              (i ? "Наугад" : "К цели") +
+              " · " +
+              hits +
+              "/500 (" +
+              (hits / 5).toFixed(1) +
+              "%)" +
+              (hits
+                ? " · в среднем ходов до цели при успехе " +
+                  (steps / hits).toFixed(1)
+                : ""),
+          )
+          .join(" / "),
+      );
+    };
+    draw();
+  });
   function takeProfile(ctx) {
     return {
       hero: Lab.context().c,

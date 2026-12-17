@@ -199,6 +199,17 @@ def check_field(page, base):
     page.select_option('#factStatus','Видео боя')
     expect(page.locator('#factList a[href^="#skill/"]').first).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.goto(base+'#draft')
+    page.select_option('#drawGoal','10.6')
+    expect(page.locator('#drawAdvice')).to_contain_text('Арктическая')
+    page.click('#drawRun')
+    expect(page.locator('#fieldBody [role=status]')).to_contain_text('/500',timeout=20000)
+    for k in ['10.1','10.3','10.4','10.5']:
+        page.select_option('#drawAdd',k)
+        page.click('#drawTake')
+    expect(page.locator('#drawRun')).to_be_disabled()
+    page.click('#drawBack')
+    expect(page.locator('#drawRun')).to_be_enabled()
     # Next checks
     assert not errors,errors
     page.close()

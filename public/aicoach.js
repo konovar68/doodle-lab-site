@@ -2781,7 +2781,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 150.0 · " + title,
+      "Doodle AI Coach 160.0 · " + title,
       ...(r.gameVersion?["Версия игры · "+r.gameVersion]:[]),
       stamp(r.start) +
         "–" +
@@ -2932,7 +2932,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 150.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 160.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2948,7 +2948,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             personal(r).body,
-            "Doodle-Coach-150.0.txt",
+            "Doodle-Coach-160.0.txt",
           );
         $("Keep").onclick = () => {
           const result = personal(r);
@@ -4219,6 +4219,24 @@ const AICoach = (() => {
   function localAdvice(r, input) {
     const d = r.diagnosis,
       q = input.toLowerCase();
+    if (/часто|раздач|выпад|предлагал|how often/.test(q)) {
+      const hands = (r.offers || []).filter(o => o.keys?.some(Boolean));
+      if (!hands.length) return "Не распознаны предложения карт. Проверьте кадры с выбором.";
+      const known = new Map(names()), counts = new Map();
+      for (const hand of hands) {
+        for (const k of new Set(hand.keys.filter(x => known.has(x)))) {
+          const stat = counts.get(k) || { times: [], taken: 0 };
+          stat.times.push(Math.round(hand.at));
+          if (hand.confirmed && hand.key === k) stat.taken++;
+          counts.set(k, stat);
+        }
+      }
+      return "По этой записи, распознано раздач · " + hands.length +
+        ". Указаны появления и подтверждённые выборы. Это частоты OCR, не вероятность выпадения.\n" +
+        [...counts].sort((a,b) => b[1].times.length - a[1].times.length)
+          .map(([k, stat]) => known.get(k) + " · предложено " + stat.times.length +
+            " · выбрано " + stat.taken + " · секунды " + stat.times.join(", ")).join("\n");
+    }
     if (/шанс|вероятност|chance/.test(q))
       return (
         r.chance?.text.join("\n") ||
@@ -4324,9 +4342,9 @@ const AICoach = (() => {
       $("Review").insertAdjacentHTML(
         "beforebegin",
         `<section class="sheet" id="aiPlan"><h2>План на следующие бои</h2><ol class="aiSteps" id="aiTasks">${taskList(r)}</ol>
-      <details id="aiChat"><summary>Задать вопрос тренеру</summary>
+      <a href="#draft">Оценить шансы ветки в тренажёре →</a><details id="aiChat"><summary>Задать вопрос тренеру</summary>
       <p>Подсказки по отчёту работают на устройстве. Задайте вопрос о картах, мобах, потерях или подборе.</p>
-      <div class="tokens">${["Почему потерял HP?", "Какие иммунитеты?", "Что поменять в сборке?", "Какой порядок карт?", "Кто нанёс урон?", "Что купить?", "Какой прогноз?"].map((q) => `<button data-question="${q}">${q}</button>`).join("")}</div>
+      <div class="tokens">${["Как часто предлагали карты?", "Почему потерял HP?", "Какие иммунитеты?", "Что поменять в сборке?", "Какой порядок карт?", "Кто нанёс урон?", "Что купить?", "Какой прогноз?"].map((q) => `<button data-question="${q}">${q}</button>`).join("")}</div>
       <form id="aiAsk"><label>Вопрос по этому бою<input id="aiQuestion" required maxlength="350" autocomplete="off"></label>
       <label id="aiModelChoice" hidden><input type="checkbox" id="aiModel"> Использовать локальную языковую модель браузера. Ответ может содержать ошибки.</label>
       <small id="aiAvailability">Подсказки по правилам. Русскоязычная модель браузера недоступна.</small>
@@ -9674,7 +9692,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 150.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 160.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>
