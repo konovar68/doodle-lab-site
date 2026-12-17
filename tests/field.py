@@ -63,6 +63,17 @@ def check_field(page, base):
     page.click('[data-forget]')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
+    assert page.evaluate("""() => {
+      const offers=[{at:4,text:['Lightning Gravity'],selected:0,keys:[],hmChecked:'24-5'},
+                    {at:26,text:['Gravity Tornado'],selected:0,keys:[],hmChecked:'24-6'}];
+      const r={offers,read:()=>[],outcome:2,diagnosis:{config:{hm:true}}};
+      const notes=Field.timelineAdvice(r,48);
+      return Field.readHM('Gravity Tornado')==='24-6' && !Field.readHM('Gravity') &&
+        Field.readHM('Lghtrng Cravily','GravilyBall')==='24-5' &&
+        notes.length===1 && notes[0].at===26 && notes[0].text.includes("Solo 100") &&
+        Field.reportDifferences(Field.mapRun(offers),Field.mapRun(offers).reverse()).index===0;
+    }""")
+
     # Next checks
     assert not errors,errors
     page.close()

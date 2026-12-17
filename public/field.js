@@ -917,6 +917,316 @@ const Field = (() => {
     render();
   }
 
+  // Video-only cards have their own keys and never enter the numeric battle tree.
+  function editDistance(a, b) {
+    let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++)
+        cur[j] = Math.min(
+          cur[j - 1] + 1,
+          row[j] + 1,
+          row[j - 1] + Number(a[i - 1] !== b[j - 1]),
+        );
+      row = cur;
+    }
+    return row[b.length];
+  }
+  function readHM(title, body = "") {
+    const clean = (x) =>
+      normalize(x)
+        .replaceAll(" ", "")
+        .replace(
+          /[аеорсух]/g,
+          (l) =>
+            ({ а: "a", е: "e", о: "o", р: "p", с: "c", у: "y", х: "x" })[l],
+        );
+    const term = clean(title),
+      desc = clean(body);
+    const candidates = battleCards().filter((c) =>
+      [c.en, c.ru].some((n) => {
+        const k = clean(n);
+        return (
+          term === k ||
+          (k.length >= 9 && term.includes(k) && term.length <= k.length + 4)
+        );
+      }),
+    );
+    if (candidates.length === 1) return candidates[0].key;
+    if (desc.includes("gravityball") && desc.includes("lightningchain"))
+      return "24-5";
+    if (desc.includes("gravityball") && desc.includes("wreckingtornado"))
+      return "24-6";
+    if (term.length >= 9 && term.length <= 40) {
+      const ranked = battleCards()
+        .map((c) => ({
+          key: c.key,
+          score: Math.min(
+            ...[c.en, c.ru].map(
+              (n) => editDistance(term, clean(n)) / clean(n).length,
+            ),
+          ),
+        }))
+        .sort((a, b) => a.score - b.score);
+      const supported =
+        ranked[0].key.startsWith("24-") &&
+        editDistance(desc.slice(0, 11), "gravityball") <= 2;
+      if (
+        ranked[0].score <= (supported ? 0.38 : 0.16) &&
+        ranked[1].score - ranked[0].score >= 0.1
+      )
+        return ranked[0].key;
+    }
+    return "";
+  }
+  function menuCards(o) {
+    return (o.text || []).map((text, j) =>
+      readHM(text, j === o.selected ? o.body : ""),
+    );
+  }
+  function verifiedMenu(o) {
+    if (o.confirmed && o.key) return "sim:" + o.key;
+    return o.hmChecked ? "hm:" + o.hmChecked : "";
+  }
+  function mapRun(offers) {
+    return offers
+      .map((o) => ({ at: o.at, picked: verifiedMenu(o) }))
+      .filter((e) => e.picked)
+      .sort((a, b) => a.at - b.at);
+  }
+  function reportDifferences(current, prior) {
+    const a = current.map((e) => e.picked),
+      b = prior.map((e) => e.picked);
+    const i = a.findIndex((v, j) => v !== b[j]);
+    const index = i < 0 && a.length < b.length ? a.length : i;
+    return { index, missing: [...new Set(b.filter((k) => !a.includes(k)))] };
+  }
+  function timelineAdvice(r, stage) {
+    const list = mapRun(r.offers);
+    const combos = [];
+    const verified = new Set();
+    const all = battleCards();
+    const known = (id) => all.find((c) => c.key === id);
+    const clock = (t) =>
+      Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+    const name = (id) =>
+      id?.startsWith("hm:")
+        ? known(id.slice(3))?.ru
+        : id?.startsWith("sim:s")
+          ? Sim.trees[+id.slice(5) - 1]?.ru
+          : /^sim:\d+\.\d+$/.test(id || "")
+            ? Sim.trees[parseInt(id.slice(4)) - 1]?.nodes[+id.split(".")[1] - 1]
+                ?.ru
+            : "";
+    const suggestions = [];
+    for (const o of r.offers) {
+      const k = verifiedMenu(o);
+      if (!k) continue;
+      const prior = [...verified];
+      verified.add(k);
+      if (k.startsWith("hm:"))
+        for (const p of prior.filter((p) => p.startsWith("hm:"))) {
+          const match = Object.keys(catalog.hardClips)
+            .map(Number)
+            .map((clip) => findOrder([p.slice(3), k.slice(3)], clip))
+            .find((x) => x.hits.length === 2);
+          if (match)
+            combos.push({
+              at: o.at,
+              text:
+                name(p) +
+                " → " +
+                name(k) +
+                " · такой порядок есть в Solo " +
+                match.hits[0].s[0],
+            });
+        }
+      for (const id of menuCards(o).filter(Boolean)) {
+        if (
+          verified.has("hm:" + id) ||
+          list.some((x) => x.picked === "hm:" + id)
+        )
+          continue;
+        const partner = prior.find(
+          (p) =>
+            p.startsWith("hm:") &&
+            known(p.slice(3))?.skill === known(id).skill &&
+            Object.keys(catalog.hardClips).some(
+              (clip) => findOrder([p.slice(3), id], +clip).hits.length === 2,
+            ),
+        );
+        if (partner)
+          suggestions.push({
+            at: o.at,
+            text:
+              "По тексту меню можно было проверить связку " +
+              name(partner) +
+              " → " +
+              known(id).ru +
+              ". Сверьте предложение на кадре.",
+          });
+      }
+      for (const alt of o.keys || []) {
+        if (
+          !/^\d+\.\d+$/.test(alt) ||
+          verified.has("sim:" + alt) ||
+          list.some((x) => x.picked === "sim:" + alt)
+        )
+          continue;
+        const [skill, idx] = alt.split(".").map(Number),
+          tree = Sim.trees[skill - 1];
+        const parent = tree?.nodes[idx - 1]?.incoming.find((j) =>
+          prior.includes("sim:" + skill + "." + j),
+        );
+        if (parent)
+          suggestions.push({
+            at: o.at,
+            text:
+              "В меню распознано продолжение ветки " +
+              tree.nodes[parent - 1].ru +
+              " → " +
+              tree.nodes[idx - 1].ru +
+              ". Проверьте остальные условия в атласе.",
+          });
+      }
+    }
+    const notes = [...combos, ...suggestions]
+      .sort((a, b) => a.at - b.at)
+      .slice(0, 12);
+    const history = r.read("coachHistory", []);
+    const other =
+      stage &&
+      r.outcome &&
+      !r.demo &&
+      Array.isArray(history) &&
+      history
+        .map((t) => t?.data)
+        .find(
+          (d) =>
+            d &&
+            !d.demo &&
+            d.stage === stage &&
+            d.hm === r.diagnosis.config.hm &&
+            d.result === 3 - r.outcome &&
+            d.traceId !== r.identity &&
+            Array.isArray(d.steps) &&
+            d.steps.length,
+        );
+    if (other && list.length) {
+      const comparison = reportDifferences(list, other.steps);
+      const event = list[comparison.index];
+      const old = other.steps[comparison.index];
+      const title = other.result === 1 ? "Победа" : "Поражение";
+      notes.unshift({
+        at: event?.at ?? list.at(-1).at,
+        text:
+          comparison.index < 0
+            ? "Порядок отмеченных карт совпал при разных исходах. Сверьте экипировку и потери стены."
+            : "Первое расхождение · выбор " +
+              (comparison.index + 1) +
+              ". Сейчас · " +
+              (name(event?.picked) || "нет записи") +
+              ". " +
+              title +
+              " · " +
+              (name(old?.picked) || "нет записи") +
+              (old ? " на " + clock(old.at) : "") +
+              ". Это наблюдение, причинная связь не установлена.",
+      });
+    }
+    return notes;
+  }
+  function replayHM(r, stage) {
+    const panel = document.createElement("section");
+    panel.className = "sheet field";
+    panel.id = "aiReplayHM";
+    const all = battleCards();
+    const timeline = r.offers
+      .map((o, i) => {
+        const choices = menuCards(o),
+          guess = choices[o.selected],
+          candidate = o.hmChecked || guess;
+        if (!choices.some(Boolean) && !o.hmChecked && o.confirmed) return "";
+        const c = all.find((c) => c.key === candidate);
+        return (
+          '<details class="entry" ' +
+          (c ? "open" : "") +
+          "><summary>" +
+          Math.floor(o.at / 60) +
+          ":" +
+          String(Math.floor(o.at % 60)).padStart(2, "0") +
+          " · " +
+          (o.hmChecked ? "✓ " : "Сверить · ") +
+          (c?.ru || "Карта ХМ") +
+          "</summary>" +
+          '<button data-seek="' +
+          (o.pickedAt ?? o.at) +
+          '">К моменту выбора</button><p>' +
+          (c ? c.effect : "Проверьте карту по записи") +
+          '</p><label>Карты в записи Solo<select data-hm-index="' +
+          i +
+          '"><option value="">Не отмечено</option>' +
+          all
+            .map(
+              (x) =>
+                '<option value="' +
+                x.key +
+                '" ' +
+                (candidate === x.key ? "selected" : "") +
+                ">" +
+                (choices.includes(x.key) ? "В меню · " : "") +
+                x.ru +
+                "</option>",
+            )
+            .join("") +
+          "</select></label>" +
+          (o.confirmed
+            ? "<small>В основном меню уже подтверждён выбор. Для замены сначала снимите его.</small>"
+            : '<button data-verify="' + i + '">Сохранить отметку ХМ</button>') +
+          "</details>"
+        );
+      })
+      .join("");
+    const advice = timelineAdvice(r, stage);
+    if (!timeline && !advice.length && !r.offers.length) return;
+    panel.innerHTML =
+      "<h2>Порядок и упущенные связки</h2><p>Сверьте подсказки по кадрам. Отметки ХМ войдут в сохранённый отчёт без начисления урона. Для сравнения сохраните победу и поражение на одном этапе и в одном режиме.</p>" +
+      advice
+        .map(
+          (n) =>
+            '<p><button data-seek="' +
+            n.at +
+            '">▶ ' +
+            Math.floor(n.at) +
+            " с</button> " +
+            r.esc(n.text) +
+            "</p>",
+        )
+        .join("") +
+      (advice.length
+        ? ""
+        : "<p>Пока нет подтверждённых расхождений или связок.</p>") +
+      timeline;
+    panel.onclick = (e) => {
+      const i = e.target.dataset.verify;
+      if (i == null) return;
+      r.offers[+i].hmChecked = panel.querySelector(
+        '[data-hm-index="' + i + '"]',
+      ).value;
+      r.render();
+    };
+    r.$("Cards").parentElement.after(panel);
+  }
+
   // Modules
-  return { routes, nav, findOrder };
+  return {
+    routes,
+    nav,
+    findOrder,
+    readHM,
+    mapRun,
+    timelineAdvice,
+    reportDifferences,
+    replayHM,
+  };
 })();

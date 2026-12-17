@@ -749,6 +749,23 @@ const AICoach = (() => {
     }
     return values;
   }
+  // A selected card expands beyond the panel outline. In this short transition
+  // its white body can fill the gutters used by the normal edge detector.
+  function expandedSlot(data, w, h, slots) {
+    const white = Array(slots).fill(0);
+    for (let i = 0; i < slots; i++)
+      for (let y = 0; y < 24; y++)
+        for (let x = 0; x < 16; x++) {
+          const offset =
+            4 *
+            (Math.floor(h * (0.432 + y * 0.006)) * w +
+              Math.floor((w * (i + 0.22 + x * 0.036)) / slots));
+          if (Math.min(data[offset], data[offset + 1], data[offset + 2]) >= 210)
+            white[i]++;
+        }
+    const sorted = [...white].sort((a, b) => b - a);
+    return sorted[0] >= 168 && sorted[1] <= 68 ? white.indexOf(sorted[0]) : -1;
+  }
   function pick(values) {
     const sorted = [...values].sort((a, b) => b - a);
     return sorted[0] >= 30 && sorted[0] - sorted[1] >= 21 && sorted[1] < 28
@@ -802,10 +819,10 @@ const AICoach = (() => {
       const width = (v.videoWidth || v.width) / count;
       ctx.drawImage(
         v,
-        (k + 0.5) * width - width * 0.32,
-        (v.videoHeight || v.height) / 2 - width * 0.9,
-        width * 0.64,
-        width * 0.23,
+        (k + 0.5) * width - width * 0.295,
+        (v.videoHeight || v.height) / 2 - width * 0.863,
+        width * 0.59,
+        width * 0.185,
         25,
         6,
         330,
@@ -1034,12 +1051,22 @@ const AICoach = (() => {
             await seek(v, q, signal);
             if (signal.aborted) return;
             ctx.drawImage(v, 0, 0, w, h);
-            const selected = pick(
-              panels(ctx.getImageData(0, 0, w, h).data, w, h, slots),
-            );
-            if (selected !== -1) votes.push({ selected, at: q });
+            const pixels = ctx.getImageData(0, 0, w, h).data;
+            let selected = pick(panels(pixels, w, h, slots));
+            const fallback = selected < 0;
+            if (fallback) selected = expandedSlot(pixels, w, h, slots);
+            if (selected !== -1) votes.push({ selected, at: q, fallback });
           }
-          Object.assign(offer, chooseSlot(votes));
+          Object.assign(
+            offer,
+            chooseSlot(
+              votes.filter(
+                (v) =>
+                  !v.fallback ||
+                  votes.filter((x) => x.selected === v.selected).length >= 2,
+              ),
+            ),
+          );
         }
         offer.text = [];
         if (worker && !r.ocrFailed)
@@ -1160,6 +1187,8 @@ const AICoach = (() => {
       if (slots) {
         s.menu = true;
         if (last && !last.after) {
+          if (last.imgs?.length && s.at - last.at <= 0.9)
+            last.imgs = capture(r, slots);
           last.last = s.at;
           return;
         }
@@ -2637,7 +2666,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 98.0 · " + title,
+      "Doodle AI Coach 99.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2713,6 +2742,11 @@ const AICoach = (() => {
       ...(r.replay?.text || []),
       ...(r.ranked?.text || []),
       ...(r.missed?.values() || []),
+      ...(typeof Field === "undefined"
+        ? []
+        : Field.timelineAdvice(r, stageOf(r)).map(
+            (x) => stamp(x.at) + " · " + x.text,
+          )),
       ...moments(r).map((x) => stamp(x.at) + " · " + x.text),
       "События · время записи",
       ...r.events.map((e) => stamp(e.at) + " · " + e.text + " · " + e.source),
@@ -2777,7 +2811,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 98.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 99.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2793,7 +2827,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-98.0.txt",
+            "Doodle-Coach-99.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -3811,6 +3845,7 @@ const AICoach = (() => {
       result: r.outcome || 0,
       hp: clean.length > 1 ? clean.at(-1)[1] : null,
       drop: rows[0]?.drop ?? null,
+      steps: typeof Field === "undefined" ? [] : Field.mapRun(r.offers),
       traceId: r.identity,
       threats: d.threats.map((x) => x.id),
       peakWave: rows[0]?.wave || 0,
@@ -9375,7 +9410,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 98.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 99.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>
@@ -9403,6 +9438,11 @@ const AICoach = (() => {
         show();
       };
       show();
+    },
+  });
+  stages.push({
+    render(r) {
+      Field.replayHM(r, stageOf(r));
     },
   });
   api.nextThree = nextThree;
