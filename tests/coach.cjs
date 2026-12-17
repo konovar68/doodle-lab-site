@@ -824,3 +824,26 @@ assert.deepEqual(
   A.detect(new Uint8Array(240 * 480).fill(210), 480, [], true),
   [],
 );
+
+{
+  const { Sim } = Function(
+    ["catalog", "gemdata", "simulation"]
+      .map((k) => fs.readFileSync("public/" + k + ".js", "utf8"))
+      .join("\n") + ";return {Sim}",
+  )();
+  for (const [i, m] of Sim.monsters.entries()) {
+    assert.deepEqual(A.enemyNames("Elite " + m[1] + "\n" + m[0]), [i + 1]);
+    const rows = [0, 1, 2].map((n) => ({
+      foe: i + 1,
+      side: 24,
+      pixels: Array.from({ length: 144 }, (_, k) => (k % 2 ? 175 + n : 35)),
+    }));
+    const bank = A.train(rows),
+      centers = A.classCenters(bank);
+    assert(A.prototypeMatch(bank[0].hidden, centers, i + 1));
+    assert(!A.prototypeMatch(bank[0].hidden, centers, 0));
+    assert.equal(A.mergeExamples(rows, rows).length, 0);
+    assert.equal(A.classCenters(A.train(rows.slice(0, 2))).length, 0);
+  }
+  assert.deepEqual(A.enemyNames("Skeleton King"), []);
+}

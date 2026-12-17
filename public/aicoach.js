@@ -1334,6 +1334,7 @@ const AICoach = (() => {
           " / 60. Для поиска похожих силуэтов добавьте от трёх разных кадров одной цели и примеры фона. Повторите анализ." +
           (ok ? "" : " Нет места, изменения только на этой странице.");
         $("Forget").disabled = !examples.length;
+        env.coverage?.();
         $("Bank").innerHTML = examples
           .map(
             (e, i) =>
@@ -1347,6 +1348,7 @@ const AICoach = (() => {
           }
         };
       }
+      env.saveExamples = saveExamples;
       saveExamples(false);
       $("Forget").onclick = () => {
         examples.length = 0;
@@ -2227,7 +2229,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 82.0 · " + title,
+      "Doodle AI Coach 83.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2364,7 +2366,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 82.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 83.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2380,7 +2382,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-82.0.txt",
+            "Doodle-Coach-83.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -2455,6 +2457,8 @@ const AICoach = (() => {
     for (const { at, image } of r.scenes) {
       if (r.signal.aborted) return;
       const raw = (await localOCR(worker.recognize(image), r.signal)).data.text;
+      for (const id of enemyNames(raw))
+        (r.nameTags ??= []).push({ at, id, rank: rankOCR(raw) });
       const hit = sceneText(raw),
         rank = rankOCR(raw);
       if (rank) (r.rankTags ??= []).push({ rank, at });
@@ -2581,7 +2585,8 @@ const AICoach = (() => {
         const vec = features(pixels);
         return vec
           ? [vec, vec.map((_, i) => vec[i + 11 - 2 * (i % 12)])].map(
-              (center) => ({
+              (center, flip) => ({
+                flip,
                 foe,
                 side,
                 center,
@@ -2620,6 +2625,8 @@ const AICoach = (() => {
     if (!best || !best.foe || best.score < 0.3 || net.length < 6) return null;
     // Transfer the pretrained hidden layer only when raw pixels and embedding agree.
     const h = embedding(vec);
+    if (net.prototypes && !prototypeMatch(h, net.prototypes, best.foe))
+      return null;
     let positive = 0,
       negative = 0,
       count = 0;
@@ -2645,6 +2652,7 @@ const AICoach = (() => {
       net.map((n) => Math.max(12, Math.round(n.side / 6) * 6)),
     )) {
       const bank = net.filter((n) => Math.abs(n.side - side) <= 4);
+      bank.prototypes = classCenters(bank);
       const offsets = Array.from({ length: 12 }, (_, i) =>
         Math.floor(((i + 0.5) * side) / 12),
       );
@@ -6367,6 +6375,24 @@ const AICoach = (() => {
     get("[data-reset]").onclick = () => vote(null);
     const buttons = [...box.querySelectorAll("[data-seek]")];
     const status = get("[role]");
+    const training = [],
+      teach = document.createElement("button");
+    teach.id = "aiTeachTrack";
+    teach.disabled = true;
+    teach.textContent =
+      choice === 0
+        ? "Сохранить как фон на устройстве"
+        : "Обучить на этих кадрах · локально";
+    if (choice !== undefined) box.append(teach);
+    teach.onclick = () => {
+      const added = mergeExamples(r.examples, training);
+      r.examples.push(...added);
+      r.saveExamples();
+      status.textContent = added.length
+        ? "Новых примеров · " + added.length + ". Запустите разбор заново."
+        : "Нет новых примеров или база заполнена.";
+      teach.disabled = true;
+    };
     let loading = false,
       ready = false;
     const active = () => box.open && box.isConnected && !r.signal.aborted;
@@ -6400,6 +6426,8 @@ const AICoach = (() => {
             156,
             156,
           );
+          if (choice !== undefined)
+            training[j] = trackCrop(v, p, r.height, choice);
           ctx.strokeStyle = "#25193b";
           ctx.lineWidth = 5;
           ctx.strokeRect(39, 39, 78, 78);
@@ -6408,6 +6436,7 @@ const AICoach = (() => {
           ctx.strokeRect(39, 39, 78, 78);
         }
         ready = true;
+        teach.disabled = false;
         status.textContent = "Нажмите на кадр, чтобы открыть его в плеере.";
         if (active()) v.currentTime = saved;
       } catch {
@@ -7949,6 +7978,150 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { wilson, memory, personalForecast, briefing });
+
+  // Personal classes share the frozen embedding. Both orientations of one
+  // example count once toward the minimum training set.
+  function classCenters(bank) {
+    const groups = new Map();
+    for (const n of bank) {
+      const key = n.foe * 2 + (n.flip ? 1 : 0);
+      if (!groups.has(key))
+        groups.set(key, {
+          foe: n.foe,
+          ids: new Set(),
+          h: new Float32Array(n.hidden.length),
+        });
+      const g = groups.get(key);
+      g.ids.add(n.sample);
+      for (let j = 0; j < g.h.length; j++) g.h[j] += n.hidden[j];
+    }
+    return [...groups.values()]
+      .filter((g) => g.ids.size >= 3)
+      .map((g) => {
+        const norm = Math.hypot(...g.h) || 1;
+        return { foe: g.foe, h: g.h.map((x) => x / norm) };
+      });
+  }
+  function prototypeMatch(h, centers, foe) {
+    let pos = -1,
+      neg = -1;
+    for (const c of centers) {
+      let dot = 0;
+      for (let i = 0; i < h.length; i++) dot += h[i] * c.h[i];
+      if (c.foe === foe) pos = Math.max(pos, dot);
+      else neg = Math.max(neg, dot);
+    }
+    return pos >= 0.74 && pos - neg >= 0.04;
+  }
+  function mergeExamples(existing, items) {
+    const seen = new Set(existing.map((x) => x.pixels.join(","))),
+      out = [];
+    for (const e of validExamples(items)) {
+      const key = e.pixels.join(",");
+      if (existing.length + out.length >= 60) break;
+      if (seen.has(key) || !features(e.pixels)) continue;
+      out.push(e);
+      seen.add(key);
+    }
+    return out;
+  }
+  function trackCrop(v, p, height, foe) {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 12;
+    const c = cv.getContext("2d"),
+      scale = v.videoWidth / 240;
+    c.drawImage(
+      v,
+      (p.x - p.side / 2) * scale,
+      ((p.y - p.side / 2) * v.videoHeight) / height,
+      p.side * scale,
+      (p.side * v.videoHeight) / height,
+      0,
+      0,
+      12,
+      12,
+    );
+    const data = c.getImageData(0, 0, 12, 12).data;
+    return {
+      foe,
+      side: p.side,
+      rank: 0,
+      tone: tone(data, 12, 6, 6, 12),
+      pixels: Array.from({ length: 144 }, (_, j) =>
+        Math.round(
+          data[4 * j] * 0.299 +
+            data[4 * j + 1] * 0.587 +
+            data[4 * j + 2] * 0.114,
+        ),
+      ),
+    };
+  }
+  function enemyNames(text) {
+    const clean = (t) =>
+      t
+        .toLowerCase()
+        .replace(/ё/g, "е")
+        .replace(/[^\p{L}]+/gu, " ")
+        .trim();
+    const found = new Set();
+    for (const line of String(text).split(/\r?\n/)) {
+      const name = clean(line).replace(
+        /^(?:boss|elite|босс|элита|элитный|элитная) /,
+        "",
+      );
+      const idx = Sim.monsters.findIndex((m) =>
+        [m[0], m[1]].some((n) => clean(n) === name),
+      );
+      if (idx >= 0) found.add(idx + 1);
+    }
+    return [...found];
+  }
+  Object.assign(api, {
+    mergeExamples,
+    enemyNames,
+    classCenters,
+    prototypeMatch,
+  });
+  stages.push({
+    setup(env) {
+      const { $ } = env;
+      const panel = document.createElement("details");
+      panel.id = "aiSpecies";
+      $("Editor").append(panel);
+      env.coverage = () => {
+        const centers = classCenters(train(env.examples));
+        panel.innerHTML = `<summary>Бестиарий тренера · ${Sim.monsters.length} профилей</summary>
+          <p>Четыре силуэта обучены заранее. Для остальных добавьте минимум три разных кадра одинакового масштаба. Подписи на русском и английском проверяются отдельно.</p>
+          <label>Противник<select>${options(
+            Sim.monsters.map((m) => m[0]),
+            env.enemyIndex || 0,
+          )}</select></label><article></article>`;
+        const select = panel.querySelector("select");
+        const show = () => {
+          env.enemyIndex = +select.value;
+          const id = env.enemyIndex + 1,
+            m = Sim.monsters[id - 1],
+            rows = env.examples.filter((x) => x.foe === id);
+          const base = CoachModel.ids.includes(id)
+            ? "Базовая модель"
+            : "Нужны свои примеры";
+          panel.querySelector("article").innerHTML = `<h3>${m[0]} · ${m[1]}</h3>
+            <p>${centers.some((c) => c.foe === id) ? "Есть личная модель" : base} · образцов ${rows.length}</p>
+            <p>${enemyRisk(id, env.c).text}</p><small>Сообщество · ${m[7]} · версия игры неизвестна</small>
+            <p><button>Разметить этот вид</button> <a href="#bestiary">Бестиарий</a></p>`;
+          panel.querySelector("button").onclick = () => {
+            $("Class").value = id;
+            $("Class").dispatchEvent(new Event("change"));
+            $("Class").closest("details").open = true;
+            $("Snap").focus();
+          };
+        };
+        select.onchange = show;
+        show();
+      };
+      env.coverage();
+    },
+  });
 
   return api;
 })();
