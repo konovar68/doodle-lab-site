@@ -2463,3 +2463,13 @@ body:has(.startPanel) .quickbar{display:none}
 .field :disabled{opacity:.55}
 .field li{margin:7px 0}
 .field .fields>*{min-width:0}
+.tileGrid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:3px;max-width:min(100%,calc(var(--cols) * 46px));margin:12px auto}
+.tileGrid button{border:1px solid var(--border);border-radius:6px;min-height:0;padding:0;aspect-ratio:1;width:100%;font-size:14px;font-weight:800;justify-content:center;display:grid;place-items:center}
+.tileGrid button:disabled{opacity:1}
+.tileGrid .gradeX{background:#434457;color:#fff}
+.tileGrid .grade0{background:#e8e8f4}
+.tileGrid .grade1{background:#b3baca;color:#132338}
+.tileGrid .grade2{background:#6ee6be;color:#0b3d3c}
+.tileGrid .grade3{background:#85cffa;color:#15274c}
+.tileGrid .grade4{background:#dca2f4;color:#351146}
+.tileGrid .grade5{background:#f9c663;color:#442910}
