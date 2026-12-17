@@ -1,4 +1,4 @@
-// Doodle Lab 120.0 • independent experimental model, 2026-12-17.
+// Doodle Lab 130.0 • independent experimental model, 2026-12-17.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -1839,7 +1839,13 @@ const Sim = (() => {
       }
       return firstHit;
     }
-    for (wave = 1; wave <= c.waves; wave++) {
+    // Short, labelled excerpts can start in a later wave. Use the same
+    // absolute wave index for scaling and the original upgrade schedule.
+    const firstWave = integer(options.startWave, 1, c.waves, 1);
+    const lastWave = integer(options.endWave, firstWave, c.waves, c.waves);
+    if (Number.isFinite(options.wallPercent))
+      wall = Math.round(maxWall * Math.max(0, Math.min(100,options.wallPercent)) / 100);
+    for (wave = firstWave; wave <= lastWave; wave++) {
       if (options.fixed && Array.isArray(options.schedule)) {
         for (const step of options.schedule) {
           if (
@@ -1855,7 +1861,11 @@ const Sim = (() => {
       }
       row = c.arena?.rows[wave - 1];
       profile = row ? traits(row[0]) : baseProfile;
-      const count =
+      const arrivals = options.arrivals?.[wave];
+      const recorded = Array.isArray(arrivals) && arrivals.length && arrivals.length <= 40 &&
+        arrivals.every((a,i)=>a && Number.isInteger(a.tick) && a.tick>=0 && a.tick<=1200 &&
+          (!i || a.tick>=arrivals[i-1].tick) && [a.x,a.y,a.speed].every(Number.isFinite));
+      const count = recorded ? arrivals.length :
           c.arena?.mode === 2
             ? 1
             : (row?.[1] ?? 6 + wave + Math.floor(c.stage / 2)),
@@ -1864,7 +1874,16 @@ const Sim = (() => {
       let next = 0;
       for (let t = 0; t < 1500; t++) {
         tick++;
-        if (next < count && t % gap === 0) {
+        if (recorded) {
+          while(next < count && arrivals[next].tick === t){
+            const a = arrivals[next++];
+            spawn(a.boss === true);
+            const m = mobs.at(-1);
+            m.x = Math.min(.98,Math.max(.02,a.x));
+            m.y = Math.min(.98,Math.max(0,a.y));
+            if(a.speed>0)m.speed = Math.min(.06,Math.max(.002,a.speed));
+          }
+        } else if (next < count && t % gap === 0) {
           spawn(
             ++next === count &&
               (c.arena?.mode === 2 || (row ? row[4] === 1 : wave % 2 === 0)),
@@ -2022,7 +2041,7 @@ const Sim = (() => {
         controlledTicks,
       });
       if (!wall) break;
-      if (options.fixed || wave === c.waves || chosen.length >= c.limit)
+      if (options.fixed || wave === lastWave || chosen.length >= c.limit)
         continue;
       const pool = available(c, chosen);
       if (!pool.length) continue;
@@ -2045,7 +2064,7 @@ const Sim = (() => {
       wall,
       maxWall,
       tick,
-      wave: Math.min(wave, c.waves),
+      wave: Math.min(wave, lastWave),
       damage,
       kills,
       stats,
@@ -2059,7 +2078,7 @@ const Sim = (() => {
       events,
       spatial: c.spatial,
       trial: c.trial,
-      won: wave > c.waves,
+      won: wave > lastWave,
       offers,
       chosen,
       decisions,

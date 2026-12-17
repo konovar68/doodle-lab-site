@@ -2781,7 +2781,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 120.0 · " + title,
+      "Doodle AI Coach 130.0 · " + title,
       ...(r.gameVersion?["Версия игры · "+r.gameVersion]:[]),
       stamp(r.start) +
         "–" +
@@ -2932,7 +2932,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 120.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 130.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2948,7 +2948,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             personal(r).body,
-            "Doodle-Coach-120.0.txt",
+            "Doodle-Coach-130.0.txt",
           );
         $("Keep").onclick = () => {
           const result = personal(r);
@@ -9674,7 +9674,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 120.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 130.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>
@@ -11104,6 +11104,156 @@ const AICoach = (() => {
       }
       more();
       r.$("Review").append(box);
+    },
+  });
+  function segmentInputs(r, row, checked) {
+    const inside = (t) => t >= row.from && t < row.to;
+    const hp = r.summary.clean.filter(([t]) => inside(t));
+    const wave = row.wave;
+    const arrivals = [];
+    for (const track of r.tracks || []) {
+      if (checked && !track.verified) continue;
+      const path = track.path.filter((p) => inside(p.at));
+      if (!path.length) continue;
+      const p = path[0];
+      const slope = movement({ path }, r.height).speed;
+      arrivals.push({
+        tick: Math.round((p.at - row.from) * 10),
+        x: p.x / 240,
+        y: (p.y / r.height - 0.14) / 0.63,
+        speed: slope > 0 ? slope / 630 : 0,
+        boss: path.some((x) => x.rank === 3),
+      });
+    }
+    arrivals.sort((a, b) => a.tick - b.tick);
+    return {
+      wave,
+      arrivals,
+      initial: hp[0]?.[1],
+      final: hp.at(-1)?.[1],
+      validHP:
+        hp.length >= 2 &&
+        !r.points.some(([t, v]) => inside(t) && v === null) &&
+        hp.every(([t], i) => !i || t - hp[i - 1][0] <= 1.5),
+    };
+  }
+  function waveTrial(c, data, path, measured, seed) {
+    const build = Sim.config({
+      ...c,
+      spatial: true,
+      physics: { ...c.physics, moving: true, lead: true },
+      waves: Math.max(c.waves, data.wave),
+      seed,
+    });
+    const options = {
+      fixed: true,
+      path,
+      startWave: data.wave,
+      endWave: data.wave,
+      wallPercent: data.initial,
+    };
+    if (measured) options.arrivals = { [data.wave]: data.arrivals };
+    const result = Sim.run(build, options);
+    return {
+      hp: (100 * result.wall) / result.maxWall,
+      seconds: result.tick / 10,
+      misses: result.events.misses,
+      escaped: result.escaped,
+    };
+  }
+  async function waveFit(r, c, checked, check) {
+    const rows = waveRows(r).filter(
+      (row) => Number.isInteger(row.wave) && row.wave >= 1 && row.wave <= 20,
+    );
+    const result = [];
+    for (const row of rows) {
+      const data = segmentInputs(r, row, checked);
+      const path = confirmed(
+        c,
+        r.offers.filter((o) => (o.pickedAt ?? o.at) <= row.from),
+      ).path;
+      const info = { at: row.from, wave: row.wave, count: data.arrivals.length };
+      if (
+        !data.validHP ||
+        !data.initial ||
+        !data.arrivals.length ||
+        data.arrivals.length > 40 ||
+        data.arrivals.at(-1).tick > 1200
+      ) {
+        result.push({
+          ...info,
+          error:
+            !data.validHP || !data.initial
+              ? "Проверьте замеры HP"
+              : "Нужно 1–40 следов с первым наблюдением до 120 с.",
+        });
+        continue;
+      }
+      let initial = 0,
+        fit = 0,
+        misses = 0;
+      for (let i = 0; i < 8; i++) {
+        if (!(await check("Волна " + row.wave + " · " + (i + 1) + " / 8")))
+          return;
+        const seed = 1 + ((c.seed - 1 + i) % 99999999);
+        initial += waveTrial(c, data, path, false, seed).hp;
+        const measured = waveTrial(c, data, path, true, seed);
+        fit += measured.hp;
+        misses += measured.misses;
+      }
+      result.push({
+        ...info,
+        hp: data.final,
+        base: Math.round(initial / 8),
+        fit: Math.round(fit / 8),
+        misses: Math.round(misses / 8),
+      });
+    }
+    return result;
+  }
+  Object.assign(api, { segmentInputs, waveTrial });
+  stages.push({
+    render(r) {
+      r.measuredWave = null;
+      analysisPanel(
+        r,
+        "measuredWave",
+        "Калибровка волн по видео",
+        "Для волн 1–20 сравниваем остаток стены с обычной моделью и с появлением целей по первым наблюдениям. Учитываем начальное здоровье, скорость, положение и карты до начала участка. Сопротивления задаёт выбранный сценарий. 8 пар стартов.",
+        "Сопоставить волны",
+        (c, check, panel) =>
+          waveFit(r, c, panel.querySelector("input").checked, check),
+        (rows) =>
+          (rows.length
+            ? rows
+                .map(
+                  (x) =>
+                    '<article><button data-seek="' +
+                    x.at +
+                    '">Волна ' +
+                    x.wave +
+                    " · следов " +
+                    x.count +
+                    "</button><p>" +
+                    (x.error ||
+                      "Стена на видео " +
+                        x.hp +
+                        "% · обычная модель " +
+                        x.base +
+                        "% · по следам " +
+                        x.fit +
+                        "%. Ошибка модели по следам " +
+                        Math.abs(x.fit - x.hp) +
+                        " п. п. Среднее число промахов " +
+                        x.misses +
+                        ".") +
+                    "</p></article>",
+                )
+                .join("")
+            : "Укажите номер волны в плеере.") +
+          "<p>Потерянные следы, паузы и обрезанные волны искажают результат. Замеры сопоставляются с концом модельной волны. Профиль не меняется.</p>",
+        '<label><input type="checkbox" checked> Только подтверждённые траектории</label>',
+      );
     },
   });
   api.nextThree = nextThree;

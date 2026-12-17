@@ -1250,3 +1250,22 @@ assert.deepEqual(
  assert.equal(m.stopped,.5);
  assert.equal(A.movement({path:[]},400).speed,null);
 }
+{
+ const c=Sim.config({stage:8,skills:[10],waves:3});
+ const options={startWave:2,endWave:2,wallPercent:63,capture:true, fixed:true,
+ arrivals:{2:[{x:.31,y:.1,tick:2,speed:.01},{x:.7,y:.2,tick:2,speed:.02,boss:true}]}};
+ const result=Sim.run(c,options);
+ assert.deepEqual(result,Sim.run(c,options));
+ assert.deepEqual(result.history.map(x=>x.wave),[2]);
+ assert.equal(result.frames[0].mobs.length,0);
+ assert.equal(result.frames[2].mobs.length,2);
+ assert.equal(result.frames[2].mobs[0].x,.7);
+ const path=[{at:4,x:40,y:90},{at:4.5,x:44,y:108}];
+ const sample={tracks:[{path}],height:420,summary:{clean:[[4,60],[5,30]]},points:[[4.5,null]]};
+ const row={from:4,to:6,wave:15};
+ assert.equal(A.segmentInputs(sample,row,true).arrivals.length,0);
+ const d=A.segmentInputs(sample,row,false);
+ assert.equal(d.validHP,false);
+ assert(d.arrivals[0].speed>0);
+ assert.equal(A.waveTrial(c,d,[],true,13).hp<=60.1,true);
+}
