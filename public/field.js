@@ -1404,6 +1404,141 @@ const Field = (() => {
     };
     draw();
   });
+  function grown(c, steps) {
+    const hero = structuredClone(c);
+    for (const { id, n } of steps) {
+      const i = +id.slice(1);
+      if (id[0] === "s") hero.levels[i] = n;
+      if (id[0] === "g") hero.gear[i].level = n;
+      if (id[0] === "p") hero.pupils[i].level = n;
+      if (id === "wall") hero.rampart = n;
+    }
+    return Sim.config(hero);
+  }
+  register("future", "Прогноз развития", "Projections", (root, { c, read }) => {
+    const wallet = Planner.budget(read("wallet")),
+      daily = Planner.budget(read("daily")),
+      prior = read("goals", {}),
+      ms = Journey.milestones(c);
+    const relevant = (m) =>
+      m.id[0] === "s"
+        ? c.skills.includes(+m.id.slice(1))
+        : m.id[0] !== "p" || !!c.pupils[+m.id.slice(1)].skill;
+    const max = ms
+      .filter(relevant)
+      .map((m) => ({ id: m.id, n: Math.max(m.from, m.max) }));
+    const costText = (cost) =>
+      Object.entries(cost)
+        .filter(([, n]) => n)
+        .map(([k, n]) => Planner.units[k] + " " + n.toLocaleString("ru-RU"))
+        .join(" · ") || "0";
+    root.innerHTML =
+      heading(
+        "Прогноз без покупок",
+        "Сравните запас ресурсов, сроки и результат в одних и тех же боях. Активный профиль не меняется.",
+      ) +
+      '<section class="sheet"><div class="tokens"><a href="#advisor">Запасы</a><a href="#economy">Цели и доход</a><a href="#returns">Окупаемость</a></div><p>Запас · ' +
+      costText(wallet) +
+      "</p><p>В день · " +
+      costText(daily) +
+      '</p><label>Цель<select id="futureGoal"><option value="saved">Сохранённые цели</option><option value="plus">По одному уровню активным навыкам, вещам, ученикам и стене</option><option value="max">До предела таблиц для текущей сборки</option></select></label><div class="fields"><label>Резерв от запасов, %<input id="reserve" type="number" value="0" min="0" max="100" required></label><label>Дней фарма в неделю<input id="farmDays" type="number" value="7" min="0" max="7" required></label></div><button id="forecast" class="btn">Сравнить сроки</button><p role="status"></p><div id="futureList"></div><small>В расчёт входят первые выбранные дни каждой недели. Резерв нельзя тратить. Цены ХМ ограничены 30-м уровнем. Характеристики боя расчётные.</small></section>';
+    let job = 0;
+    root.oninput = () => {
+      job++;
+      $("#forecast").disabled = false;
+      $("#futureList").replaceChildren();
+      note(root, "");
+    };
+    $("#forecast").onclick = async () => {
+      if (!$("#reserve").reportValidity() || !$("#farmDays").reportValidity())
+        return;
+      const id = ++job,
+        mode = $("#futureGoal").value,
+        days = +$("#farmDays").value;
+      const funds = Object.fromEntries(
+        Object.entries(wallet).map(([k, v]) => [
+          k,
+          Math.floor((v * (100 - $("#reserve").value)) / 100),
+        ]),
+      );
+      const targets = {};
+      for (const m of ms)
+        if (m.from < m.max) {
+          const target =
+            mode === "saved"
+              ? prior?.[m.id]
+              : relevant(m)
+                ? mode === "max"
+                  ? m.max
+                  : m.from + 1
+                : null;
+          if (Number.isInteger(target) && target > m.from && target <= m.max)
+            targets[m.id] = target;
+        }
+      const list = $("#futureList");
+      list.replaceChildren();
+      $("#forecast").disabled = true;
+      const stats = (hero) => Planner.score(Planner.evaluate(hero, 8));
+      const pause = async () => {
+        await new Promise((r) => setTimeout(r, 10));
+        return id === job && root.isConnected;
+      };
+      note(root, "Проверяю сборки…");
+      if (!(await pause())) return;
+      list.innerHTML = "<h3>Сейчас</h3><p>" + stats(c) + "</p>";
+      const fmt = (steps) => steps.map((s) => s.name + " → " + s.n).join(" · ");
+      for (const n of [7, 30, 90]) {
+        if (!(await pause())) return;
+        const active = Math.floor(n / 7) * days + Math.min(n % 7, days);
+        const p = Journey.agenda(c, targets, funds, daily, active);
+        const need = Object.entries(p.deficit)
+          .filter(([, v]) => v > 0)
+          .map(([k, v]) => [
+            k,
+            daily[k] && days ? Math.ceil(v / daily[k]) : Infinity,
+          ])
+          .sort((a, b) => b[1] - a[1]);
+        const limit = need.length
+          ? Planner.units[need[0][0]] +
+            (isFinite(need[0][1])
+              ? " · ещё дней фарма " + need[0][1]
+              : " · нет дохода")
+          : "Цели оплачены";
+        const last = [...new Map(p.log.map((x) => [x.id, x])).values()];
+        list.insertAdjacentHTML(
+          "beforeend",
+          '<article class="entry"><h3>День ' +
+            n +
+            " · покупок " +
+            p.log.length +
+            "</h3><p>" +
+            stats(grown(c, p.log)) +
+            "</p><b>" +
+            (Object.keys(targets).length ? limit : "Задайте цели") +
+            "</b><details><summary>Ресурсы и уровни</summary><p>Фарм · " +
+            active +
+            " дн. · Осталось улучшений " +
+            p.pending +
+            "</p><p>До цели не хватает · " +
+            costText(p.deficit) +
+            "</p><p>Останется сверх резерва · " +
+            costText(p.balance) +
+            "</p><p>" +
+            fmt(last) +
+            "</p></details></article>",
+        );
+      }
+      if (!(await pause())) return;
+      list.insertAdjacentHTML(
+        "beforeend",
+        "<h3>Песочница · максимум уровней</h3><p>" +
+          stats(grown(c, max)) +
+          "</p><small>Без ограничения ресурсов, на тех же навыках и самоцветах.</small>",
+      );
+      note(root, "По 8 боёв на вариант. Этап " + c.stage);
+      $("#forecast").disabled = false;
+    };
+  });
   function takeProfile(ctx) {
     return {
       hero: Lab.context().c,

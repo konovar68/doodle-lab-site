@@ -210,6 +210,14 @@ def check_field(page, base):
     expect(page.locator('#drawRun')).to_be_disabled()
     page.click('#drawBack')
     expect(page.locator('#drawRun')).to_be_enabled()
+    page.goto(base+'#future')
+    page.select_option('#futureGoal','plus')
+    page.fill('#farmDays','0')
+    page.fill('#reserve','100')
+    page.click('#forecast')
+    expect(page.locator('#futureList')).to_contain_text('Песочница',timeout=20000)
+    expect(page.locator('#futureList')).to_contain_text('День 90 · покупок 0')
+    expect(page.locator('#futureList')).to_contain_text('нет дохода')
     # Next checks
     assert not errors,errors
     page.close()
