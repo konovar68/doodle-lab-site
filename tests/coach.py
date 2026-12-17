@@ -379,3 +379,43 @@ with sync_playwright() as pw:
     page.click("#previewProfile")
     assert page.locator("#inspectProfile button").count()==1
     assert not errors,errors
+    page.close()
+
+    # Four seconds of synthetic contrast patterns, generated from the 16x16
+    # filters. The moving pattern persists. No player footage is used.
+    page=browser.new_page(viewport={"width":320,"height":864})
+    page.on("pageerror",lambda e: errors.append(str(e)))
+    page.goto(f"http://127.0.0.1:{server.server_port}/#aicoach")
+    page.set_input_files("#aiFile","tests/sightings.webm")
+    page.click("#aiGo")
+    page.wait_for_selector("#aiHitMode",timeout=60000)
+    expect(page.locator("#aiSpecies")).to_have_count(1)
+    page.select_option("#aiHitMode","verified")
+    expect(page.locator("#aiInspect")).to_be_disabled()
+    page.select_option("#aiHitMode","long")
+    page.click("#aiHitSpecies [data-foe='12']")
+    expect(page.locator("#aiOverlay")).to_be_visible(timeout=12000)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click("#aiNextHit")
+    expect(page.locator("#aiPosition")).to_contain_text("2 /")
+    expect(page.locator("#aiOverlay")).to_be_visible(timeout=12000)
+    saved_time=page.locator("#aiPlayer").evaluate("v=>v.currentTime")
+    page.locator("#aiSources [data-review-track]").first.click()
+    panel=page.locator("#aiTrackReview")
+    expect(panel.locator("[role]")).to_contain_text("Нажмите",timeout=15000)
+    panel.locator("select").first.select_option("3")
+    panel.locator("[data-apply]").click()
+    expect(panel.locator("[role]")).to_contain_text("Нажмите",timeout=15000)
+    page.click("#aiBackToFrame")
+    expect(page.locator("#aiSources")).to_contain_text("Подтверждено")
+    assert abs(page.locator("#aiPlayer").evaluate("v=>v.currentTime")-saved_time)<.08
+    page.select_option("#aiHitMode","verified")
+    page.click("#aiHitSpecies [data-foe='3']")
+    expect(page.locator("#aiSources")).to_contain_text("Земляной голем")
+    page.locator("#aiSources [data-review-track]").first.click()
+    page.click("#aiTrackReview [data-reset]")
+    page.click("#aiBackToFrame")
+    page.select_option("#aiHitMode","verified")
+    expect(page.locator("#aiInspect")).to_be_disabled()
+    assert not errors,errors
+    page.close()
