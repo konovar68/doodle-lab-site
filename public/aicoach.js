@@ -2770,7 +2770,8 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 108.0 · " + title,
+      "Doodle AI Coach 109.0 · " + title,
+      ...(r.gameVersion?["Версия игры · "+r.gameVersion]:[]),
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2889,6 +2890,7 @@ const AICoach = (() => {
         ) {
           history(env);
           env.updateLearning?.();
+          env.updateStudy?.();
           env.refreshWins?.();
         } else env.info("Не удалось изменить историю.");
       };
@@ -2918,7 +2920,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 108.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 109.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2934,7 +2936,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             personal(r).body,
-            "Doodle-Coach-108.0.txt",
+            "Doodle-Coach-109.0.txt",
           );
         $("Keep").onclick = () => {
           const result = personal(r);
@@ -2977,6 +2979,7 @@ const AICoach = (() => {
           if (ok) {
             history(r);
             r.updateLearning?.();
+            r.updateStudy?.();
             r.refreshWins?.();
             if (training)
               $("Saved").textContent = "Сохранено для локального обучения.";
@@ -3956,6 +3959,7 @@ const AICoach = (() => {
       drop: rows[0]?.drop ?? null,
       steps: typeof Field === "undefined" ? [] : Field.mapRun(r.offers),
       traceId: r.identity,
+      ...attemptMeta(r),
       threats: d.threats.map((x) => x.id),
       peakWave: rows[0]?.wave || 0,
       savedAt: Date.now(),
@@ -5577,6 +5581,7 @@ const AICoach = (() => {
       ["WaveReport","Разбор по волнам"],
       ["Practice","Тренировка"],
       ["Danger","Опасные зоны"],
+      ["ProgressStudy","Проверка советов"],
       ["PanelcontrolAudit","Контроль"],
       ["Rematch","Замена после поражения",r.rematchResult?.best],
       ["Episodes", "Потери HP"],
@@ -9656,7 +9661,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 108.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 109.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>
@@ -10435,6 +10440,221 @@ const AICoach = (() => {
   }
   Object.assign(api, { practiceCompare, practiceRoute });
   stages.push({ render: videoPractice });
+  // Only compare distinct saved attempts in one stage/mode. Pair the first
+  // subsequent matching composition once, in chronological order.
+  function attemptStudy(raw, stage, hm) {
+    const ids = new Set();
+    const rows = (Array.isArray(raw) ? raw : [])
+      .map((t) => t?.data)
+      .filter(
+        (x) =>
+          validRecord(x) &&
+          x.stage === stage &&
+          stage &&
+          x.hm === hm &&
+          !x.demo &&
+          x.result &&
+          Number.isInteger(x.traceId) &&
+          Number.isFinite(x.savedAt),
+      )
+      .sort((a, b) => b.savedAt - a.savedAt)
+      .filter((x) => !ids.has(x.traceId) && ids.add(x.traceId))
+      .reverse();
+    const risks = riskNames
+      .map((name, i) => {
+        const flagged = rows.filter((x) => x.risks.includes(i)),
+          other = rows.filter((x) => !x.risks.includes(i));
+        return {
+          name,
+          count: flagged.length,
+          loss: flagged.filter((x) => x.result === 2).length,
+          base: other.length,
+          baseLoss: other.filter((x) => x.result === 2).length,
+        };
+      })
+      .filter((x) => x.count)
+      .sort((a, b) => b.loss - a.loss || b.count - a.count);
+    const pending = new Map(),
+      swaps = new Map();
+    for (const x of rows) {
+      const key = (skills) =>
+        JSON.stringify([
+          x.setup,
+          x.gameVersion || "",
+          [...skills].sort((a, b) => a - b),
+        ]);
+      if (!x.setup) continue;
+      const old = pending.get(key(x.skills));
+      if (old) {
+        pending.delete(key(x.skills));
+        const { from, to } = old.swap;
+        const pair = from + "/" + to;
+        const run = swaps.get(pair) || { from, to, wins: 0, count: 0 };
+        run.count++;
+        run.wins += +(x.result === 1);
+        swaps.set(pair, run);
+      }
+      const s = x.swap;
+      if (
+        x.result === 2 &&
+        x.skills.includes(s?.from) &&
+        !x.skills.includes(s.to) &&
+        Number.isInteger(s.to) &&
+        s.to >= 1 &&
+        s.to <= 23
+      )
+        pending.set(key(x.skills.map((id) => (id === s.from ? s.to : id))), x);
+    }
+    const text = [
+      "Сохранено разных попыток с исходом · " + rows.length,
+      ...risks.map(
+        (x) =>
+          x.name +
+          " · поражения с отметкой " +
+          x.loss +
+          "/" +
+          x.count +
+          (x.base
+            ? ", без неё " + x.baseLoss + "/" + x.base
+            : ", без неё данных нет"),
+      ),
+      ...[...swaps.values()].map(
+        (x) =>
+          spell(x.from) +
+          " → " +
+          spell(x.to) +
+          " · побед после замены " +
+          x.wins +
+          "/" +
+          x.count +
+          (x.count < 5 ? " · мало наблюдений" : ""),
+      ),
+      pending.size ? "Ожидают повторной попытки · " + pending.size : "",
+    ];
+    return {
+      rows,
+      risks,
+      swaps: [...swaps.values()],
+      text: text.filter(Boolean),
+    };
+  }
+  function attemptMeta(r) {
+    const { config: c, foe, scenario } = r.diagnosis;
+    const best = r.rematchResult?.best;
+    const setup = JSON.stringify([
+      c.attack,
+      c.crit,
+      c.guard,
+      c.rampart,
+      c.levels,
+      c.level,
+      c.gear,
+      c.pupils,
+      c.fort,
+      c.slots,
+      c.limit,
+      foe,
+      scenario,
+      c.bossControl,
+      c.bypass,
+      c.physics,
+    ]);
+    return {
+      setup,
+      gameVersion: r.gameVersion || "",
+      swap: best ? { from: best.from, to: best.to } : null,
+    };
+  }
+  function versionSignals(rows) {
+    const groups = new Map();
+    for (const x of rows) {
+      if (!/^\d{1,3}(\.\d{1,3}){1,3}$/.test(x.gameVersion) || !x.setup) continue;
+      const key = JSON.stringify([x.setup, x.skills, x.path]);
+      if (!groups.has(key)) groups.set(key, new Map());
+      const versions = groups.get(key);
+      if (!versions.has(x.gameVersion)) versions.set(x.gameVersion, []);
+      versions.get(x.gameVersion).push(x);
+    }
+    const signals = [];
+    for (const versions of groups.values()) {
+      const pairs = [...versions]
+        .filter(([, xs]) => xs.length >= 3)
+        .sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }));
+      for (let i = 1; i < pairs.length; i++) {
+        const [a, old] = pairs[i - 1],
+          [b, recent] = pairs[i];
+        const wins = (xs) => xs.filter((x) => x.result === 1).length;
+        if (
+          Math.abs(wins(old) / old.length - wins(recent) / recent.length) >= 0.4
+        )
+          signals.push(
+            a +
+              " → " +
+              b +
+              " · побед " +
+              wins(old) +
+              "/" +
+              old.length +
+              " → " +
+              wins(recent) +
+              "/" +
+              recent.length +
+              ". Перепроверьте правила, состав волн и запись.",
+          );
+      }
+    }
+    return signals;
+  }
+  Object.assign(api, { attemptStudy, versionSignals });
+  stages.push({
+    render(r) {
+      const el = document.createElement("details");
+      el.id = "aiProgressStudy";
+      r.$("Review").prepend(el);
+      el.innerHTML =
+        '<summary>Повторные ошибки и проверка советов</summary><label>Версия игры на записи<input placeholder="1.22.1" maxlength="15" inputmode="decimal"></label><small>Укажите версию перед сохранением отчёта. Пустое поле означает неизвестную версию.</small><div data-trends></div><p>Учитываются последние сохранённые отчёты на этом этапе в том же режиме. Повторный разбор одной записи заменяет предыдущий. Сравнение замен учитывает версию, параметры профиля и состав по порядку сохранения. Совпадение не доказывает пользу замены.</p><button data-keep>Сохранить отчёт с результатом</button><p role="status"></p>';
+      const q = (s) => el.querySelector(s),
+        input = q("input");
+      input.value = r.gameVersion || "";
+      input.oninput = () => {
+        const v = input.value.trim(),
+          ok = !v || /^\d{1,3}(\.\d{1,3}){1,3}$/.test(v);
+        r.gameVersion = ok ? v : "";
+        q("[role]").textContent = ok
+          ? ""
+          : "Проверьте формат версии. Используйте цифры и точки.";
+        q("[data-keep]").disabled = !ok;
+        r.refreshReport();
+      };
+      const draw = () => {
+        const study = attemptStudy(
+          r.read("coachHistory", []),
+          stageOf(r),
+          r.diagnosis.config.hm,
+        );
+        const signals = versionSignals(study.rows);
+        q("[data-trends]").innerHTML = lines([
+          ...study.text,
+          "Изменения после обновления",
+          ...(signals.length
+            ? signals
+            : [
+                "Нужны по три боя с одинаковым составом и порядком улучшений в каждой версии и разница побед от 40 п. п. Это сигнал для проверки механик.",
+              ]),
+        ]);
+      };
+      q("[data-keep]").onclick = () => {
+        if (!r.outcome || r.demo || !stageOf(r)) {
+          q("[role]").textContent = "Укажите этап и исход своей записи.";
+          return;
+        }
+        r.$("Keep").click();
+        q("[role]").textContent = r.$("Saved").textContent;
+      };
+      r.updateStudy = draw;
+      draw();
+    },
+  });
   api.nextThree = nextThree;
   return api;
 })();

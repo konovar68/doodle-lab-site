@@ -1218,3 +1218,16 @@ assert.deepEqual(
     assert.equal(picks[0].key,"10.1");
   });
 }
+{
+  const log=(n,more={})=>({data:{setup:"same",traceId:n,savedAt:n,gameVersion:"1.2",stage:12,hm:true,result:2,
+    hp:null,drop:20,len:18,path:[],skills:[1],risks:[0],...more}});
+  const a=log(1,{swap:{from:1,to:2}}), b=log(2,{skills:[2],result:1,risks:[]});
+  const study=A.attemptStudy([a,b,a,log(3,{hm:false}),log(4,{demo:true}),log(5,{stage:1})],12,true);
+  assert.equal(study.rows.length,2);
+  assert.equal(study.risks[0].loss,1);
+  assert.deepEqual(study.swaps,[{from:1,to:2,count:1,wins:1}]);
+  assert.equal(A.attemptStudy([a,log(2,{skills:[2],setup:"other"})],12,true).swaps.length,0);
+  const versions=Array.from({length:6},(_,i)=>log(i,i<3?{}:{gameVersion:"1.10",result:1}).data);
+  assert.equal(A.versionSignals(versions).length,1);
+  assert.equal(A.versionSignals(versions.slice(1)).length,0);
+}

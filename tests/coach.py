@@ -182,11 +182,15 @@ with sync_playwright() as pw:
     assert page.inner_text("#aiCompare")==""
     assert not errors,errors
 
+    page.click("#aiProgressStudy summary")
+    page.fill("#aiProgressStudy input","1.22.1")
     page.click("#aiText")
     report=page.input_value("#aiOutput textarea")
     assert "Большой паук" in report and "hp-drop" not in report
     assert "Этап 19" in report and "Этап 10" not in report
-    page.click("#aiKeep")
+    page.click("#aiProgressStudy [data-keep]")
+    expect(page.locator("#aiProgressStudy [role=status]")).to_contain_text("Сохранено")
+    assert "Версия игры · 1.22.1" in report
     page.reload()
     page.click("#aiArchive summary")
     page.click("#aiHistory summary")
