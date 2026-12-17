@@ -3,7 +3,7 @@ const catalog = {
   "reviewed": "2026-12-17",
   "gameVersion": "UNKNOWN",
   "status": "TRANSCRIBED",
-  "doodleLab": "109.0.0",
+  "doodleLab": "110.0.0",
   "legend": {
     "source": "Номер изображения с единицы",
     "id": "Номер блока внутри схемы. Ссылки incoming и excludes относятся к той же схеме.",
@@ -4865,6 +4865,26 @@ const catalog = {
       "title": "Naver · 23.09.2025",
       "url": "https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/6700235"
     },
+    "kr6208365": {
+      "title": "Naver · 17.06.2025",
+      "url": "https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/6208365"
+    },
+    "kr6817483": {
+      "title": "Naver · 21.10.2025",
+      "url": "https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/6817483"
+    },
+    "kr7069244": {
+      "title": "Naver · 16.12.2025",
+      "url": "https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/7069244"
+    },
+    "kr5825754": {
+      "title": "Naver · 01.04.2025",
+      "url": "https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/5825754"
+    },
+    "kr5700416": {
+      "title": "Naver · 04.03.2025",
+      "url": "https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/5700416"
+    },
     "kr6994644": {
       "title": "Naver · 25.11.2025",
       "url": "https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/6994644"
@@ -6807,6 +6827,16 @@ const catalog = {
     ]
   },
   "hardNotes": {
+    "23": [
+      [
+        "kr5700416",
+        "В заметке от 4 марта 2025 года упомянута книга ХМ «Метель» (눈보라)."
+      ],
+      [
+        "kr5825754",
+        "С 1 апреля 2025 года «Метель» упоминается в исследованиях ассоциации. Это отдельное улучшение аккаунта, условия появления карт в бою требуют проверки."
+      ]
+    ],
     "22": [
       [
         "kr5858531",
@@ -6825,11 +6855,23 @@ const catalog = {
     ],
     "26": [
       [
+        "kr6208365",
+        "После ХМ 45 в магазине испытаний упомянута книга 강풍 («Сильный ветер»). Связь с Astral Wind предварительная."
+      ],
+      [
+        "kr6817483",
+        "В заметке от 21 октября 2025 указан другой порог — ХМ 50 для чертежа бессмертного самоцвета в магазине. Этот порог относится к чертежу."
+      ],
+      [
         "kr6700235",
         "В корейской заметке о «Сильном ветре» (강풍) гигантская форма на уровне книги 32 отдаёт приоритет самому далёкому от стены монстру. Соответствие этой формы английскому Astral Wind пока предположительно."
       ]
     ],
     "27": [
+      [
+        "kr7069244",
+        "В декабре 2025 в корейской заметке упомянуты новые самоцветы для огненного круга (제물 염진). Значения бонусов требуют проверки."
+      ],
       [
         "kr6994644",
         "После прохождения ХМ 55 книга огненного круга может появиться при обновлении магазина испытаний. Условие относится к ассортименту магазина. Оно не подтверждает обязательный уровень для боевых карт."

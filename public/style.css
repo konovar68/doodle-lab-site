@@ -2494,3 +2494,18 @@ body:has(.startPanel) .quickbar{display:none}
 #itemReader canvas:not([hidden]){display:block}
 #itemReader input,#rItems select,#rSkill{max-width:100%;min-width:0}
 #aiPractice article{padding:10px 0;border-bottom:1px solid #d6d6e2}#aiPractice select,#aiPractice input{width:100%;min-width:0}#aiPractice video{display:block;width:100%;max-height:34vh;background:#142230}#aiPractice [data-grade]{display:grid;gap:6px}
+#aiActionPlan {border-top:4px solid #1b8673;overflow-wrap:anywhere}
+#aiActionPlan [data-steps]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px}
+#aiActionPlan [data-goto]{scroll-margin-top:100px}
+#aiActionPlan [data-steps] button{display:flex;flex-direction:column;text-align:left;gap:6px;min-width:0;background:#f4f3fc;color:#29254a;padding:14px;align-items:flex-start}
+#aiActionPlan [data-steps] small{font-weight:700;color:#5843a3}
+#aiActionPlan [data-steps] span{font-size:14px;font-weight:500;line-height:1.45}
+#aiActionPlan [data-prices] article{border-top:1px solid #dfdbea;padding:8px 0}
+#aiActionPlan [data-tabs]{margin:12px 0}
+@media(max-width:600px){
+  #aiActionPlan [data-tabs]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #aiActionPlan [data-tabs] button{font-size:14px;padding:8px 4px;min-height:44px}
+  #aiNextThree .aiTakeaways span{font-size:13px;line-height:1.35}
+}
+#patchReader textarea{display:block;width:100%;min-height:84px;resize:vertical;font:inherit;border:1px solid #9896ac;border-radius:10px;padding:8px;margin:6px 0}
+#patchReader article{overflow-wrap:anywhere;border-top:1px solid #dddde5;padding:6px 0}

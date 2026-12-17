@@ -64,6 +64,7 @@ function atlas(hard = false) {
  <div class="sub"><h2 aria-live="polite" id="count"></h2>
  <label class="sort">${icon("sort", 16)}<select aria-label="Сортировка"><option value="default">По умолчанию</option><option value="abc">По алфавиту</option><option value="count">По числу карт</option></select></label></div>
  <div class="grid" id="cards"></div>`;
+  if(hard) patchReader();
   const input = $(".search input");
   input.value = state.query;
   input.oninput = () => {
@@ -157,6 +158,44 @@ function results() {
     $(`button.mark[data-id="${id}"]`)?.focus({ preventScroll: true });
   };
 }
+function patchReader() {
+  const box = $("#patchReader");
+  if (!box) return;
+  const [before, after] = box.querySelectorAll("textarea");
+  const out = box.querySelector("[role]");
+  const tidy = s => s.trim().toLowerCase().replace(/\s+/g," ");
+  const lines = input => input.value.split(/\n+/).map(tidy).filter(Boolean);
+  const aliases = {23:["눈보라"],25:["염양 붕파","炎陽崩破"],26:["강풍"],27:["제물 염진"]};
+  function scan() {
+    out.replaceChildren();
+    const old = new Set(lines(before)), now = new Set(lines(after));
+    const delta = [...now].filter(t=>!old.has(t));
+    const removed = [...old].filter(t=>!now.has(t));
+    if(!now.size) return;
+    let count = 0;
+    for(const text of [...delta,...removed]){
+      const matches = atlasSkills.filter(s=>[s.ru,s.en,...(aliases[s.source]||[])].some(n=>n&&text.includes(tidy(n))));
+      if(!matches.length&&!/skill|dmg|damage|cooldown|immune|buff|nerf|урон|навык|иммун|перезаряд|совмест|оглуш|замороз|효과|스킬|技能|차원 큐브|次元立方/i.test(text))continue;
+      if(++count>30)break;
+      const item=document.createElement("article");
+      const p=document.createElement("p");
+      p.textContent=(now.has(text)?"В новой версии · ":"В прежней версии · ")+text;
+      item.append(p);
+      for(const s of matches){
+        const link=document.createElement("a");
+        link.href="#skill/"+s.source;
+        link.textContent=s.ru+" ↗ ";
+        item.append(link);
+      }
+      out.append(item);
+    }
+    const label=document.createElement("strong");
+    label.textContent=count?"Проверьте изменения · "+Math.min(30,count)+(count>30?"+":""):"Изменений по ключевым словам не найдено.";
+    out.prepend(label);
+  }
+  before.oninput=after.oninput=scan;
+}
+
 function runeIndex() {
   const unknown = ["Тёмное пламя", "Вихрь с молнией", "Искра в ромбе"];
   const row = (ids, offset) =>
@@ -177,6 +216,13 @@ function runeIndex() {
   <p>В патче 1.22.1 от 30.11.2026 упомянуты чертежи самоцветов для 차원 큐브 / 次元立方. Рабочий перевод — «Пространственный куб». В корейской заметке от 01.12.2026 есть исправление эффекта при взрыве куба. Версия этой заметки не указана.</p>
   <p>Источники не устанавливают номер значка, уровень открытия, ветку или совместимость. В расчёты куб не добавлен.</p>
   <a href="https://apps.apple.com/kr/app/id6467103305">App Store · Корея ↗</a> · <a href="https://apps.apple.com/tw/app/id6467103305">App Store · Тайвань ↗</a> · <a href="${Sim.sourceUrl("naver/8525763")}">Naver ↗</a></details>
+  <details id="patchReader"><summary>Что изменилось в игре?</summary>
+  <p>В App Store Кореи и Тайваня для 1.22.1 указаны ХМ 181–190, девятая ячейка шляпы для бессмертного самоцвета и чертежи куба. В США для того же номера повторена заметка о Солнечном извержении из 1.21.1. Сверено 17.12.2026. Содержимое конкретной сборки уточняйте в игре.</p>
+  <p><a href="https://apps.apple.com/us/app/id6467103305">США ↗</a> · <a href="https://apps.apple.com/kr/app/id6467103305">Корея ↗</a> · <a href="https://apps.apple.com/tw/app/id6467103305">Тайвань ↗</a></p>
+  <p>Вставьте по одному изменению на строку. Сравнение выделит отличия по названиям навыков и ключевым словам. Текст остаётся на устройстве и не меняет расчёты.</p>
+  <label>Прежние заметки<textarea maxlength="12000"></textarea></label>
+  <label>Новые заметки<textarea maxlength="12000"></textarea></label>
+  <div role="status"></div></details>
   </section>`;
 }
 function battleMoment([clip, seconds], label) {
@@ -327,6 +373,7 @@ function skill(t, id, focus) {
   main.innerHTML = `${t.hard ? `<a class="back" href="#hard">${icon("back")} Навыки ХМ</a>` : back}<div class="title">${skillIcon(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div>${t.hard ? button("#hmplan/" + i, "Сочетания ХМ") : button("#calc/" + i, icon("calc") + " Проверить сочетания")}</div>
  <div class="summary"><p>${t.description}</p>${t.hard ? references(t.guide, ...t.refs) : references("base", ...(i === 1 ? ["june"] : []), t.guide)}<a class="benefit" href="#updates">Как читать схемы →</a></div>
  ${battleBranches(i)}
+ ${i===23 ? regionalNotes(i) : ""}
  ${i===22 ? `<section class="sheet"><h2>Кровожадное извлечение</h2><p>Bloodthirsty Extraction появилось в книге «Извлечение души» в версии 1.8.1. Условия и эффект в описании обновления не указаны. Связь с красной формой требует проверки.</p>${references("soulPatch")}${regionalNotes(i)}</section>` : ""}
  ${t.hard ? Creatures.photo("skill-"+i) : ""}
  <section class="sheet chart">
@@ -716,18 +763,18 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-${suffix.endsWith(".zip")||suffix.endsWith(".pdf")?"95.0":suffix.endsWith(".apk")?"103.0":catalog.doodleLab.slice(0,-2)}-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-${suffix.endsWith(".zip")||suffix.endsWith(".pdf")?"95.0":catalog.doodleLab.slice(0,-2)}-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 103.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 110.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
  <p><a href="https://github.com/konovar68/doodle-lab-site/releases/tag/apk-archive-60">Архив APK 3.1–60.0 · GitHub Releases ↗</a></p><p>На телефоне можно установить сайт из меню браузера. После первой загрузки и завершения кеширования лаборатория работает без интернета.</p></section>
  <section class="sheet"><h2>Схемы и описания</h2>${file("diagrams.pdf", "Все схемы · PDF")}${file("PNG.zip", `${allTrees.length + Object.keys(catalog.hardVideo).length} изображений · ZIP`)}${file("guide.html", "Офлайн-справочник · HTML")}</section>
- <section class="sheet"><h2>Выпуски тренера</h2><p>Автономные справочники 82.0–108.0 без подключения к сети</p>
- ${Array.from({length:27},(_,i)=>`<a class="file" href="${document.documentElement.hasAttribute("data-offline")?"https://konovar68.github.io/doodle-lab-site/":""}files/DoodleLab-${82+i}.0-guide.html" download>Выпуск ${82+i}.0 · HTML</a>`).join("")}</section>
+ <section class="sheet"><h2>Выпуски тренера</h2><p>Автономные справочники 82.0–109.0 без подключения к сети</p>
+ ${Array.from({length:28},(_,i)=>`<a class="file" href="${document.documentElement.hasAttribute("data-offline")?"https://konovar68.github.io/doodle-lab-site/":""}files/DoodleLab-${82+i}.0-guide.html" download>Выпуск ${82+i}.0 · HTML</a>`).join("")}</section>
  <section class="sheet"><h2>Проверка файлов</h2><p>Сравните контрольную сумму скачанного файла со значением из списка.</p><a href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/SHA256SUMS">Суммы SHA-256 ↗</a></section></div>`;
 }
 
@@ -795,6 +842,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>110.0 · Единый план следующей попытки</h2><p>После анализа видео откройте план под тремя шагами. Тренер покажет спорные места, бесплатные замены, цену улучшения и недостающие ресурсы. Быстрые переходы ведут к тренировке, контролю и истории.</p></section>
     <section class="sheet"><h2>109.0 · Проверка советов на следующих боях</h2><p>Сохраните отчёт после поражения и после новой попытки. Тренер сопоставит предложенную замену с последующим составом и покажет частоту поражений с каждым риском и без него.</p></section>
     <section class="sheet"><h2>108.0 · Тренировка и альтернативный маршрут</h2><p>После подтверждения улучшений пересмотрите момент перед меню, выберите карту и сравните решения. Можно изменить несколько выборов до спада HP и посмотреть остаток стены по волнам.</p></section>
     <section class="sheet"><h2>107.0 · Раскладка под навыки и снимки предметов</h2><p>В мешке рун можно привязать фигуры к навыкам и удвоить приоритет рун активного состава. Загрузите снимок, выделите предмет и проверьте цвет и форму. Самоцветы сопоставляются с вашими подписанными примерами.</p></section>

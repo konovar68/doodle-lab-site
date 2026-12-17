@@ -3,6 +3,7 @@ const fs = require("fs"),
 const { A, Sim, Planner } = Function(
   [
     "catalog",
+    "upgrades",
     "gemdata",
     "simulation",
     "planner",
@@ -1231,3 +1232,12 @@ assert.deepEqual(
   assert.equal(A.versionSignals(versions).length,1);
   assert.equal(A.versionSignals(versions.slice(1)).length,0);
 }
+(async()=>{
+  const build=Sim.config({skills:[10],stage:12,seed:3,level:6});
+  const zero=Planner.budget({});
+  const rows=await A.purchaseEvidence(build,zero,zero,()=>true);
+  assert(rows.length>0);
+  assert(rows.every(x=>Number.isFinite(x.hp)&&!x.affordable&&x.days===Infinity));
+  assert.deepEqual(rows,await A.purchaseEvidence(build,zero,zero,()=>true));
+  assert.equal(await A.purchaseEvidence(build,zero,zero,()=>false),undefined);
+})().catch(err=>{console.error(err);process.exitCode=1;});
