@@ -618,7 +618,15 @@ assert.equal(A.matchup(6, 15), "Слабость");
   assert.equal(model.layers[1][1].length, model.ids.length);
   const { train, test } = JSON.parse(fs.readFileSync("training/boxes.json"));
   const ids = (set) => Object.keys(set).map((k) => k.split("-")[0]);
-  assert(!ids(train).some((k) => ids(test).includes(k)));
+  const splits = [
+    train,
+    test,
+    ...["unseen", "crowd"].map((name) =>
+      JSON.parse(fs.readFileSync("training/" + name + ".json")),
+    ),
+  ];
+  const sources = splits.flatMap((split) => [...new Set(ids(split))]);
+  assert.equal(new Set(sources).size, sources.length);
   assert(
     model.ids.slice(1).every((id) =>
       [train, test].every((rows) =>

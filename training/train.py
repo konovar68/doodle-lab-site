@@ -12,7 +12,9 @@ rng = np.random.default_rng(42)
 data = json.loads(Path("training/boxes.json").read_text())
 train_ids = {k.split("-")[0] for k in data["train"]}
 assert not (train_ids & {k.split("-")[0] for k in data["test"]})
-assert not train_ids.intersection(json.loads(Path("training/unseen.json").read_text()))
+for test_set in ["unseen", "crowd"]:
+    ids = json.loads(Path(f"training/{test_set}.json").read_text())
+    assert not train_ids.intersection(name.split("-")[0] for name in ids)
 
 
 def image(name):
