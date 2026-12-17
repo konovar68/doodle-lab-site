@@ -991,3 +991,19 @@ assert.deepEqual(
     1,
   );
 }
+
+{
+  const r = {
+    offers: [],
+    diagnosis: { config: Sim.config(), path: [], problems: [], threats: [] },
+    summary: { rows: [], clean: [] },
+    read: () => [],
+  };
+  assert.equal(A.nextThree(r)[0].dest, "Review");
+  r.manualStage = 24;
+  r.diagnosis.threats = [{ id: 3, bad: [1] }];
+  const tips = A.nextThree(r);
+  assert.equal(tips[0].dest, "Risks");
+  assert.equal(new Set(tips.map((x) => x.dest)).size, 3);
+  assert(!JSON.stringify(tips).includes("undefined"));
+}

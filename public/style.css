@@ -2357,3 +2357,21 @@ body:has(.startPanel) .quickbar{display:none}
 #aiExchange [data-import]{max-height:250px;overflow:auto}
 #aiExchange select,#aiExchange textarea{width:100%;max-width:100%}
 #aiExchange summary{font-weight:750;color:var(--purple);padding:12px 0}
+
+#aiNextThree{background:#152e39;color:#fff;padding:clamp(14px,3vw,26px);border-radius:20px;margin:12px 0;overflow-wrap:anywhere;scroll-margin-top:70px}
+#aiNextThree header{position:static;background:none;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:0;gap:8px;box-shadow:none;border:0}
+#aiNextThree header small{background:transparent;padding:0;font-weight:800;letter-spacing:.08em;color:#84e7d4}
+#aiNextThree header span{padding:5px 12px;border-radius:20px;color:#93efda;background:#214551;font-weight:800}
+#aiNextThree h2{color:#fff;font-size:clamp(20px,3vw,28px);line-height:1.2;margin:5px 0}
+#aiNextThree .aiProof{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap;margin:15px 0 7px;font-size:14px;color:#e3f2f4}
+#aiNextThree>p{font-size:13px;color:#b9d1db;margin:7px 0 14px}
+.aiGauge{height:5px;border-radius:8px;overflow:hidden;background:#36535e}
+.aiGauge div{height:100%;background:#76e3c9}
+.aiTakeaways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#aiNextThree .aiTakeaways button{display:flex;flex-direction:column;align-items:start;gap:5px;position:relative;text-align:left;background:#fff;color:#23243b;padding:15px;border:0;border-radius:14px;min-width:0;white-space:normal;line-height:1.4;margin:0}
+#aiNextThree .aiTakeaways button:focus-visible,#aiNextThree .aiTakeaways button:hover{outline:3px solid #78e2cd}
+#aiNextThree .aiTakeaways small,#aiNextThree .aiTakeaways i{color:#6443cd;font-weight:800;font-size:13px}
+#aiNextThree .aiTakeaways small{padding-right:18px}
+.aiTakeaways i{position:absolute;right:13px;top:13px;font-style:normal}
+#aiNextThree .aiTakeaways span{font-size:14px;font-weight:500;color:#51546b}
+@media(max-width:850px){.aiTakeaways{grid-template-columns:1fr}#aiNextThree .aiTakeaways button{padding:12px}}

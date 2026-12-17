@@ -2243,7 +2243,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 89.0 · " + title,
+      "Doodle AI Coach 90.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2291,7 +2291,9 @@ const AICoach = (() => {
       ...auditNotes(r),
       ...damageLines(r),
       ...causes(r).map((x) => x.text),
-      ...(r.diagnosis && r.read ? ["Совет тренера", briefing(r).text] : []),
+      ...nextThree(r).map(
+        (x, i) => i + 1 + ". " + x.source + " · " + x.title + " · " + x.text,
+      ),
       ...(r.chance?.text || []),
       ...(r.waste
         ? [
@@ -2381,7 +2383,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 89.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 90.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2397,7 +2399,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-89.0.txt",
+            "Doodle-Coach-90.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -5025,6 +5027,9 @@ const AICoach = (() => {
       ["Panelpriorities", "Мой план", r.priorities],
       ["Panelrating", "Прогноз", r.rating],
       ["Damage", "Урон", r.damage?.length],
+      ["Episodes", "Потери HP"],
+      ["TrackReview", "Проверка мобов"],
+      ["Names", "Имена и ранги"],
       ["Field", "Карта поля"],
       ["Flags", "По времени"],
       ["Panelchance", "48 боёв"],
@@ -8796,5 +8801,196 @@ const AICoach = (() => {
   });
   Object.assign(api, { encodeClip, decodeClip, publicClips });
 
+  function nextThree(r) {
+    const d = r.diagnosis,
+      rows = [],
+      used = new Set();
+    function add(dest, source, title, text) {
+      if (used.has(dest) || rows.length >= 3) return;
+      used.add(dest);
+      rows.push({ dest, source, title, text });
+    }
+    const stage = stageOf(r),
+      missing = r.offers.filter((o) => !o.confirmed);
+    const windows = lossWindows(r);
+    const loss = windows.slice().sort((a, b) => b.drop - a.drop)[0];
+    const risk = d.threats.find((t) => t.bad.length);
+    const tracks = r.originalTracks?.length || 0;
+    const pending = tracks - (r.trackChoices?.size || 0);
+    const alt = r.regret?.rows?.find((x) => x.alt && x.delta > 0);
+    const known = stage && stage <= 100;
+    const previous = known
+      ? groupAttempts(
+          (r.read("coachHistory", []) || [])
+            .map((t) => t?.data)
+            .filter((x) => x && x.traceId !== r.identity),
+        ).find((g) => g.first.stage === stage && g.first.hm === d.config.hm)
+      : null;
+    if (!known)
+      add(
+        "Review",
+        "Нужны данные",
+        "Проверьте этап",
+        stage
+          ? "Для сравнения доступны этапы 1–100."
+          : "Введите номер, чтобы сравнить сборки на нужном этапе.",
+      );
+    if (d.problems.length)
+      add("Cards", "Порядок карт", "Исправьте маршрут", d.problems[0]);
+    if (risk)
+      add(
+        "Risks",
+        "Справочник",
+        "Проверьте сопротивления",
+        Sim.monsters[risk.id - 1][0] +
+          " · под риском " +
+          risk.bad.map(spell).join(", ") +
+          ". " +
+          (Sim.monsters[risk.id - 1][5].length
+            ? "Сравните с " +
+              Sim.monsters[risk.id - 1][5].map(spell).join(", ") +
+              "."
+            : "Проверьте другой тип урона."),
+      );
+    if (loss)
+      add(
+        "Episodes",
+        loss.gap ? "Пропуск данных" : "Шкала HP",
+        "Разберите спад в " + stamp(loss.at),
+        "−" + loss.drop + " п. п. " + loss.action,
+      );
+    if (missing.length)
+      add(
+        "Cards",
+        "Нужны данные",
+        "Сверьте выбор в " + stamp(missing[0].at),
+        "Осталось подтвердить меню · " +
+          missing.length +
+          ". Проверьте и пропущенные карты.",
+      );
+    if (alt)
+      add(
+        "Panelregret",
+        "Симуляция",
+        "Попробуйте другую карту",
+        stamp(alt.at) +
+          " · " +
+          label(alt.original) +
+          " → " +
+          label(alt.alt) +
+          ". На " +
+          alt.delta +
+          " побед больше из 12.",
+      );
+    if (pending)
+      add(
+        "TrackReview",
+        "Гипотеза",
+        "Уточните противников",
+        "Следов без проверки · " +
+          pending +
+          ". Сравните три кадра перед выбором контрмер.",
+      );
+    if (!r.outcome)
+      add(
+        "Review",
+        "Нужны данные",
+        "Укажите исход",
+        "Проверьте, виден ли конец боя. При обрыве записи оставьте исход неизвестным.",
+      );
+    if (previous?.repeat.length)
+      add(
+        "Archive",
+        "Мои бои",
+        "Проверьте повторяющуюся проблему",
+        previous.repeat[0].name +
+          " · в поражениях " +
+          previous.repeat[0].count +
+          " раз.",
+      );
+    if (known && d.path.length && !missing.length && !r.regret)
+      add(
+        "Panelregret",
+        "Симуляция",
+        "Сравните альтернативы",
+        "Проверьте пропуск и замену карт с учётом зависимых улучшений.",
+      );
+    if (r.summary.clean.length < 2)
+      add(
+        "HealthEdit",
+        "Нужны данные",
+        "Проверьте шкалу стены",
+        "Отметьте хотя бы два видимых значения HP вручную.",
+      );
+    if (known)
+      add(
+        "Panelchance",
+        "Симуляция",
+        "Оцените сборку",
+        "Проверьте результат на 48 вариантах волн. Прогноз зависит от допущений модели.",
+      );
+    add(
+      "Field",
+      "Противники",
+      "Проверьте скопления",
+      "Сопоставьте движение у стены и моменты потери здоровья.",
+    );
+    add(
+      "Keep",
+      "Мои бои",
+      "Запишите результат",
+      "Сохраните отчёт для сравнения со следующей попыткой.",
+    );
+    return rows;
+  }
+  stages.push({
+    render(r) {
+      const { $ } = r;
+      const view = document.createElement("section");
+      view.id = "aiNextThree";
+      $("Result").prepend(view);
+      const show = () => {
+        const stage = stageOf(r),
+          hp = r.summary.clean.length,
+          total = r.samples.length;
+        const percent = Math.round((100 * hp) / Math.max(1, total));
+        const count = r.offers.filter((o) => o.confirmed).length;
+        const flag = stage
+          ? (r.diagnosis.config.hm ? "ХМ " : "Этап ") + stage
+          : "Этап неизвестен";
+        const proof = r.offers.length
+          ? count + " / " + r.offers.length + " карт подтверждено"
+          : "Нет меню карт";
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 90.0</small><h2>Три шага на следующий бой</h2></div>
+        <span>${flag}</span></header>
+        <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
+        <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>
+        <p>Полнота замеров HP · ${percent}%. Точность распознавания зависит от записи.</p>
+        <div class="aiTakeaways">${nextThree(r)
+          .map(
+            (x, i) =>
+              `<button data-focus="${x.dest}"><small>0${i + 1} · ${r.esc(x.source)}</small><b>${r.esc(x.title)}</b><span>${r.esc(x.text)}</span><i aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 13 13 3M4 3h9v9"/></svg></i></button>`,
+          )
+          .join("")}</div>`;
+      };
+      view.onclick = (e) => {
+        const item = e.target.closest("[data-focus]");
+        if (!item) return;
+        const dest = $(item.dataset.focus);
+        if (!dest) return;
+        for (let n = dest; n; n = n.parentElement)
+          if (n.tagName === "DETAILS") n.open = true;
+        dest.scrollIntoView({ block: "center" });
+        if (dest.tagName === "BUTTON") dest.focus({ preventScroll: true });
+      };
+      const refresh = r.refreshReport;
+      r.refreshReport = () => {
+        refresh();
+        show();
+      };
+      show();
+    },
+  });
+  api.nextThree = nextThree;
   return api;
 })();

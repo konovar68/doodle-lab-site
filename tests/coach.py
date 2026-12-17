@@ -82,6 +82,11 @@ with sync_playwright() as pw:
     page.wait_for_selector("#aiResult strong")
     print(page.inner_text("#aiResult")[:140])
     assert "100% → 50%" in page.inner_text("#aiResult")
+    assert page.locator("#aiNextThree [data-focus]").count()==3
+    page.click("#aiNextThree [data-focus=Episodes]")
+    assert page.locator("#aiEpisodes").evaluate("el=>el.open")
+    assert page.locator("#aiSpecies select option").count()==19
+    assert page.is_disabled("#aiExchange [data-create]")
     assert page.evaluate("document.documentElement.scrollWidth <= 360")
     assert not errors, errors
 
