@@ -187,6 +187,18 @@ def check_field(page, base):
     page.click('#planRun')
     expect(page.locator('#planResult')).to_contain_text('нет доступных карт',timeout=30000)
     expect(page.locator('#planResult [data-branch]')).to_have_count(0)
+    page.goto(base+'#facts')
+    page.fill('#factQ','icicle volley')
+    page.check('#factRules')
+    expect(page.locator('#factList')).to_contain_text('Взять до Ледоруб')
+    page.uncheck('#factRules')
+    page.fill('#factQ','')
+    page.select_option('#factKind','Противники')
+    expect(page.locator('#fieldBody [role=status]')).to_contain_text('49 из')
+    page.select_option('#factKind','ХМ')
+    page.select_option('#factStatus','Видео боя')
+    expect(page.locator('#factList a[href^="#skill/"]').first).to_be_visible()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     # Next checks
     assert not errors,errors
     page.close()

@@ -1054,6 +1054,172 @@ const Field = (() => {
     q("[data-frame]").onclick = () => run(true);
     q("[data-cancel]").onclick = () => controller?.abort();
   }
+  function factIndex() {
+    const rows = [];
+    for (const t of atlasSkills) {
+      const group = t.source > 15 ? "ХМ" : "Обычные навыки",
+        path = "skill/" + t.source;
+      const names = (ids) =>
+        ids.map((id) => t.nodes.find((n) => n.id === id)?.ru).join(", ");
+      rows.push({
+        group,
+        name: t.ru,
+        en: t.en,
+        body: t.description || t.label || "Открыть схему навыка",
+        path,
+        refs: t.refs,
+        partial: !t.nodes,
+        status: "Навык",
+      });
+      for (const n of t.nodes || []) {
+        const rules = [];
+        if (n.incoming?.length)
+          rules.push("Линии на схеме от " + names(n.incoming));
+        if (n.excludes?.length) rules.push("Несовместимо с " + names(n.excludes));
+        if (n.blockedAfter?.length)
+          rules.push("Взять до " + names(n.blockedAfter));
+        const prior = t.nodes.filter((x) => x.blockedAfter?.includes(n.id));
+        if (prior.length)
+          rules.push(
+            "Закрывает дальнейший выбор · " + prior.map((x) => x.ru).join(", "),
+          );
+        rows.push({
+          group,
+          name: t.ru + " · " + n.ru,
+          en: t.en + " · " + n.en,
+          body: [n.level ? "Ур. " + n.level : "", n.detail || n.effect, ...rules]
+            .filter(Boolean)
+            .join(" · "),
+          status: evidence[n.status],
+          refs: n.refs,
+          partial:
+            n.needsCheck ||
+            ["stage", "name", "unknown", "scheme", "alias"].includes(n.status),
+          rules: !!(n.excludes?.length || n.blockedAfter?.length || prior.length),
+          path: path + "/" + n.id,
+        });
+      }
+    }
+    for (const t of battleCards())
+      rows.push({
+        group: "ХМ",
+        name: atlasSkills[t.skill - 1].ru + " · " + t.ru,
+        en: t.en,
+        status: evidence.video,
+        path: "skill/" + t.skill + "/v" + t.key.split("-")[1],
+        refs: t.seen.map(([clip]) => "solo" + clip),
+        body:
+          t.effect +
+          " · " +
+          t.seen
+            .map(
+              ([clip, time, used]) =>
+                "Solo " +
+                clip +
+                " · " +
+                time +
+                " с · " +
+                (used ? "взято" : "предложено"),
+            )
+            .join(" / "),
+      });
+    for (const [name, en, kind, body, , , url, date] of Sim.monsters)
+      rows.push({
+        name,
+        en,
+        group: "Противники",
+        body: kind + " · " + body + " · " + date,
+        status: evidence.community,
+        url: Sim.sourceUrl(url),
+        path: "bestiary",
+      });
+    for (const g of GemBook.items.filter(Boolean))
+      rows.push({
+        name: g.name,
+        en: g.group,
+        group: "Самоцветы",
+        body:
+          g.detail +
+          " · " +
+          g.values
+            .map(
+              (v, i) =>
+                Sim.ranks[i] + " " + (v == null ? "нет данных" : v + g.unit),
+            )
+            .join(" / "),
+        partial: g.values.includes(null),
+        url: g.source,
+        status: evidence.community,
+        path: "gems",
+      });
+    return rows;
+  }
+  register("facts", "Поиск по фактам", "Sources", (root, { esc }) => {
+    const rows = factIndex(),
+      options = (key) =>
+        [...new Set(rows.map((r) => r[key]))]
+          .map((x) => "<option>" + esc(x) + "</option>")
+          .join("");
+    root.innerHTML =
+      heading(
+        "Поиск по фактам",
+        "Сверка справочника · " +
+          catalog.reviewed +
+          ". Версия игры у источников может различаться. Стрелки на схеме сами по себе не доказывают обязательность всех условий.",
+      ) +
+      '<section class="sheet"><label>Название или эффект<input type="search" id="factQ" placeholder="Например, Ледоруб" maxlength="100"></label><label>Раздел<select id="factKind"><option value="">Все разделы</option>' +
+      options("group") +
+      '</select></label><label>Основание<select id="factStatus"><option value="">Все источники</option>' +
+      options("status") +
+      '</select></label><label><input id="factRules" type="checkbox"> Порядок и несовместимость</label><label><input id="factPartial" type="checkbox"> Есть пробелы в данных</label><p role="status"></p><div id="factList"></div><button id="factMore">Показать ещё</button></section>';
+    let max = 16;
+    function render() {
+      const query = normalize($("#factQ").value).split(" ").filter(Boolean);
+      const matches = rows.filter(
+        (r) =>
+          (!$("#factRules").checked || r.rules) &&
+          (!$("#factPartial").checked || r.partial) &&
+          (!$("#factKind").value || r.group === $("#factKind").value) &&
+          (!$("#factStatus").value || r.status === $("#factStatus").value) &&
+          query.every((w) =>
+            normalize([r.name, r.en, r.body].join(" ")).includes(w),
+          ),
+      );
+      note(root, "Найдено " + matches.length + " из " + rows.length);
+      $("#factList").innerHTML = matches
+        .slice(0, max)
+        .map(
+          (r) =>
+            '<article class="entry"><small>' +
+            esc(r.group + " · " + r.status) +
+            '</small><h3><a href="#' +
+            r.path +
+            '">' +
+            esc(r.name) +
+            "</a></h3><small>" +
+            esc(r.en || "") +
+            "</small><p>" +
+            esc(r.body) +
+            "</p>" +
+            references(...(r.refs || []).filter((k) => catalog.sources[k])) +
+            (r.url
+              ? '<a rel="noreferrer" href="' + esc(r.url) + '">Источник ↗</a>'
+              : "") +
+            "</article>",
+        )
+        .join("");
+      $("#factMore").hidden = matches.length <= max;
+    }
+    root.oninput = () => {
+      max = 16;
+      render();
+    };
+    $("#factMore").onclick = () => {
+      max += 16;
+      render();
+    };
+    render();
+  });
   function takeProfile(ctx) {
     return {
       hero: Lab.context().c,
