@@ -7,6 +7,9 @@ const Locale = (() => {
   }
   for (const [ru, en] of Sim.monsters) terms[ru] = en;
   Object.assign(terms, {
+    "Для поиска мобов нужна вертикальная запись боя.":"Enemy detection needs a portrait battle recording.",
+    "На этих кадрах поиск мобов не выполнялся.":"Enemy detection did not run on these frames.",
+    "Просмотреть кадры":"Browse frames",
     "Мобы по кадрам · бета":"Enemies by frame · beta",
     "Выберите вид. Число рядом с названием показывает количество кадров.":"Choose a species. The number beside its name counts matching frames.",
     "Совпадений нет. Если видны противники, добавьте личные примеры.":"No matches. If enemies are visible, add personal examples.",

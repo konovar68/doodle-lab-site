@@ -1713,14 +1713,18 @@ const AICoach = (() => {
         samples.filter((s) => s.objects?.some((o) => o.foe === foe)),
       ]);
       const available = samples.filter((s) => s.objects);
-      if (!available.length) return;
+      if (!samples.length) return;
+      const noScan =
+        r.height < 310
+          ? "Для поиска мобов нужна вертикальная запись боя."
+          : "На этих кадрах поиск мобов не выполнялся.";
       const visible = candidates.filter(([, frames]) => frames.length);
       $("Result").insertAdjacentHTML(
         "beforeend",
         `<section class="sheet" id="aiSightings"><h2>Мобы по кадрам · бета</h2>
-        <p>${visible.length ? "Выберите вид. Число рядом с названием показывает количество кадров." : "Совпадений нет. Если видны противники, добавьте личные примеры."}</p>
+        <p>${!available.length ? noScan : visible.length ? "Выберите вид. Число рядом с названием показывает количество кадров." : "Совпадений нет. Если видны противники, добавьте личные примеры."}</p>
         <div class="aiSpecies">${visible.map(([foe, frames]) => `<button data-foe="${foe}" aria-pressed="false"><span>${Sim.monsters[foe - 1][0]}</span><b>${frames.length}</b></button>`).join("")}</div>
-        <button id="aiInspect">Все виды на ближайшем кадре</button>
+        <button id="aiInspect">${available.length ? "Все виды на ближайшем кадре" : "Просмотреть кадры"}</button>
         <div id="aiBrowser" hidden>
           <div class="aiPaging"><button id="aiPrevHit" aria-label="Предыдущий кадр">←</button><strong id="aiPosition" aria-live="polite"></strong><button id="aiNextHit" aria-label="Следующий кадр">→</button></div>
           <p id="aiBoxInfo" role="status"></p>
@@ -1758,7 +1762,7 @@ const AICoach = (() => {
         index = target;
         const s = frames[index],
           token = ++request;
-        const objects = s.objects.filter((o) => !foe || o.foe === foe);
+        const objects = (s.objects || []).filter((o) => !foe || o.foe === foe);
         $("Browser").hidden = false;
         $("PrevHit").disabled = index === 0;
         $("NextHit").disabled = index === frames.length - 1;
@@ -1785,9 +1789,11 @@ const AICoach = (() => {
         ctx.lineWidth = 3;
         ctx.font = "bold 17px sans-serif";
         ctx.textAlign = "center";
-        info.textContent = objects.length
-          ? "Номера рамок совпадают с номерами под кадром."
-          : "На этом кадре совпадений нет.";
+        info.textContent = !s.objects
+          ? noScan
+          : objects.length
+            ? "Номера рамок совпадают с номерами под кадром."
+            : "На этом кадре совпадений нет.";
         objects.forEach((o, i) => {
           const x = o.x * 2 - o.side,
             y = o.y * 2 - o.side;
@@ -1826,7 +1832,7 @@ const AICoach = (() => {
         };
       $("Inspect").onclick = () => {
         foe = 0;
-        frames = available;
+        frames = available.length ? available : samples;
         showFrame(
           frames.reduce(
             (best, s, i) =>

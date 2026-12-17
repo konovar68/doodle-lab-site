@@ -117,6 +117,13 @@ with sync_playwright() as pw:
 
     page.click("#aiInspect")
     page.wait_for_selector("#aiOverlay:visible")
+    expect(page.locator("#aiBoxInfo")).to_contain_text("вертикальная запись")
+    expect(page.locator("#aiSources>div")).to_have_count(0)
+    # Landscape footage still permits frame review but has no enemy detections.
+    before=page.inner_text("#aiPosition")
+    page.click("#aiNextHit" if page.is_enabled("#aiNextHit") else "#aiPrevHit")
+    expect(page.locator("#aiPosition")).not_to_have_text(before)
+    page.wait_for_selector("#aiOverlay:visible")
 
     assert "Движение" in page.inner_text("#aiResult")
 
