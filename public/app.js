@@ -769,10 +769,11 @@ function downloads() {
       "Скачать Doodle Lab",
       "Веб-версия обновляется автоматически. Последние Android-сборки 110.0 доступны в архиве.",
     ) +
-    `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
+    `<div class="grid"><section class="sheet"><h2>Сайт · ${catalog.doodleLab.slice(0,-2)}</h2><p><a href="#offline">Установить на телефон и подготовить распознавание →</a></p>${file("guide.html", "Автономный справочник · HTML")}<details><summary>Предыдущие веб-версии</summary>
+ ${Array.from({length:8},(_,i)=>190-10*i).map(v=>`<a class="file" href="files/DoodleLab-${v}.0-guide.html" download>Выпуск ${v}.0 · HTML</a>`).join("")}</details></section><section class="sheet"><h2>Архив Android · 110.0</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
  <p><a href="https://github.com/konovar68/doodle-lab-site/releases/tag/apk-archive-60">Архив APK 3.1–60.0 · GitHub Releases ↗</a></p><p>На телефоне можно установить сайт из меню браузера. После первой загрузки и завершения кеширования лаборатория работает без интернета.</p></section>
- <section class="sheet"><h2>Схемы и описания</h2>${file("diagrams.pdf", "Все схемы · PDF")}${file("PNG.zip", `${allTrees.length + Object.keys(catalog.hardVideo).length} изображений · ZIP`)}${file("guide.html", "Офлайн-справочник · HTML")}</section>
+ <section class="sheet"><h2>Схемы и описания</h2>${file("diagrams.pdf", "Все схемы · PDF")}${file("PNG.zip", `${allTrees.length + Object.keys(catalog.hardVideo).length} изображений · ZIP`)}</section>
  <section class="sheet"><h2>Выпуски тренера</h2><p>Автономные справочники 82.0–110.0 без подключения к сети</p>
  ${Array.from({length:29},(_,i)=>`<a class="file" href="${document.documentElement.hasAttribute("data-offline")?"https://konovar68.github.io/doodle-lab-site/":""}files/DoodleLab-${82+i}.0-guide.html" download>Выпуск ${82+i}.0 · HTML</a>`).join("")}</section>
  <section class="sheet"><h2>Проверка файлов</h2><p>Сравните контрольную сумму скачанного файла со значением из списка.</p><a href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/SHA256SUMS">Суммы SHA-256 ↗</a></section></div>`;
@@ -842,6 +843,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>200.0 · Главная и работа без сети</h2><p>Главная объединяет пять разделов, быстрые действия и поиск по картам ХМ. В разделе «Без сети» можно заранее загрузить распознавание текста и модель анализа фрагментов, затем проверить наличие файлов.</p></section>
     <section class="sheet"><h2>190.0 · Турнир сборок</h2><p>Сравните до шести составов по 10–1000 боёв на участника. Доступны волны этапа, боссы и свои условия. Для каждой волны видны число дошедших, поражения и остаток стены.</p></section>
     <section class="sheet"><h2>180.0 · Сборки сообщества и копии</h2><p>Проверьте навыки другого игрока со своими вещами и сохраните сборку в избранное для доступа без сети. Перед добавлением копии с WebDAV сайт показывает различия двух профилей.</p></section>
     <section class="sheet"><h2>170.0 · Прогноз на 7, 30 и 90 дней</h2><p>Укажите число дней фарма в неделю и неприкосновенный запас. Сайт покажет покупки, дефицит и результат восьми боёв на каждом сроке. Песочница сравнит со сборкой на предельных уровнях без изменения профиля.</p></section>

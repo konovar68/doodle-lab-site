@@ -1,5 +1,13 @@
 # Doodle Lab
 [Разобрать видео в Doodle AI Coach](https://konovar68.github.io/doodle-lab-site/#aicoach) · [Модель и ограничения](training/README.md)
+## 200.0 · Главная и работа без сети
+
+Главная объединяет пять разделов, быстрые действия и поиск по картам ХМ. В разделе «Без сети» можно заранее загрузить распознавание текста и модель анализа фрагментов, затем проверить наличие файлов.
+
+[Сайт](https://konovar68.github.io/doodle-lab-site/#home) · [Импорт видео](https://konovar68.github.io/doodle-lab-site/#account/video) · [Источники](https://konovar68.github.io/doodle-lab-site/#facts) · [Тренажёр карт](https://konovar68.github.io/doodle-lab-site/#draft) · [Прогноз](https://konovar68.github.io/doodle-lab-site/#future) · [Турнир](https://konovar68.github.io/doodle-lab-site/#league) · [Офлайн](https://konovar68.github.io/doodle-lab-site/#offline)
+
+Линия 120–200 относится к сайту. Архив Android остаётся на 110.0. В автономном HTML нет движка OCR и загрузки из сети. Сервис-воркер на сайте обновляет кеш при публикации. После обновления проверьте дополнительные файлы ещё раз.
+
 ## 190.0 · Турнир сборок
 
 Сравните до шести составов по 10–1000 боёв на участника. Доступны волны этапа, боссы и свои условия. Для каждой волны видны число дошедших, поражения и остаток стены.

@@ -279,7 +279,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-190.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-200.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -620,7 +620,18 @@ def check(page, base):
     if not os.getenv('SITE_URL'):
         page.evaluate('navigator.serviceWorker.ready')
         page.wait_for_function('!!navigator.serviceWorker.controller')
+        page.goto(base+'#offline')
+        expect(page.locator('[data-ready=base]')).to_have_text('готово')
+        for pack in ['ocr','vision']:
+            page.click(f'[data-pack="{pack}"]')
+            expect(page.locator('[data-pack=check]')).to_be_enabled(timeout=30000)
+            expect(page.locator(f'[data-ready="{pack}"]')).to_have_text('готово')
         page.context.set_offline(True)
+        page.reload()
+        expect(page.locator('[data-ready=vision]')).to_have_text('готово')
+        page.goto(base+'#league')
+        page.click('#leaguePlay')
+        expect(page.locator('#leagueResult article')).to_have_count(2,timeout=20000)
         page.goto(base+'#lab')
         page.reload()
         expect(page.locator('#timeline')).to_be_visible()

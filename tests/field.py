@@ -237,6 +237,15 @@ def check_field(page, base):
     page.click('#leagueStop')
     expect(page.locator('#leagueResult article')).to_have_count(0)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.goto(base+'#home')
+    page.click('[data-section="2"]')
+    expect(page.locator('#launchpad section')).to_have_count(1)
+    expect(page.locator('#launchpad a[href="#facts"]')).to_be_visible()
+    page.fill('#global','Gravity Tornado')
+    expect(page.locator('#launchpad a[href="#skill/24/v6"]')).to_be_visible()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.goto(base+'#offline')
+    expect(page.locator('#fieldBody')).to_contain_text('Работа без интернета')
     # Next checks
     assert not errors,errors
     page.close()

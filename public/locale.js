@@ -8,6 +8,17 @@ const Locale = (() => {
   for (const t of catalog.hardExtras) terms[t.ru] = t.en;
   for (const [ru, en] of Sim.monsters) terms[ru] = en;
   Object.assign(terms, {
+    "Турнир сборок":"Build tournament", "Сравнить сроки":"Compare timeframes",
+    "Сохранённые цели":"Saved goals", "Прогноз без покупок":"Free progression forecast",
+    "Как добраться до карты":"How to unlock a card", "Оценить шанс":"Estimate odds",
+    "Свой соперник":"Custom opponent", "Начать турнир":"Start tournament",
+    "Работа без интернета":"Offline access", "Импорт профиля":"Profile import",
+    "Считать профиль из видео":"Read profile from video", "Разобрать видео":"Analyze video",
+    "Текущий кадр":"Current frame", "Избранные сборки":"Saved builds",
+    "Поиск по фактам":"Find evidence", "Источник":"Source", "Все разделы":"All sections",
+    "Порядок и несовместимость":"Order and incompatibility", "Турнир":"Tournament",
+    "Все источники":"All sources", "Показать ещё":"Show more",
+    "Есть пробелы в данных":"Incomplete evidence", "Остановить":"Stop",
     "Есть снимок в источнике":"Screenshot available",
     "Снимок в игре":"In-game screenshot",
     "Снимок в бестиарий":"Save frame to bestiary",

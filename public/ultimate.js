@@ -911,32 +911,32 @@ const Ultimate = (() => {
     [
       "К бою",
       "Battle",
-      "aicoach Doodle AI Coach · Видео боя|map Карта прохождения|odds Шанс победы|film Разбор видео|campaign Этапы|coach Выбор карты|lab Бой|arena Волны|physics Механика и видео|solver Стратегия|heat Разбор|mission Прохождение|walls Стена|analysis Сравнение|stages Подбор|calibrate Сверка|validation Серии боёв",
-      "Doodle AI Coach · Battle video|Progress map|Win estimate|Video analysis|Stages|Card coach|Battle|Waves|Mechanics and video|Strategy|Heatmap|Stage guide|Barrier|Compare|Build finder|Calibration|Validation",
+      "league Турнир сборок|draft Тренажёр карт|guide100 План прохождения|aicoach Doodle AI Coach · Видео боя|map Карта прохождения|odds Шанс победы|film Разбор видео|campaign Этапы|coach Выбор карты|lab Бой|arena Волны|physics Механика и видео|solver Стратегия|heat Разбор|mission Прохождение|walls Стена|analysis Сравнение|stages Подбор|calibrate Сверка|validation Серии боёв",
+      "Build tournament|Card training|Stage strategy|Doodle AI Coach · Battle video|Progress map|Win estimate|Video analysis|Stages|Card coach|Battle|Waves|Mechanics and video|Strategy|Heatmap|Stage guide|Barrier|Compare|Build finder|Calibration|Validation",
     ],
     [
       "Справочник",
       "Guide",
-      "synergy Карта синергий|intel Проверка данных|atlas Навыки|hard ХМ|audit Проверка карт|buildpath Конструктор|en EN · Skills|bestiary Бестиарий|matrix Сопротивления|enemies Противники",
-      "Synergies|Evidence|Skills|Hard mode|Audit|Card paths|EN · Skills|Bestiary|Resistances|Enemies",
+      "facts Поиск по фактам|evidence Карты ХМ в бою|synergy Карта синергий|intel Проверка данных|atlas Навыки|hard ХМ|audit Проверка карт|buildpath Конструктор|en EN · Skills|bestiary Бестиарий|matrix Сопротивления|enemies Противники",
+      "Source finder|Hard Mode picks|Synergies|Evidence|Skills|Hard mode|Audit|Card paths|EN · Skills|Bestiary|Resistances|Enemies",
     ],
     [
       "Мой маг",
       "My wizard",
-      "mirror Снимок мага|profiles Профили|vault Копии|hero Герой|scan Импорт|gems Самоцветы|jeweltable Таблица камней|impact Вклад камней|inventory Инвентарь|jewels Подбор камней|sockets Ячейки|school Школа|pupils Ученики",
-      "Wizard snapshot|Profiles|Backups|Hero|Import|Gems|Gem table|Gem impact|Inventory|Gem finder|Sockets|School|Pupils",
+      "account Профиль из видео и снимков|runebag Мешок рун|mirror Снимок мага|profiles Профили|vault Копии|hero Герой|scan Импорт|gems Самоцветы|jeweltable Таблица камней|impact Вклад камней|inventory Инвентарь|jewels Подбор камней|sockets Ячейки|school Школа|pupils Ученики",
+      "Profile from video or screenshots|Rune bag|Wizard snapshot|Profiles|Backups|Hero|Import|Gems|Gem table|Gem impact|Inventory|Gem finder|Sockets|School|Pupils",
     ],
     [
       "Ресурсы",
       "Resources",
-      "returns Окупаемость|events События и коды|upgrade Прокачка|equipment Вещи|growth Рунные камни|advisor Бюджет|economy Календарь",
-      "Upgrade value|Events and codes|Upgrades|Gear|Runestones|Budget|Calendar",
+      "future Прогноз на 7, 30 и 90 дней|returns Окупаемость|events События и коды|upgrade Прокачка|equipment Вещи|growth Рунные камни|advisor Бюджет|economy Календарь",
+      "7, 30 and 90 day forecast|Upgrade value|Events and codes|Upgrades|Gear|Runestones|Budget|Calendar",
     ],
     [
       "Совместная работа",
       "Community",
-      "archive Архив и авторы|community Сообщество|workshop Мастерская|library Билды|updates Источники|download Файлы",
-      "Archive and authors|Community|Workshop|Builds|Sources|Files",
+      "favorites Избранные сборки|offline Работа без сети|archive Архив и авторы|community Сообщество|workshop Мастерская|library Билды|updates Источники|download Файлы",
+      "Saved builds|Offline mode|Archive and authors|Community|Workshop|Builds|Sources|Files",
     ],
   ];
   pages.home = [
@@ -957,6 +957,8 @@ const Ultimate = (() => {
       const links = groups.flatMap(([, items]) => items);
       const entries = [
         ...links,
+        ...catalog.hardExtras.map(t => ["skill/"+t.source,t.ru,t.en,t.alias||""]),
+        ...battleCards().map(item => ["skill/"+item.skill+"/v"+item.key.split("-")[1],item.ru,item.en,item.effect]),
         ...Sim.trees.flatMap((t) => [
           [en ? "en/" + t.source : "skill/" + t.source, t.ru, t.en],
           ...t.nodes.map((n) => [
@@ -981,17 +983,16 @@ const Ultimate = (() => {
           )
           .join("");
       const stats = Sim.bonuses(c);
-      root.innerHTML = `<section class="startPanel"><div><div class="topline">DOODLE LAB <a translate="no" data-language="${en ? 0 : 1}" href="#home/${en ? 0 : 1}">${word("English", "Русский")}</a></div>
+      root.innerHTML = `<section class="startPanel"><div><div class="topline">DOODLE LAB · ${catalog.doodleLab.slice(0,-2)} <a translate="no" data-language="${en ? 0 : 1}" href="#home/${en ? 0 : 1}">${word("English", "Русский")}</a></div>
     <h1>${word("Этап", "Stage")} ${c.stage} · ${c.hm ? word("ХМ", "Hard") : word("Обычный", "Normal")}</h1>
     <p>${word("Атака", "Attack")} ${stats.attack} · ${word("Стена", "Wall")} ${stats.hp} HP · ${word("Волны", "Waves")} ${c.waves}</p>
     <div class="spellsHome">${c.skills.map((i) => `<a href="#${en ? "en" : "skill"}/${i}" aria-label="${word(tree(i).ru, tree(i).en)}">${drawing(i)}<b>${c.levels[i] ?? c.level}</b></a>`).join("")}</div>
     <div class="tokens"><a class="btn" href="#lab">${word("Начать бой", "Battle")} →</a><a href="#profiles">${word("Мой профиль", "My profile")}</a></div></div><img src="assets/mage.svg" alt=""></section>
-    ${Field.nav(en)}
     <div class="quickLaunch">${[
       ["aicoach", "video", "Разобрать видео", "Analyze video"],
-      ["mirror", "gems", "Снимок мага", "Wizard snapshot"],
-      ["odds", "calc", "Шанс победы", "Win estimate"],
-      ["map", "atlas", "Карта этапов", "Stage map"],
+      ["account/video", "gems", "Импорт мага", "Import wizard"],
+      ["future", "calc", "План развития", "Forecast"],
+      ["league", "lab", "Турнир", "Tournament"],
     ]
       .map(
         ([path, i, ru, en]) =>
@@ -1000,11 +1001,27 @@ const Ultimate = (() => {
       .join("")}</div>
     <label class="findAll">${icon("search")}<input type="search" id="global" placeholder="${word("Поиск по справочнику", "Skill, card, gem or tool")}" aria-label="${word("Поиск по сайту", "Search")}"></label>
     ${en ? "<p>English uses a local dictionary with machine translations. Check the original sources for disputed mechanics.</p>" : ""}
-    <div class="launchGrid" id="launchpad"></div>`;
+    <div class="homeFilters" id="homeFilters" role="group" aria-label="${word("Раздел","Section")}">
+    ${[word("Все","All"), ...groups.map(x=>x[0])].map((name,i)=>`<button data-section="${i}" aria-pressed="${!i}">${name}</button>`).join("")}</div>
+    <div class="launchGrid" id="launchpad"></div>
+    <div class="tokens"><a href="#offline">${word("Установить и подготовить к работе без сети","Set up offline access")} →</a></div>`;
       const field = root.querySelector("#global"),
         grid = root.querySelector("#launchpad");
+      const filters = root.querySelector("#homeFilters");
+      let section = 0;
+      filters.onclick = e => {
+        const b = e.target.closest("[data-section]");
+        if (!b) return;
+        section = +b.dataset.section;
+        field.value = "";
+        field.oninput();
+      };
       (field.oninput = () => {
         const keys = text(field.value.trim()).split(/\s+/);
+        if (keys[0]) section = 0;
+        for (const b of filters.children)
+          b.setAttribute("aria-pressed", +b.dataset.section===section);
+        grid.classList.toggle("singleGroup",!!section || !!keys[0]);
         const hits = entries.filter(([, ...s]) =>
           keys.every((k) => text(s.join(" ")).includes(k)),
         );
@@ -1012,7 +1029,7 @@ const Ultimate = (() => {
           ? `<section><h2>${word("Найдено", "Results")} · ${hits.length}</h2>${tiles(hits)}</section>`
           : groups
               .map(
-                ([name, items], i) =>
+                ([name, items], i) => section && section !== i+1 ? "" :
                   `<section><h2>${icon(["lab", "atlas", "gems", "calc", "bookmark"][i])}${name}</h2>${tiles(items)}</section>`,
               )
               .join("");
