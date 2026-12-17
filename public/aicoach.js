@@ -2243,7 +2243,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 88.0 · " + title,
+      "Doodle AI Coach 89.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2381,7 +2381,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 88.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 89.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2397,7 +2397,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-88.0.txt",
+            "Doodle-Coach-89.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -8601,5 +8601,200 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { personalizedPool, accountFit });
+
+  function encodeClip(row) {
+    if (!validExamples([row]).length || row.community || !features(row.pixels))
+      return "";
+    const { foe, side, pixels } = row,
+      rank = foe && [1, 2, 3].includes(row.rank) ? row.rank : 0;
+    return (
+      "DL89." +
+      [foe, rank, side, btoa(String.fromCharCode(...pixels))].join(".")
+    );
+  }
+  function decodeClip(raw) {
+    const m =
+      /^DL89\.(\d{1,2})\.([0-3])\.(\d{1,2})\.([A-Za-z0-9+/]{192})$/.exec(
+        raw.trim(),
+      );
+    if (!m) return;
+    const row = {
+      foe: +m[1],
+      rank: +m[2],
+      side: +m[3],
+      pixels: Array.from(atob(m[4]), (x) => x.charCodeAt(0)),
+    };
+    return encodeClip(row) === m[0] ? { ...row, community: true } : null;
+  }
+  function publicClips(posts) {
+    return (Array.isArray(posts) ? posts : []).slice(0, 100).flatMap((x) => {
+      if (
+        x?.pull_request ||
+        typeof x?.body !== "string" ||
+        !x.title?.startsWith("[DL89]") ||
+        !Array.isArray(x.labels) ||
+        !x.labels.some((l) => l?.name === "dl-vision")
+      )
+        return [];
+      const row = decodeClip(x.body);
+      return row ? [row] : [];
+    });
+  }
+  function clipTiles(node, items) {
+    node.replaceChildren();
+    for (const row of items) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 12;
+      const ctx = canvas.getContext("2d");
+      for (const [i, p] of row.pixels.entries()) {
+        ctx.fillStyle = `rgb(${p},${p},${p})`;
+        ctx.fillRect(i % 12, Math.floor(i / 12), 1, 1);
+      }
+      const tile = document.createElement("div");
+      tile.textContent =
+        (Sim.monsters[row.foe - 1]?.[0] || "Фон") +
+        " · " +
+        rankNames[row.rank || 0];
+      tile.prepend(canvas);
+      node.append(tile);
+    }
+  }
+  stages.push({
+    setup(env) {
+      const { $ } = env,
+        panel = document.createElement("details");
+      panel.id = "aiExchange";
+      $("Editor").append(panel);
+      panel.innerHTML = `<summary>Обмен примерами · добровольно</summary>
+        <p>Один образец содержит метку, ранг, размер и миниатюру 12 × 12. Её можно восстановить по коду. Не выбирайте личные данные. На GitHub будут видны код и имя автора.</p>
+        <label>Мой пример<select data-mine></select></label>
+        <div data-preview></div><label><input type="checkbox" data-consent> Разрешаю подготовить этот пример для открытой публикации</label>
+        <button data-create disabled>Показать код</button><div data-code></div>
+        <h3>Добавить в личную модель</h3>
+        <label>Код другого игрока<textarea translate="no" maxlength="256"></textarea></label>
+        <button data-read>Проверить код</button>
+        ${offline() ? "" : "<button data-fetch>Загрузить проверенные из GitHub</button>"}
+        <p>Примеры с отметкой dl-vision или по коду. Проверьте изображения и подписи. Обучение начнётся при следующем разборе.</p>
+        <div data-import></div><button data-save disabled>Добавить на устройство</button>
+        <button data-remove>Удалить импортированные</button><p role="status"></p>`;
+      const q = (s) => panel.querySelector(s),
+        mine = q("select"),
+        consent = q("[data-consent]"),
+        create = q("[data-create]"),
+        status = q("[role]"),
+        save = q("[data-save]");
+      let pending = [],
+        revision = 0;
+      const clear = () => {
+        pending = [];
+        save.disabled = true;
+        q("[data-import]").replaceChildren();
+        revision++;
+      };
+      const show = () => {
+        q("[data-code]").replaceChildren();
+        create.disabled = true;
+        consent.checked = false;
+        const row = env.examples[mine.value];
+        clipTiles(q("[data-preview]"), row ? [row] : []);
+        consent.disabled = !row;
+      };
+      const prev = env.coverage;
+      env.coverage = () => {
+        prev();
+        clear();
+        mine.replaceChildren(new Option("Выберите образец", ""));
+        env.examples.forEach((e, i) => {
+          if (!e.community)
+            mine.add(
+              new Option(
+                i + 1 + " · " + (Sim.monsters[e.foe - 1]?.[0] || "Фон"),
+                i,
+              ),
+            );
+        });
+        q("[data-remove]").disabled = !env.examples.some((e) => e.community);
+        show();
+      };
+      env.coverage();
+      mine.onchange = show;
+      consent.onchange = () => {
+        create.disabled = !consent.checked;
+        q("[data-code]").replaceChildren();
+      };
+      create.onclick = () => {
+        if (!consent.checked) return;
+        const code = encodeClip(env.examples[mine.value]);
+        if (!code) return;
+        const dest = q("[data-code]");
+        dest.replaceChildren();
+        transfer(dest, "Код примера", code, "example.txt");
+        if (!offline()) {
+          const a = document.createElement("a");
+          a.href =
+            "https://github.com/konovar68/doodle-lab-site/issues/new?title=" +
+            encodeURIComponent("[DL89] Пример") +
+            "&body=" +
+            encodeURIComponent(code);
+          a.target = "_blank";
+          a.rel = "noreferrer";
+          a.textContent = "Открыть черновик на GitHub";
+          dest.append(a);
+        }
+      };
+      const preview = (rows) => {
+        clear();
+        pending = mergeExamples(
+          env.examples,
+          rows.filter(Boolean).slice(0, 60),
+        );
+        clipTiles(q("[data-import]"), pending);
+        save.disabled = !pending.length;
+        status.textContent = pending.length
+          ? "К добавлению · " + pending.length
+          : "Нет новых подходящих примеров или база заполнена.";
+      };
+      q("textarea[translate=no]").oninput = clear;
+      q("[data-read]").onclick = () =>
+        preview([decodeClip(q("label textarea").value)]);
+      if (q("[data-fetch]"))
+        q("[data-fetch]").onclick = async () => {
+          clear();
+          const token = revision;
+          status.textContent = "Загружаю примеры…";
+          try {
+            const res = await fetch(
+              "https://api.github.com/repos/konovar68/doodle-lab-site/issues?labels=dl-vision&state=all&per_page=100",
+              {
+                credentials: "omit",
+                referrerPolicy: "no-referrer",
+                signal: AbortSignal.timeout(15000),
+              },
+            );
+            if (!res.ok) throw Error();
+            const rows = publicClips(await res.json());
+            if (token === revision) preview(rows);
+          } catch {
+            if (token === revision)
+              status.textContent =
+                "GitHub недоступен. Можно вставить код вручную.";
+          }
+        };
+      save.onclick = () => {
+        const added = mergeExamples(env.examples, pending);
+        env.examples.push(...added);
+        env.saveExamples();
+        status.textContent = "Добавлено · " + added.length;
+      };
+      q("[data-remove]").onclick = () => {
+        for (let i = env.examples.length - 1; i >= 0; i--)
+          if (env.examples[i].community) env.examples.splice(i, 1);
+        env.saveExamples();
+        status.textContent = "Импортированные образцы удалены.";
+      };
+    },
+  });
+  Object.assign(api, { encodeClip, decodeClip, publicClips });
+
   return api;
 })();

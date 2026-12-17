@@ -961,3 +961,33 @@ assert.deepEqual(
   );
   assert.equal(A.personalizedPool(c, null, []).sets.length, 0);
 }
+
+{
+  const row = {
+    foe: 12,
+    rank: 3,
+    side: 24,
+    pixels: Array.from({ length: 144 }, (_, i) => i),
+    name: "SECRET",
+  };
+  const code = A.encodeClip(row);
+  assert(!code.includes("SECRET"));
+  const data = A.decodeClip(code);
+  assert.deepEqual(data.pixels, row.pixels);
+  assert(!A.encodeClip(data));
+  assert(!A.decodeClip(code + "."));
+  assert(!A.decodeClip(code.replace(".12.", ".99.")));
+  const post = {
+    title: "[DL89] test",
+    body: code,
+    labels: [{ name: "dl-vision" }],
+  };
+  assert.equal(
+    A.publicClips([
+      post,
+      { ...post, pull_request: {} },
+      { ...post, labels: [] },
+    ]).length,
+    1,
+  );
+}

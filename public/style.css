@@ -2352,3 +2352,8 @@ body:has(.startPanel) .quickbar{display:none}
 #aiEpisodes summary,#aiSpecies summary,#aiNames summary{color:var(--purple);font-weight:750;padding:12px 0}
 #aiEpisodes article b{display:block;margin-top:8px}
 #aiSpecies select,#aiTrackReview button{max-width:100%}
+
+#aiExchange canvas{margin:0 10px 0 0;width:64px;height:64px;image-rendering:pixelated;border-radius:8px;display:inline-block;vertical-align:middle}
+#aiExchange [data-import]{max-height:250px;overflow:auto}
+#aiExchange select,#aiExchange textarea{width:100%;max-width:100%}
+#aiExchange summary{font-weight:750;color:var(--purple);padding:12px 0}
