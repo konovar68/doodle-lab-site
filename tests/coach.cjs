@@ -616,12 +616,47 @@ assert.equal(A.matchup(6, 15), "Слабость");
   )();
   assert.deepEqual(model.ids, [0, 2, 3, 10, 12]);
   assert.equal(model.layers[1][1].length, model.ids.length);
+  assert.deepEqual(
+    model.anchors.map((a) => a.foe),
+    model.ids.slice(1),
+  );
+  const field = new Uint8Array(240 * 400).fill(210);
+  function paint(foe, x, y, contrast) {
+    const { weights, dy } = model.anchors.find((a) => a.foe === foe);
+    assert.equal(weights.length, 256);
+    assert(Math.abs(Math.hypot(...weights) - 1) < 1e-4);
+    for (let i = 0; i < 256; i++)
+      field[(y + dy - 8 + (i >> 4)) * 240 + x - 8 + (i % 16)] = Math.max(
+        0,
+        Math.min(255, Math.round(185 + contrast * weights[i])),
+      );
+  }
+  paint(12, 10, 102, 455);
+  paint(12, 28, 102, 360);
+  paint(3, 120, 190, 420);
+  paint(10, 180, 118, 500);
+  paint(2, 200, 224, 370);
+  paint(10, 55, 30, 330); // HUD area
+  paint(2, 135, 333, 400); // below battlefield
+  for (const crowd of [false, true]) {
+    const boxes = A.detect(field, 400, [], crowd).filter((p) => p.anchor);
+    assert.deepEqual(
+      boxes.map((p) => [p.foe, p.x, p.y]).sort((a, b) => a[1] - b[1]),
+      [
+        [12, 10, 102],
+        [12, 28, 102],
+        [3, 120, 190],
+        [10, 180, 118],
+        [2, 200, 224],
+      ],
+    );
+  }
   const { train, test } = JSON.parse(fs.readFileSync("training/boxes.json"));
   const ids = (set) => Object.keys(set).map((k) => k.split("-")[0]);
   const splits = [
     train,
     test,
-    ...["unseen", "crowd"].map((name) =>
+    ...["unseen", "crowd", "fresh"].map((name) =>
       JSON.parse(fs.readFileSync("training/" + name + ".json")),
     ),
   ];

@@ -1531,6 +1531,86 @@ const AICoach = (() => {
       ? { foe: CoachModel.ids[winner], x, y, side, score }
       : null;
   }
+  // Match a visible part of a mob even when adjacent enemies obscure the outline.
+  // Contrast-normalized 16x16 correlation. Reject weak candidates with a cheap
+  // 8x8 projection before computing all 256 terms at the original resolution.
+  function anchorSearch(gray, h, hits) {
+    const filters = CoachModel.anchors;
+    if (!filters?.length) return;
+    const offsets = [],
+      weights = [];
+    for (let y = 0; y < 16; y += 2)
+      for (let x = 0; x < 16; x += 2) offsets.push(y * 240 + x);
+    for (const f of filters) {
+      const row = [];
+      for (let y = 0; y < 16; y += 2)
+        for (let x = 0; x < 16; x += 2) {
+          const i = y * 16 + x,
+            w = f.weights;
+          row.push((w[i] + w[i + 1] + w[i + 16] + w[i + 17]) / 2);
+        }
+      weights.push(Float32Array.from(row));
+    }
+    const large = hits.filter((o) => o.foe === 3);
+    const limits = { 2: 0.72, 3: 0.56, 10: 0.62, 12: 0.69 };
+
+    const coarse = new Float32Array(64);
+    for (let y = Math.ceil(h * 0.14); y < h * 0.765; y++) {
+      for (let x = 8; x <= 232; x++) {
+        const start = (y - 8) * 240 + x - 8;
+        let sum = 0,
+          sq = 0;
+        for (let i = 0; i < 64; i++) {
+          const a = start + offsets[i];
+          const v = (gray[a] + gray[a + 1] + gray[a + 240] + gray[a + 241]) / 4;
+          coarse[i] = v;
+          sum += v;
+          sq += v * v;
+        }
+        const mean = sum / 64,
+          energy = sq - sum * mean;
+        if (mean < 110 || energy < 64 * 100) continue;
+        const rough = 0.36 * Math.sqrt(energy);
+        for (let k = 0; k < filters.length; k++) {
+          let dot = 0;
+          const row = weights[k];
+          for (let i = 0; i < 64; i++) dot += row[i] * (coarse[i] - mean);
+          if (dot < rough) continue;
+          const { weights: w, foe, dy } = filters[k];
+          let full = 0,
+            norm = 0;
+          for (let r = 0; r < 16; r++)
+            for (let c = 0; c < 16; c++) {
+              const v = gray[start + r * 240 + c] - mean;
+              full += w[r * 16 + c] * v;
+              norm += v * v;
+            }
+          const corr = full / Math.sqrt(norm);
+          const cutoff = limits[foe];
+          if (foe === 3 && corr >= 0.44) {
+            for (const p of large)
+              if (Math.abs(p.x - x) <= 10 && Math.abs(p.y - y) <= 10)
+                p.supported = true;
+          }
+          if (corr >= cutoff)
+            hits.push({
+              foe,
+              x,
+              y: y - dy,
+              side: foe === 3 ? 36 : 24,
+              score: corr,
+              anchor: true,
+            });
+        }
+      }
+    }
+    // A wide window frequently mistakes overlapping smaller mobs or spell
+    // effects for a golem. Require independent evidence in its central area.
+    for (let i = hits.length - 1; i >= 0; i--) {
+      const p = hits[i];
+      if (p.foe === 3 && !p.anchor && !p.supported) hits.splice(i, 1);
+    }
+  }
   function detect(gray, h, net = [], crowd = false) {
     if (h < 310) return [];
     const vec = new Float32Array(144),
@@ -1543,19 +1623,28 @@ const AICoach = (() => {
           const p = classify(gray, x, y, side, vec, hidden);
           if (p && (!crowd || p.score >= 0.985)) hits.push(p);
         }
+    anchorSearch(gray, h, hits);
     if (net.length) personalWindows(gray, h, net, hits);
     const found = [];
-    for (const obj of hits.sort((a, b) => b.score - a.score)) {
+    const priority = (p) => (p.local && p.score >= 0.9 ? 2 : p.anchor ? 1 : 0);
+    for (const obj of hits.sort(
+      (a, b) => priority(b) - priority(a) || b.score - a.score,
+    )) {
       if (
         found.some(
           (b) =>
             Math.hypot(obj.x - b.x, obj.y - b.y) <
-            obj.side * (crowd ? 0.59 : 0.72),
+            (obj.anchor && b.anchor
+              ? obj.foe === 3 && b.foe === 3
+                ? 17
+                : 12
+              : Math.min(b.side, obj.side) * (crowd ? 0.56 : 0.69)),
         )
       )
         continue;
       if (
         !obj.local &&
+        !obj.anchor &&
         !hits.some(
           (b) =>
             (b.x !== obj.x || b.y !== obj.y) &&
@@ -1623,11 +1712,28 @@ const AICoach = (() => {
         foe,
         samples.filter((s) => s.objects?.some((o) => o.foe === foe)),
       ]);
+      const available = samples.filter((s) => s.objects);
+      if (!available.length) return;
+      const visible = candidates.filter(([, frames]) => frames.length);
       $("Result").insertAdjacentHTML(
         "beforeend",
-        `<section class="sheet"><h2>До проверки · бета</h2><p>Базовая модель ищет четыре силуэта. Для остальных нужны ваши примеры. Личных примеров с учётом отражений · ${r.net.length}. ${r.crowd ? "Поиск в шести размерах. " : ""}Показаны исходные совпадения по кадрам до ручных правок. Проверьте рамки перед выводами. На трёх проверочных кадрах верно распознано 7 из 18 отмеченных целей. Две определены неверно, девять пропущены. Вид летучей мыши предварительный.</p>${candidates.map(([foe, frames]) => `<button data-seek="${frames[0]?.at || 0}" ${frames.length ? "" : "disabled"}>${Sim.monsters[foe - 1][0]} · ${frames.length}</button>`).join("")}${[
-          2, 3,
-        ]
+        `<section class="sheet" id="aiSightings"><h2>Мобы по кадрам · бета</h2>
+        <p>${visible.length ? "Выберите вид. Число рядом с названием показывает количество кадров." : "Совпадений нет. Если видны противники, добавьте личные примеры."}</p>
+        <div class="aiSpecies">${visible.map(([foe, frames]) => `<button data-foe="${foe}" aria-pressed="false"><span>${Sim.monsters[foe - 1][0]}</span><b>${frames.length}</b></button>`).join("")}</div>
+        <button id="aiInspect">Все виды на ближайшем кадре</button>
+        <div id="aiBrowser" hidden>
+          <div class="aiPaging"><button id="aiPrevHit" aria-label="Предыдущий кадр">←</button><strong id="aiPosition" aria-live="polite"></strong><button id="aiNextHit" aria-label="Следующий кадр">→</button></div>
+          <p id="aiBoxInfo" role="status"></p>
+          <canvas id="aiOverlay" style="max-height:none"></canvas>
+          <div id="aiSources"></div>
+        </div>
+        <details><summary>Как читать рамки</summary>
+          <p>Это исходные совпадения до ваших правок. Пунктир означает совпадение по части силуэта. Сплошная рамка показывает результат поиска по целому силуэту или по вашим образцам.</p>
+          <p>Базовая модель ищет четыре вида. Остальные требуют личных примеров. Проверяйте совпадения в разделе «Проверка мобов».</p>
+          <p><span>Примеров с отражениями</span> · ${r.net.length}</p>
+          <p>На пяти тестовых кадрах обычный поиск нашёл 13 из 20 отмеченных скелетов. Ещё восемь рамок вне разметки. Режим плотных волн нашёл 12 из 20, ещё девять рамок вне разметки.</p>
+        </details>
+        ${[2, 3]
           .map((rank) => {
             const at = samples.find((s) =>
               s.objects?.some((o) => o.rank === rank),
@@ -1636,21 +1742,40 @@ const AICoach = (() => {
               ? ""
               : `<p><button data-seek="${at}">${rankNames[rank]}? · ${stamp(at)}</button> Сходство с вашими примерами. Проверьте кадр.</p>`;
           })
-          .join(
-            "",
-          )}<button id="aiInspect">Показать рамки на ближайшем кадре</button><canvas id="aiOverlay" style="display:none;max-height:none"></canvas></section>`,
+          .join("")}</section>`,
       );
-      $("Inspect").onclick = async () => {
-        const s = samples.reduce((a, b) =>
-          Math.abs(a.at - r.v.currentTime) < Math.abs(b.at - r.v.currentTime)
-            ? a
-            : b,
-        );
-        const box = $("Overlay");
+      const box = $("Overlay"),
+        position = $("Position"),
+        info = $("BoxInfo"),
+        sources = $("Sources");
+      const buttons = [...$("Sightings").querySelectorAll("[data-foe]")];
+      let frames,
+        foe,
+        index,
+        request = 0;
+      const showFrame = async (target) => {
+        if (!frames?.[target]) return;
+        index = target;
+        const s = frames[index],
+          token = ++request;
+        const objects = s.objects.filter((o) => !foe || o.foe === foe);
+        $("Browser").hidden = false;
+        $("PrevHit").disabled = index === 0;
+        $("NextHit").disabled = index === frames.length - 1;
+        position.textContent = `${index + 1} / ${frames.length} · ${stamp(s.at)}`;
+        for (const b of buttons)
+          b.setAttribute("aria-pressed", String(+b.dataset.foe === foe));
+        sources.replaceChildren();
+        box.style.display = "none";
+        info.textContent = "Загрузка кадра…";
         r.v.pause();
         try {
           await seek(r.v, s.at, r.signal);
+          if (token !== request || !box.isConnected) return;
+          if (Math.abs(r.v.currentTime - s.at) > 0.08) throw Error("seek");
         } catch {
+          if (token === request)
+            info.textContent = "Кадр недоступен. Повторите выбор.";
           return;
         }
         box.width = 480;
@@ -1658,19 +1783,63 @@ const AICoach = (() => {
         const ctx = box.getContext("2d");
         ctx.drawImage(r.v, 0, 0, 480, box.height);
         ctx.lineWidth = 3;
-        ctx.font = "bold 14px sans-serif";
-        for (const o of s.objects || []) {
+        ctx.font = "bold 17px sans-serif";
+        ctx.textAlign = "center";
+        info.textContent = objects.length
+          ? "Номера рамок совпадают с номерами под кадром."
+          : "На этом кадре совпадений нет.";
+        objects.forEach((o, i) => {
           const x = o.x * 2 - o.side,
             y = o.y * 2 - o.side;
-          ctx.strokeStyle = "#8625f1";
+          const color = o.anchor ? "#08645c" : "#5732b1";
+          ctx.setLineDash(o.anchor ? [7, 3] : []);
+          ctx.strokeStyle = color;
           ctx.strokeRect(x, y, o.side * 2, o.side * 2);
-          ctx.fillStyle = "#312048";
-          ctx.fillRect(x, y - 18, 124, 18);
+          const left = Math.max(0, Math.min(450, x));
+          ctx.fillStyle = color;
+          ctx.fillRect(left, y - 22, 30, 22);
           ctx.fillStyle = "white";
-          ctx.fillText(Sim.monsters[o.foe - 1][0], x + 1, y - 4, 120);
-        }
+          ctx.fillText(String(i + 1), left + 15, y - 5);
+          const row = document.createElement("div");
+          const tag = document.createElement("b");
+          tag.textContent = i + 1;
+          tag.style.backgroundColor = color;
+          const species = document.createElement("span");
+          species.textContent = Sim.monsters[o.foe - 1][0];
+          const method = document.createElement("small");
+          method.textContent = o.anchor
+            ? "Часть силуэта"
+            : o.local || o.transfer
+              ? "Личный пример"
+              : "Силуэт";
+          row.append(tag, species, method);
+          sources.append(row);
+        });
+        box.setAttribute("aria-label", position.textContent);
         box.style.display = "block";
       };
+      for (const b of buttons)
+        b.onclick = () => {
+          foe = +b.dataset.foe;
+          frames = candidates.find(([id]) => id === foe)[1];
+          showFrame(0);
+        };
+      $("Inspect").onclick = () => {
+        foe = 0;
+        frames = available;
+        showFrame(
+          frames.reduce(
+            (best, s, i) =>
+              Math.abs(s.at - r.v.currentTime) <
+              Math.abs(frames[best].at - r.v.currentTime)
+                ? i
+                : best,
+            0,
+          ),
+        );
+      };
+      $("PrevHit").onclick = () => showFrame(index - 1);
+      $("NextHit").onclick = () => showFrame(index + 1);
     },
   });
   Object.assign(api, { detect, classify });
@@ -2243,7 +2412,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 90.0 · " + title,
+      "Doodle AI Coach 91.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2383,7 +2552,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 90.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 91.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2399,7 +2568,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-90.0.txt",
+            "Doodle-Coach-91.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -3851,7 +4020,11 @@ const AICoach = (() => {
       w = 0;
     const a = side * 0.38;
     for (let j = Math.ceil(y - a); j < y + a; j += 2)
-      for (let i = Math.ceil(x - a); i < x + a; i += 2) {
+      for (
+        let i = Math.max(0, Math.ceil(x - a));
+        i < Math.min(width, x + a);
+        i += 2
+      ) {
         const k = 4 * (width * j + i),
           r = rgba[k],
           g = rgba[k + 1],
@@ -8961,7 +9134,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 90.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 91.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>

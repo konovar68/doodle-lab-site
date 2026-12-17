@@ -45,8 +45,9 @@ def score(name, labels):
 data = json.loads((root / "training/boxes.json").read_text())
 extra = json.loads((root / "training/unseen.json").read_text())
 crowd = json.loads((root / "training/crowd.json").read_text())
+fresh = json.loads((root / "training/fresh.json").read_text())
 print("Frame | correct | wrong | missed | background hits | unpaired")
-for split, rows in [("validation", data["test"]), ("extra", extra), ("crowd", crowd)]:
+for split, rows in [("validation", data["test"]), ("extra", extra), ("crowd", crowd), ("fresh", fresh)]:
     total = np.zeros(5, dtype=int)
     for name, labels in rows.items():
         scores = score(name, labels)

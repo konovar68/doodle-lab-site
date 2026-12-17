@@ -2375,3 +2375,18 @@ body:has(.startPanel) .quickbar{display:none}
 .aiTakeaways i{position:absolute;right:13px;top:13px;font-style:normal}
 #aiNextThree .aiTakeaways span{font-size:14px;font-weight:500;color:#51546b}
 @media(max-width:850px){.aiTakeaways{grid-template-columns:1fr}#aiNextThree .aiTakeaways button{padding:12px}}
+
+/* Browse detections without leaving the report. */
+.aiSpecies{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#aiSightings button{min-height:44px;margin:0;max-width:100%;white-space:normal}
+#aiSightings .aiSpecies button{display:flex;gap:8px;align-items:center;text-align:left;padding:7px 10px}
+.aiSpecies b{border-radius:8px;background:#eeeafb;color:#48338a;padding:3px 7px}
+#aiSightings .aiSpecies [aria-pressed=true]{background:#5335af;color:#fff}
+#aiSightings details{margin-top:16px}
+.aiPaging{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;gap:6px;text-align:center;margin-top:12px;font-variant-numeric:tabular-nums}
+#aiSightings .aiPaging button{padding:0;font-size:22px}
+#aiBoxInfo{font-size:14px}
+#aiSightings #aiOverlay{width:min(100%,360px);height:auto;margin:8px auto;border-radius:10px}
+#aiSources>div{display:grid;grid-template-columns:28px 1fr;gap:2px 9px;align-items:center;padding:7px 0;border-bottom:1px solid #e6e2eb}
+#aiSources b{grid-row:span 2;color:white;text-align:center;line-height:28px;border-radius:7px}
+#aiSources small{grid-column:2}
