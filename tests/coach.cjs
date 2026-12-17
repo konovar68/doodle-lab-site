@@ -1176,3 +1176,19 @@ assert.deepEqual(
   assert.equal((await A.rematch(base,[3],[1,3,16],0,()=>true)).best,undefined);
   assert.equal(await A.rematch(base,[3],[10],0,()=>false),null);
 })().catch(err=>{console.error(err);process.exitCode=1;});
+{
+  const log={tracks:[
+    {foe:2,path:[{at:0,rank:3},{at:1,second:2},{at:2,rank:3}]},
+    {foe:2,verified:true,path:[{at:1}]}
+  ],rankTags:[{at:1.5,rank:3}]};
+  const wave=A.wavePopulation(log,t=>t>=1&&t<2);
+  assert.deepEqual(wave.peak,[1,2]);
+  assert.equal(wave.first.at,1.5);
+  assert.deepEqual(wave.list,[{id:2,count:2,checked:1,agreement:1}]);
+  const r={summary:{rows:[{at:3,drop:20}],clean:[[2,100],[3,80]]},offers:[],start:0,height:400,
+    tracks:[{foe:2,path:[{at:2,x:23,y:200},{at:3,x:23,y:200},{at:4,x:215,y:202}]}]};
+  assert.deepEqual(A.riskCells(r,false),[15]);
+  assert.deepEqual(A.riskCells(r,true),[]);
+  r.points=[[2.5,null]];
+  assert.deepEqual(A.riskCells(r,false),[]);
+}

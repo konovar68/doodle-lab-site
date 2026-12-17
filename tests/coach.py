@@ -94,6 +94,9 @@ with sync_playwright() as pw:
     page.click("#aiMark button:first-of-type")
     assert "Волна 8" in page.inner_text("#aiResult")
     page.click("#aiWaveReport summary")
+    page.click("#aiDanger summary")
+    expect(page.locator("#aiDanger .aiHeat span")).to_have_count(30)
+    page.check("#aiDanger input")
     expect(page.locator("#aiWaveReport")).to_contain_text("Волна 8 · вручную")
     assert page.evaluate("document.documentElement.scrollWidth <= 360")
 

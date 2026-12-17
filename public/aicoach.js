@@ -2769,7 +2769,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 104.0 · " + title,
+      "Doodle AI Coach 105.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2916,7 +2916,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 104.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 105.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2932,7 +2932,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             personal(r).body,
-            "Doodle-Coach-104.0.txt",
+            "Doodle-Coach-105.0.txt",
           );
         $("Keep").onclick = () => {
           const result = personal(r);
@@ -9651,7 +9651,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 104.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 105.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>
@@ -9721,10 +9721,12 @@ const AICoach = (() => {
         const id=p.confirmed ? p.key : p.hmChecked;
         return !p.confirmed ? battleCards().find(c=>c.key===id)?.ru : label(id);
       }).filter(Boolean);
+      const population=wavePopulation(r,inside);
       const jump = wave && next && next[1] !== wave+1;
       const title = wave ? "Волна "+wave+(manual?" · вручную":" · по счётчику") : "Без номера волны";
       const text = [
         title+" · "+stamp(from)+"–"+stamp(to),
+        ...population.text,
         pairs ? "Сумма спадов HP · "+loss+" п. п." : "Недостаточно замеров HP",
         peak ? "Максимум −"+peak+" п. п. в "+stamp(moment) : "",
         gaps.length ? "Без замера · "+gaps.length : "",
@@ -9733,7 +9735,7 @@ const AICoach = (() => {
         cards.length ? "Выбрано · "+cards.join(" → ") : "",
         foes.size ? "У стены · "+[...foes].map(id=>Sim.monsters[id-1][0]).join(", ") : "",
       ].filter(Boolean);
-      return {from,to,wave,loss,peak,moment,pairs,uncertain,foes:[...foes],cards,text};
+      return {population,from,to,wave,loss,peak,moment,pairs,uncertain,foes:[...foes],cards,text};
     });
   }
   function showWaves(r) {
@@ -9745,9 +9747,11 @@ const AICoach = (() => {
     box.ontoggle=()=>{if(box.isConnected)r.waveOpen=box.open;};
     box.innerHTML='<summary>Разбор по волнам · '+rows.filter(w=>w.wave).length+'</summary>'+
       (worst?'<p><b>Больше всего потерь на участке волны '+worst.wave+' · '+worst.loss+' п. п.</b></p>':'')+
-      '<p>По счётчику и вашим отметкам. Складываем спады от 3 п. п. между соседними замерами внутри участка. Потери на границах и через пропуски не учитываем. Выборы и мобы требуют подтверждения.</p>'+
+      '<p>По счётчику и вашим отметкам. Складываем спады от 3 п. п. между соседними замерами внутри участка. Потери на границах и через пропуски не учитываем. Числа у видов обозначают траектории. Они могут прерываться у меню. Ранги и виды требуют проверки.</p>'+
       rows.map(w=>'<article class="waveRow"><button data-seek="'+w.from+'">'+w.text[0]+'</button>'+
         w.text.slice(1).map(t=>'<p>'+r.esc(t)+'</p>').join("")+
+        (w.population.first?'<button data-seek="'+w.population.first.at+'">К отметке босса</button>':'')+
+        (w.population.peak?'<button data-seek="'+w.population.peak[0]+'">К скоплению</button>':'')+
         (w.peak?'<button data-seek="'+Math.max(w.from,w.moment-2)+'">К моменту потери HP</button>':'')+'</article>').join("")+
       '<button data-edit-wave>Уточнить номер в плеере</button>';
     r.$("Review").prepend(box);
@@ -9879,10 +9883,164 @@ const AICoach = (() => {
 
   stages.push({
     render(r) {
+      dangerMap(r);
       showWaves(r);
       showRematch(r);
     },
   });
+  // Count trajectories once per interval, plus simultaneous occupancy. A
+  // trajectory can split at a menu, so this is not a spawn counter.
+  function wavePopulation(r, inside) {
+    const groups = new Map(),
+      frames = new Map(),
+      boss = [];
+    for (const t of r.tracks || []) {
+      const points = t.path.filter((p) => inside(p.at));
+      if (!points.length) continue;
+      const group = groups.get(t.foe) || {
+        id: t.foe,
+        count: 0,
+        checked: 0,
+        agreement: 0,
+      };
+      group.count++;
+      if (t.verified) group.checked++;
+      else if (points.some((p) => p.second === t.foe)) group.agreement++;
+      groups.set(t.foe, group);
+      for (const p of points) {
+        frames.set(p.at, (frames.get(p.at) || 0) + 1);
+        if (p.rank === 3) boss.push({ at: p.at, source: "по силуэту?" });
+      }
+    }
+    for (const t of r.rankTags || [])
+      if (t.rank === 3 && inside(t.at))
+        boss.push({ at: t.at, source: "по надписи?" });
+    for (const n of r.notes || [])
+      if (n.foe && n.rank === 3 && inside(n.at))
+        boss.push({ at: n.at, source: "вручную" });
+    const peak = [...frames].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+    const first = boss.sort((a, b) => a.at - b.at)[0];
+    const list = [...groups.values()].sort((a, b) => b.count - a.count);
+    return {
+      list,
+      peak,
+      first,
+      text: [
+        peak
+          ? "Пик в кадре · " + peak[1] + " в " + stamp(peak[0])
+          : "Нет устойчивых траекторий",
+        ...list.map(
+          (g) =>
+            Sim.monsters[g.id - 1][0] +
+            " × " +
+            g.count +
+            " · проверено " +
+            g.checked +
+            " · согласие сетей без проверки " +
+            g.agreement,
+        ),
+        first
+          ? "Первая отметка босса · " + stamp(first.at) + " · " + first.source
+          : "",
+      ].filter(Boolean),
+    };
+  }
+  // A sector counts at most once per recording. Store no pixels or filenames.
+  function riskCells(r, checked) {
+    const drops = lossWindows(r)
+      .filter((w) => !w.gap)
+      .map((w) => w.at);
+    const cells = new Set();
+    const add = (at, x, y) => {
+      if (
+        !drops.some((t) => at <= t && t - at <= 2) ||
+        !(x >= 0 && x < 1 && y >= 0.14 && y < 1)
+      )
+        return;
+      cells.add(
+        Math.floor(x * 5) + 5 * Math.min(5, Math.floor(((y - 0.14) * 6) / 0.63)),
+      );
+    };
+    for (const t of r.tracks || [])
+      if (!checked || t.verified)
+        for (const p of t.path) add(p.at, p.x / 240, p.y / r.height);
+    for (const n of r.notes || [])
+      if (n.foe) add(n.at, (n.x + n.side / 2) / n.w, (n.y + n.side / 2) / n.h);
+    return [...cells];
+  }
+  function dangerMap(r) {
+    const root = document.createElement("details");
+    root.id = "aiDanger";
+    r.$("Review").prepend(root);
+    root.innerHTML =
+      '<summary>Опасные зоны по нескольким боям</summary><p>Число записей с мобами в секторе за 2 секунды до потери HP. Совпадение по времени не устанавливает причину. Внизу стена.</p><label><input type="checkbox"> Только проверенные мобы</label><div class="aiHeat"></div><p data-info></p><button data-store>Запомнить карту</button> <button data-delete>Удалить карты этапа</button><p role="status"></p>';
+    const q = (s) => root.querySelector(s),
+      stage = stageOf(r),
+      hm = !!r.diagnosis.config.hm;
+    const mine = (x) => x.stage === stage && x.hm === hm;
+    const previous = r.read("dangerMaps", []);
+    let maps = Array.isArray(previous)
+      ? previous.filter(
+          (x) => x && Array.isArray(x.all) && Array.isArray(x.checked),
+        )
+      : [];
+    const item = {
+      stage,
+      hm,
+      id: r.identity,
+      all: riskCells(r, false),
+      checked: riskCells(r, true),
+    };
+    const draw = () => {
+      const valid = maps.filter(mine).filter((x) => x.id !== item.id);
+      const rows = [item, ...valid],
+        key = q("input").checked ? "checked" : "all";
+      q(".aiHeat").innerHTML = Array.from({ length: 30 }, (_, i) => {
+        const count = rows.filter((x) => x[key].includes(i)).length;
+        return (
+          '<span style="background:rgba(225,74,55,' +
+          (0.06 + (0.55 * count) / rows.length) +
+          ')" aria-label="Сектор ' +
+          (i + 1) +
+          " · " +
+          count +
+          '">' +
+          count +
+          "</span>"
+        );
+      }).join("");
+      q("[data-info]").textContent =
+        (stage
+          ? "Этап " + stage + (hm ? " · ХМ" : " · обычный")
+          : "Укажите этап для сохранения") +
+        " · записей с текущей " +
+        rows.length;
+      q("[data-store]").disabled = !stage || r.demo || !item.all.length;
+      q("[data-delete]").disabled = !maps.some(mine);
+    };
+    const update = (next, message) => {
+      if (!r.save("dangerMaps", next)) {
+        q("[role]").textContent = "Не удалось сохранить";
+        return;
+      }
+      maps = next;
+      draw();
+      q("[role]").textContent = message;
+    };
+    q("input").onchange = draw;
+    q("[data-store]").onclick = () =>
+      update(
+        [item, ...maps.filter((x) => x.id !== item.id)].slice(0, 40),
+        "Сохранено на устройстве. Хранятся последние 40 карт.",
+      );
+    q("[data-delete]").onclick = () =>
+      update(
+        maps.filter((x) => !mine(x)),
+        "Сохранённые карты этапа удалены. Сейчас показана текущая запись.",
+      );
+    draw();
+  }
+  Object.assign(api, { wavePopulation, riskCells });
   api.nextThree = nextThree;
   return api;
 })();

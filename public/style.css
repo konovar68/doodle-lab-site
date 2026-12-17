@@ -2489,3 +2489,4 @@ body:has(.startPanel) .quickbar{display:none}
 #aiWaveReport .waveRow button:first-child {font-weight:750;color:var(--purple)}
 #aiRematch [data-rematch] p:nth-child(2) {color:var(--purple);font-size:18px;font-weight:750}
 #aiRematch {border-top:4px solid var(--purple)}
+.aiHeat span{padding:9px 0;text-align:center;border-radius:6px;font-weight:700;color:#312638}
