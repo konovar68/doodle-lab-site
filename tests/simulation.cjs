@@ -1112,3 +1112,15 @@ assert.equal(
   assert.equal(split.stock[3], 5);
   assert.equal(X.captureWizard("Staff 20\nStaff 30", frost).entries.length, 0);
 }
+
+// A priority list only reorders the actual deal and keeps repeat runs deterministic.
+{
+  const probe = Sim.run(c);
+  const target = probe.decisions[0].offers.at(-1);
+  const options = {priority:[["999.1",target]]};
+  const prioritized = Sim.run(c,options);
+  assert.equal(prioritized.decisions[0].pick,target);
+  assert.deepEqual(prioritized,Sim.run(c,options));
+  assert.deepEqual(probe,Sim.run(c,{priority:[["999.1"]]}));
+  for (const step of prioritized.decisions) assert(step.offers.includes(step.pick));
+}

@@ -1,4 +1,4 @@
-// Doodle Lab 99.0 • independent experimental model, 2026-12-17.
+// Doodle Lab 100.0 • independent experimental model, 2026-12-17.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -2006,9 +2006,11 @@ const Sim = (() => {
       offers = [];
       while (offers.length < 3 && pool.length)
         offers.push(pool.splice(Math.floor(draw() * pool.length), 1)[0]);
+      // A strategy may rank the current deal, never grant an unoffered card.
+      const preferred = options.priority?.[chosen.length]?.find(k => offers.includes(k));
       const pick =
         options.choices?.[chosen.length] ||
-        (!options.manual ? offers[0] : null);
+        (!options.manual ? preferred || offers[0] : null);
       if (!offers.includes(pick)) break;
       decisions.push({ tick, offers, pick });
       chosen.push(pick);

@@ -24,7 +24,7 @@ const Field = (() => {
   const note = (root, s) => {
     root.querySelector("[role=status]").textContent = s;
   };
-  const keyOf = (c) => c.key;
+
   function findOrder(keys, clip) {
     const events = battleCards()
       .flatMap((c) =>
@@ -1148,6 +1148,17 @@ const Field = (() => {
           candidate = o.hmChecked || guess;
         if (!choices.some(Boolean) && !o.hmChecked && o.confirmed) return "";
         const c = all.find((c) => c.key === candidate);
+        if (c && !o.confirmed && (o.hmChecked || !o.key)) {
+          const cards = r.$("Cards");
+          const text = (o.hmChecked ? "✓ " : "? ") + c.ru + " · ХМ";
+          for (const el of [
+            cards.querySelectorAll("details > summary")[i],
+            cards.querySelector('[data-index="' + i + '"]'),
+          ]) {
+            if (el)
+              el.textContent = el.textContent.split(" · ")[0] + " · " + text;
+          }
+        }
         return (
           '<details class="entry" ' +
           (c ? "open" : "") +
@@ -1188,7 +1199,7 @@ const Field = (() => {
       })
       .join("");
     const advice = timelineAdvice(r, stage);
-    if (!timeline && !advice.length && !r.offers.length) return;
+    if (!timeline && !advice.length && !r.offers.length && !stage) return;
     panel.innerHTML =
       "<h2>Порядок и упущенные связки</h2><p>Сверьте подсказки по кадрам. Отметки ХМ войдут в сохранённый отчёт без начисления урона. Для сравнения сохраните победу и поражение на одном этапе и в одном режиме.</p>" +
       advice
@@ -1215,8 +1226,349 @@ const Field = (() => {
       ).value;
       r.render();
     };
+    if (stage > 0 && stage <= 100) {
+      const link = document.createElement("a");
+      link.textContent = "Рассчитать план на этот этап →";
+      link.href =
+        "#guide100/from/" +
+        stage +
+        "/" +
+        Number(r.diagnosis.config.hm) +
+        "/" +
+        (r.diagnosis.foe || 0);
+      panel.append(link);
+    }
     r.$("Cards").parentElement.after(panel);
   }
+
+  function stageOpponents(stage, hm) {
+    return [
+      ...new Set(
+        Creatures.sightings
+          .filter(([n, , , , hard]) => n === stage && !!hard === hm)
+          .flatMap(([, ids]) => ids),
+      ),
+    ];
+  }
+  const spellName = (id) => Sim.trees[id - 1].ru;
+  const upgradeName = (key) =>
+    spellName(parseInt(key)) + " · " + Sim.card(key).ru;
+  async function planCards(c, start, check) {
+    const path = [...start],
+      steps = [];
+    while (path.length < Math.min(c.limit, c.waves - 1, 8)) {
+      const legal = Sim.available(c, path);
+      if (!legal.length) break;
+      const ranked = [];
+      for (const key of legal) {
+        ranked.push({
+          key,
+          result: Planner.evaluate(c, 2, { fixed: true, path: [...path, key] }),
+        });
+        if (
+          ranked.length % 5 === 0 &&
+          !(await check("Сравнение карт · шаг " + (path.length + 1)))
+        )
+          return null;
+      }
+      ranked.sort(
+        (a, b) =>
+          Planner.compare(a.result, b.result) || b.result.dps - a.result.dps,
+      );
+      steps.push(ranked.map((x) => x.key));
+      path.push(ranked[0].key);
+    }
+    return steps;
+  }
+  function pairedForecast(before, build, steps, count = 32) {
+    const seed = 1 + ((build.seed + 300) % 99999999),
+      options = { priority: steps };
+    const base = Planner.evaluate({ ...before, seed }, count);
+    const candidate = Planner.evaluate({ ...build, seed }, count, options);
+    const without = Planner.evaluate({ ...build, seed }, count);
+    return { base, candidate, without };
+  }
+  register("guide100", "План прохождения", "Stage plan", (root, ctx) => {
+    const { c, read, change, onStop } = ctx;
+    const allowed = read("allowed", null);
+    const known = Array.isArray(allowed) ? allowed : c.skills;
+    let job = 0;
+    onStop(() => job++);
+    root.innerHTML =
+      heading(
+        "План прохождения",
+        "Подберите навыки под защиту противника. План использует текущие вещи, уровни, учеников и настройки боя.",
+      ) +
+      `<section class="sheet" id="planInputs">
+ <div class="fields"><label>Этап<input type="number" id="targetStage" min="1" max="100" value="${c.stage}"></label>
+ <label>Режим<select id="targetMode"><option value="0">Обычный</option><option value="1" ${c.hm ? "selected" : ""}>ХМ</option></select></label></div>
+ <label>Противник<select id="targetMob"><option value="0">Смешанные волны модели</option>${Sim.monsters.map((m, i) => '<option value="' + (i + 1) + '">' + m[0] + "</option>").join("")}</select></label><div id="targetInfo"></div>
+ <div class="fields"><label>Мест под навыки<input id="planSlots" type="number" min="1" max="5" value="${c.skills.length}"></label>
+ <label>Лимит карт ХМ<input id="planLimit" type="number" min="0" max="19" value="${c.hm ? c.limit : 4}"></label>
+ <label>Снижение урона ХМ, %<input id="planReduction" type="number" min="0" max="85" value="${c.hm ? c.reduction : 20}"></label></div>
+ <details id="planPool"><summary>Доступные навыки</summary><p>Если список доступных навыков не задан, отмечены навыки текущего билда. Добавьте другие открытые навыки. Выбор действует только на этот расчёт.</p>
+ ${Sim.trees.map((t) => '<label><input type="checkbox" data-owned="' + t.source + '" ' + (known.includes(t.source) ? "checked" : "") + "> " + t.ru + " · ур. " + (c.levels[t.source] ?? c.level) + "</label>").join("")}</details>
+ <p id="poolInfo"></p><small>Проверяются только навыки с моделью боя. Противник задаётся для всех волн. Пользовательская расстановка волн заменяется на время расчёта. Баллы мешка рун в урон не входят.</small>
+ <div class="tokens"><button class="btn" id="planRun">Рассчитать план</button><button id="planStop" hidden>Остановить</button></div>
+ <p role="status"></p></section><div id="planResult"></div><p><a href="#account">Импорт профиля и рекомендации на сегодня</a> · <a href="#aicoach">Разобрать видео</a> · <a href="#mission">Мои ограничения</a></p>`;
+    const q = (s) => root.querySelector("#" + s),
+      out = q("planResult");
+    const checked = () =>
+      [...root.querySelectorAll("[data-owned]:checked:not(:disabled)")].map(
+        (el) => +el.dataset.owned,
+      );
+    const busy = (state) => {
+      q("planRun").disabled = state;
+      q("planStop").hidden = !state;
+    };
+    const cancel = () => {
+      job++;
+      busy(false);
+      out.replaceChildren();
+      note(root, "");
+    };
+    function refresh(reset) {
+      cancel();
+      const hard = q("targetMode").value === "1",
+        stage = +q("targetStage").value;
+      const ids = stageOpponents(stage, hard);
+      if (reset) q("targetMob").value = String(ids.length === 1 ? ids[0] : 0);
+      const foe = +q("targetMob").value;
+      q("planLimit").disabled = q("planReduction").disabled = !hard;
+      q("planSlots").max = hard && c.hm ? c.slots : 5;
+      const profile = Sim.traits(foe),
+        blocked = [];
+      for (const el of root.querySelectorAll("[data-owned]")) {
+        const id = +el.dataset.owned,
+          hide = !hard && id > 15;
+        el.parentNode.hidden = hide;
+        el.disabled =
+          hide || (!!profile && Sim.traitResistance(profile, id) >= 100);
+        if (!hide && el.disabled && el.checked) blocked.push(spellName(id));
+      }
+      q("poolInfo").textContent =
+        "Доступно для расчёта · " +
+        checked().length +
+        (blocked.length
+          ? ". Исключены из-за иммунитета · " + blocked.join(", ")
+          : "");
+      q("targetInfo").innerHTML =
+        "<p>" +
+        (ids.length
+          ? "Замечены по данным игроков · " +
+            ids.map((id) => Sim.monsters[id - 1][0]).join(", ")
+          : "Нет подтверждённого состава этапа. Выберите противника вручную.") +
+        "</p>" +
+        (foe
+          ? "<p>" +
+            Planner.trialInfo(foe) +
+            ' · <a href="' +
+            Sim.sourceUrl(Sim.monsters[foe - 1][6]) +
+            '">Источник ↗</a></p>'
+          : "");
+    }
+    q("targetMob").value = String(c.trial);
+    const [, , recorded, mode, enemy] = location.hash.split("/");
+    if (+recorded >= 1 && +recorded <= 100 && ["0", "1"].includes(mode)) {
+      q("targetStage").value = recorded;
+      q("targetMode").value = mode;
+      if (Sim.traits(+enemy)) q("targetMob").value = enemy;
+      refresh(!Sim.traits(+enemy));
+    } else refresh(!c.trial);
+    q("planInputs").oninput = (e) =>
+      refresh(["targetStage", "targetMode"].includes(e.target.id));
+    q("planStop").onclick = () => {
+      cancel();
+      note(root, "Расчёт остановлен");
+    };
+    q("planRun").onclick = async () => {
+      cancel();
+      const token = job;
+      const stage = +q("targetStage").value,
+        hm = q("targetMode").value === "1",
+        trial = +q("targetMob").value;
+      const size = +q("planSlots").value,
+        pool = checked();
+      if (
+        [
+          ...q("planInputs").querySelectorAll('input[type="number"]:enabled'),
+        ].some((el) => el.value === "" || !el.checkValidity())
+      )
+        return note(root, "Проверьте этап, число мест и ограничения");
+      if (pool.length < size) {
+        q("planPool").open = true;
+        return note(root, "Отметьте ещё навыки или уменьшите число мест");
+      }
+      const base = Sim.config({
+        ...c,
+        stage,
+        hm,
+        trial,
+        arena: null,
+        slots: hm && c.hm ? c.slots : 5,
+        limit: +q("planLimit").value,
+        reduction: +q("planReduction").value,
+      });
+      const check = async (msg) => {
+        if (job !== token) return false;
+        note(root, msg);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        return job === token;
+      };
+      busy(true);
+      try {
+        const found = await Planner.search(base, pool, size, (n) =>
+          check("Сравниваю наборы · " + n),
+        );
+        if (!found || job !== token) return;
+        const candidates = found.results
+          .map((x) => Planner.evaluate(x.build, 8))
+          .sort(Planner.compare);
+        if (!candidates.length)
+          return note(root, "Проверьте доступные навыки.");
+        const best = candidates[0].build;
+        let applied = false;
+        async function render(path) {
+          busy(true);
+          const steps = await planCards(best, path, check);
+          if (!steps || job !== token) return;
+          const plan = [...path.map((key) => [key]), ...steps];
+          if (!(await check("Проверяю приоритеты на 32 новых наборах волн")))
+            return;
+          const {
+            base: ref,
+            candidate,
+            without,
+          } = pairedForecast(base, best, plan);
+          if (job !== token) return;
+          const records = read("coachHistory", []);
+          const relevant = Array.isArray(records)
+            ? records
+                .map((x) => x?.data)
+                .filter(
+                  (d) =>
+                    d &&
+                    !d.demo &&
+                    d.stage === stage &&
+                    d.hm === hm &&
+                    [1, 2].includes(d.result) &&
+                    Array.isArray(d.skills) &&
+                    d.skills.length === best.skills.length &&
+                    best.skills.every((k) => d.skills.includes(k)),
+                )
+            : [];
+          const real = [
+            ...new Map(
+              relevant
+                .filter((d) => d.traceId != null)
+                .map((d) => [d.traceId, d]),
+            ).values(),
+          ];
+          const names = best.skills.map(spellName).join(" + ");
+          const explain = real.length
+            ? "Сохранённые бои с этими навыками · " +
+              real.filter((x) => x.result === 1).length +
+              " побед из " +
+              real.length +
+              ". Снаряжение и противники могли отличаться."
+            : "Сохранённых боёв с этим набором на этапе нет.";
+          const backup = candidates.find((x) =>
+            x.build.skills.some((i) => !best.skills.includes(i)),
+          );
+          out.innerHTML = `<section class="sheet"><small>${hm ? "ХМ" : "Этап"} ${stage} · ${trial ? Sim.monsters[trial - 1][0] : "Смешанные волны"} · проверено наборов ${found.trials}</small>
+    <h2>${names}</h2><p><b>${candidate.wins} из 32 побед в модели</b> · средний остаток стены ${Math.round(candidate.wall * 100)}%</p>
+    <p>Для сравнения в выбранном режиме · ${base.skills.map(spellName).join(" + ")} · ${ref.wins}/32. Новый набор без приоритета карт · ${without.wins}/32.</p>
+    <p>${Planner.compare(candidate, ref) < 0 ? "В этих прогонах новый вариант показал лучший результат." : "Преимущество перед текущим набором не подтверждено."}</p>
+    <p>${explain}</p><small>Достоверность для игры ограничена. Это результат симулятора на 32 начальных состояниях, не вероятность победы в игре. Поиск сохраняет шесть лучших частичных наборов. На каждом шаге карты сравниваются в двух пробах с доступными улучшениями со старта. В итоговой проверке карты берутся только при появлении в меню.</small>
+    ${backup ? "<p>Запасной состав · " + backup.build.skills.map(spellName).join(" + ") + "</p>" : ""}
+    <div class="tokens"><button class="btn" id="equipPlan">Применить состав</button><a href="#lab">Открыть бой</a></div>
+    <small>Применение заменит активный набор, режим и условия волн. Порядок карт остаётся подсказкой.</small></section>
+    <section class="sheet"><h2>Порядок выбора</h2><p>До восьми первых выборов. Если основной карты нет, перестройте дальнейшие шаги с запасной.</p>
+    ${
+      plan
+        .map(
+          (keys, i) =>
+            '<div class="entry"><b>' +
+            (i + 1) +
+            ". " +
+            upgradeName(keys[0]) +
+            "</b><p>" +
+            Sim.card(keys[0]).effect +
+            '</p><a href="#skill/' +
+            keys[0].replace(".", "/") +
+            '">Условия →</a>' +
+            (keys.length > 1
+              ? '<label>Если карта не выпала<select data-option-at="' +
+                i +
+                '">' +
+                keys
+                  .slice(1)
+                  .map(
+                    (k) =>
+                      '<option value="' +
+                      k +
+                      '">' +
+                      upgradeName(k) +
+                      "</option>",
+                  )
+                  .join("") +
+                '</select></label><button data-branch="' +
+                i +
+                '">Перестроить с заменой</button>'
+              : "") +
+            "</div>",
+        )
+        .join("") ||
+      "При текущих ограничениях нет доступных карт с эффектом в модели."
+    }
+    ${path.length ? '<button id="originalPlan">Вернуть исходный план</button>' : ""}</section>`;
+          q("equipPlan").disabled = applied;
+          q("equipPlan").onclick = () => {
+            change(best);
+            applied = true;
+            q("equipPlan").disabled = true;
+            note(root, "Состав применён в лаборатории");
+          };
+          const redraw = async (prefix) => {
+            out
+              .querySelectorAll("button")
+              .forEach((el) => (el.disabled = true));
+            try {
+              await render(prefix);
+            } finally {
+              if (job === token) busy(false);
+            }
+          };
+          if (q("originalPlan")) q("originalPlan").onclick = () => redraw([]);
+          for (const button of out.querySelectorAll("[data-branch]"))
+            button.onclick = () => {
+              const k = +button.dataset.branch;
+              redraw(
+                plan
+                  .slice(0, k)
+                  .map((row) => row[0])
+                  .concat(
+                    out.querySelector('[data-option-at="' + k + '"]').value,
+                  ),
+              );
+            };
+          note(
+            root,
+            path.length
+              ? "План перестроен. Предыдущие выборы сохранены."
+              : "Расчёт выполнен",
+          );
+        }
+        await render([]);
+      } catch (e) {
+        if (token === job)
+          note(root, "Расчёт не завершён. Проверьте настройки.");
+        console.error(e);
+      } finally {
+        if (token === job) busy(false);
+      }
+    };
+  });
 
   // Modules
   return {
