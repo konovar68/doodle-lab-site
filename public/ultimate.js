@@ -986,6 +986,7 @@ const Ultimate = (() => {
     <p>${word("Атака", "Attack")} ${stats.attack} · ${word("Стена", "Wall")} ${stats.hp} HP · ${word("Волны", "Waves")} ${c.waves}</p>
     <div class="spellsHome">${c.skills.map((i) => `<a href="#${en ? "en" : "skill"}/${i}" aria-label="${word(tree(i).ru, tree(i).en)}">${drawing(i)}<b>${c.levels[i] ?? c.level}</b></a>`).join("")}</div>
     <div class="tokens"><a class="btn" href="#lab">${word("Начать бой", "Battle")} →</a><a href="#profiles">${word("Мой профиль", "My profile")}</a></div></div><img src="assets/mage.svg" alt=""></section>
+    ${Field.nav(en)}
     <div class="quickLaunch">${[
       ["aicoach", "video", "Разобрать видео", "Analyze video"],
       ["mirror", "gems", "Снимок мага", "Wizard snapshot"],

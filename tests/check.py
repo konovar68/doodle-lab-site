@@ -213,7 +213,7 @@ def check_planner(page, base):
     expect(page.locator('[data-option="gear.0.level"]')).to_have_value('65')
     expect(page.locator('[data-option="pupils.0.level"]')).to_have_value('0')
     visit('bestiary')
-    expect(page.locator('#beasts article')).to_have_count(47)
+    expect(page.locator('#beasts article')).to_have_count(49)
     assert page.evaluate("new Set([...document.querySelectorAll('[data-beast]')].map(c=>c.toDataURL())).size") == 19
     page.check('#screensOnly')
     expect(page.locator('#beasts article')).to_have_count(10)
@@ -279,7 +279,7 @@ def check_planner(page, base):
 def check_offline(page, base):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base+'files/DoodleLab-95.0-guide.html#skill/10/5')
+    page.goto(base+'files/DoodleLab-96.0-guide.html#skill/10/5')
     page.context.set_offline(True)
     expect(page.locator('#detail')).to_contain_text('Раскол при попадании')
     # Enumerate ordered goals with their prerequisites, separately from level gates.
@@ -723,7 +723,7 @@ def check_journey(page, base):
     page.click('#weigh')
     expect(page.locator('#fortResult')).to_contain_text('ремонт')
     page.goto(base+'#matrix')
-    expect(page.locator('#matrixRows details')).to_have_count(47)
+    expect(page.locator('#matrixRows details')).to_have_count(49)
     page.goto(base+'#arena')
     page.fill('#waveN','3')
     expect(page.locator('#waveRows details:visible')).to_have_count(3)
@@ -977,6 +977,7 @@ def check_photos(page, base):
     page.close()
 
 if __name__ == "__main__":
+    from field import check_field
     import subprocess
     subprocess.run(["node","tests/coach.cjs"],check=True)
     subprocess.run(["python3","tests/coach.py"],check=True)
@@ -987,6 +988,7 @@ with sync_playwright() as pw:
     threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         base = os.getenv('SITE_URL', f'http://127.0.0.1:{server.server_port}/public/')
+        check_field(browser.new_page(viewport={"width":320,"height":810}),base)
         check_photos(browser.new_page(viewport={"width":360,"height":800}), base)
         check_journey(browser.new_page(), base)
         check_planner(browser.new_page(), base)

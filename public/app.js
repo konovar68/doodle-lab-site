@@ -168,7 +168,7 @@ function runeIndex() {
           : `<span><b>${n} ?</b> ${unknown[n - 12]}</span>`;
       })
       .join("");
-  return `<section class="sheet rune-map"><h2>Значки в мешке рун</h2>
+  return `<section class="sheet rune-map"><h2>Значки в мешке рун</h2><p><a class="btn" href="#evidence">Порядок карт и обновления →</a></p>
   <p>Порядок слева направо по снимку игрока. Считаем только значки с 0/1. Номера обозначают места на снимке, уровни открытия неизвестны.</p>
   <div class="rune-row">${row([16, 17, 18, 19, 20], 1)}</div>
   <div class="rune-row">${row([21, 22, 24, 23, 26, 27, 0, 0, 0], 6)}</div>
@@ -712,7 +712,7 @@ function enemies() {
 }
 function downloads() {
   const file = (suffix, title) =>
-    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-95.0-${suffix}" download>${icon("download")} ${title}</a>`;
+    `<a class="file" href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/DoodleLab-${suffix==="guide.html"?catalog.doodleLab.slice(0,-2):"95.0"}-${suffix}" download>${icon("download")} ${title}</a>`;
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
@@ -722,8 +722,8 @@ function downloads() {
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
  <p><a href="https://github.com/konovar68/doodle-lab-site/releases/tag/apk-archive-60">Архив APK 3.1–60.0 · GitHub Releases ↗</a></p><p>На телефоне можно установить сайт из меню браузера. После первой загрузки и завершения кеширования лаборатория работает без интернета.</p></section>
  <section class="sheet"><h2>Схемы и описания</h2>${file("diagrams.pdf", "Все схемы · PDF")}${file("PNG.zip", `${allTrees.length + Object.keys(catalog.hardVideo).length} изображений · ZIP`)}${file("guide.html", "Офлайн-справочник · HTML")}</section>
- <section class="sheet"><h2>Выпуски тренера</h2><p>Автономные справочники 82.0–94.0 без подключения к сети</p>
- ${Array.from({length:13},(_,i)=>`<a class="file" href="${document.documentElement.hasAttribute("data-offline")?"https://konovar68.github.io/doodle-lab-site/":""}files/DoodleLab-${82+i}.0-guide.html" download>Выпуск ${82+i}.0 · HTML</a>`).join("")}</section>
+ <section class="sheet"><h2>Выпуски тренера</h2><p>Автономные справочники 82.0–95.0 без подключения к сети</p>
+ ${Array.from({length:14},(_,i)=>`<a class="file" href="${document.documentElement.hasAttribute("data-offline")?"https://konovar68.github.io/doodle-lab-site/":""}files/DoodleLab-${82+i}.0-guide.html" download>Выпуск ${82+i}.0 · HTML</a>`).join("")}</section>
  <section class="sheet"><h2>Проверка файлов</h2><p>Сравните контрольную сумму скачанного файла со значением из списка.</p><a href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/SHA256SUMS">Суммы SHA-256 ↗</a></section></div>`;
 }
 
@@ -868,6 +868,7 @@ function route() {
         () => Toolkit.show(k, key, card),
       ]),
     ),
+    ...Field.routes,
     atlas,
     lab: Lab.battle,
     calibrate: Lab.calibrate,

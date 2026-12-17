@@ -1,0 +1,36 @@
+"""Integration checks for the public and embedded field tools."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler as Handler, ThreadingHTTPServer
+import os, shutil, threading
+from playwright.sync_api import sync_playwright, expect
+
+def check_field(page, base):
+    errors=[]
+    page.on('pageerror',lambda error:errors.append(str(error)))
+    page.set_default_timeout(7500)
+    page.goto(base+'#evidence')
+    expect(page.locator('#chosenOrder')).to_contain_text('подтверждён')
+    expect(page.locator('#chosenOrder a')).to_have_count(3)
+    page.click('#resetCards')
+    for key in ['24-6','24-5']:
+        page.select_option('#chooseCard',key)
+        page.click('#appendCard')
+    expect(page.locator('#chosenOrder')).to_contain_text('не найден')
+    page.select_option('#clip','90')
+    assert page.locator('#sequence a[href*="redd.it"]').count()==9
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    # Next checks
+    assert not errors,errors
+    page.close()
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
+        server = ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory='.'))
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        base=os.getenv('SITE_URL', f'http://127.0.0.1:{server.server_port}/public/')
+        for src in [base,base+'files/'+os.environ['GUIDE']]:
+            check_field(browser.new_page(ignore_https_errors=True,viewport=dict(width=320,height=810)),src)
+            print(src,'passed')
+        server.shutdown()
+        browser.close()

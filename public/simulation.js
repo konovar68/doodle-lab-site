@@ -1,4 +1,4 @@
-// Doodle Lab 95.0 • independent experimental model, 2026-12-17.
+// Doodle Lab 96.0 • independent experimental model, 2026-12-17.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -660,6 +660,20 @@ const Sim = (() => {
       [],
       "naver/6817483",
       "21.10.2025",
+    ],
+    [
+      "Алая птица",
+      "Vermilion Bird",
+      "Босс ассоциации",
+      "В корейской заметке о смене босса указана 주작. Неизвестны защита и состав атак. Этот источник не привязывает босса к этапу ХМ.",
+      [], [], "naver/5700416", "04.03.2025",
+    ],
+    [
+      "Многоглазый древесный демон",
+      "Many-eyed Tree Demon",
+      "Босс ассоциации",
+      "В объявлении о ротации ассоциации назван 다목 나무요괴. Сведений о лечении или иммунитетах нет. Свойства древня с обычного этапа 11 к нему не применяем.",
+      [], [], "naver/6513288", "12.08.2025",
     ],
   ];
   // Stable one-based IDs in shares and records. Zero keeps the original lab waves.

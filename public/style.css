@@ -2447,3 +2447,19 @@ body:has(.startPanel) .quickbar{display:none}
 .film-path span {font-weight:500; color:var(--text)}
 .film-path a {padding:6px 0}
 #battle-proof {padding:0 12px; border-left:3px solid var(--purple)}
+
+.fieldNav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.fieldNav a{padding:9px 14px;border:1px solid var(--border);border-radius:16px;font-weight:750;font-size:14px}
+.fieldNav a[aria-current]{background:#5537b7;color:white}
+.field .sheet{margin:16px 0;overflow-wrap:anywhere;min-width:0}
+.field .entry{border-top:1px solid var(--border);padding:14px 0}
+.field summary{cursor:pointer;font-weight:750}
+.field .tokens{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0}
+.field :is(select,input,textarea,button,label){min-width:0;max-width:100%}
+.field :is(select,textarea,input:not([type=checkbox])){width:100%}
+.field label{display:block;margin:10px 0}
+.field textarea{min-height:110px}
+.field [role=status]{font-weight:bold;color:var(--purple)}
+.field :disabled{opacity:.55}
+.field li{margin:7px 0}
+.field .fields>*{min-width:0}
