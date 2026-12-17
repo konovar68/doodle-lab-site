@@ -1206,3 +1206,15 @@ assert.deepEqual(
   A.controlAudit(c,[],()=>true,2).then(x=>assert.equal(x.rows.length,4));
   A.controlAudit(c,[],()=>false,2).then(x=>assert.equal(x,undefined));
 }
+{
+  const c=Sim.config({skills:[10],waves:3});
+  const picks=[{at:4,key:"10.1"},{at:8,key:"10.2"}];
+  assert.deepEqual(A.practiceRoute(c,picks,[],new Map([[0,""]])).lost,["10.2"]);
+  assert(A.practiceRoute(c,picks,[],new Map([[0,"10.2"]])).error);
+  const changes=new Map([[0,"10.3"],[1,"10.1"]]);
+  A.practiceCompare(c,picks,[[1,1],[6,2]],changes,()=>true).then(result=>{
+    assert.deepEqual(result.both[1].route.schedule,[{key:"10.3",wave:1},{key:"10.1",wave:2}]);
+    assert(result.both[1].wall.length);
+    assert.equal(picks[0].key,"10.1");
+  });
+}

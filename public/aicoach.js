@@ -498,6 +498,7 @@ const AICoach = (() => {
         run.render = () => {
           run.rematchResult=null;
           run.stopReplay?.();
+          run.endPractice?.();
           run.cancelChat?.();
           run.cancelClip?.();
           run.stock = env.stock;
@@ -2769,7 +2770,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 107.0 · " + title,
+      "Doodle AI Coach 108.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2917,7 +2918,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 107.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 108.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2933,7 +2934,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             personal(r).body,
-            "Doodle-Coach-107.0.txt",
+            "Doodle-Coach-108.0.txt",
           );
         $("Keep").onclick = () => {
           const result = personal(r);
@@ -5574,6 +5575,9 @@ const AICoach = (() => {
       ["Panelrating", "Прогноз", r.rating],
       ["Damage", "Урон", r.damage?.length],
       ["WaveReport","Разбор по волнам"],
+      ["Practice","Тренировка"],
+      ["Danger","Опасные зоны"],
+      ["PanelcontrolAudit","Контроль"],
       ["Rematch","Замена после поражения",r.rematchResult?.best],
       ["Episodes", "Потери HP"],
       ["TrackReview", "Проверка мобов"],
@@ -9652,7 +9656,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 107.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 108.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>
@@ -10121,6 +10125,316 @@ const AICoach = (() => {
       );
     },
   });
+  // Preserve the order, limits and prerequisites. An invalid replacement
+  // must be fixed; a later card that lost its prerequisite is explicitly listed.
+  function practiceRoute(c, picks, marks, edits) {
+    const plan = picks.map((p, i) => ({
+      ...p,
+      key: edits.has(i) ? edits.get(i) : p.key,
+    }));
+    const route = scenarioRoute(c, plan, marks);
+    const used = [];
+    for (const [i, p] of plan.entries()) {
+      if (!p.key) continue;
+      if (used.length < c.limit && Sim.available(c, used, true).includes(p.key))
+        used.push(p.key);
+      else if (edits.has(i))
+        return {
+          error:
+            "Недоступная замена в меню " +
+            (i + 1) +
+            ". Проверьте порядок и лимит карт.",
+        };
+    }
+    return route;
+  }
+  async function practiceCompare(c, picks, marks, edits, check) {
+    const base = scenarioRoute(c, picks, marks),
+      variant = practiceRoute(c, picks, marks, edits);
+    if (variant.error) return variant;
+    if (base.lost.length)
+      return { error: "Проверьте исходную последовательность карт." };
+    const both = [];
+    for (const route of [base, variant]) {
+      if (!(await check())) return;
+      const opts = { fixed: true, schedule: route.schedule };
+      const stats = Planner.evaluate(c, 12, opts);
+      const battle = Sim.run(c, opts);
+      both.push({
+        stats,
+        wall: battle.history.map((x) =>
+          Math.round((x.wall * 100) / battle.maxWall),
+        ),
+        route,
+      });
+    }
+    return { both };
+  }
+  function videoPractice(r) {
+    const root = document.createElement("details");
+    root.id = "aiPractice";
+    r.$("Review").prepend(root);
+    root.innerHTML =
+      "<summary>Тренировка по видео · Что было бы, если…</summary>";
+    const picks = r.offers
+      .filter((o) => o.confirmed && o.key && !o.key.startsWith("s"))
+      .sort((a, b) => a.at - b.at);
+    if (!stageOf(r) || stageOf(r) > 100 || !picks.length) {
+      root.innerHTML +=
+        "<p>Укажите этап 1–100 и подтвердите хотя бы одну карту улучшения. Тренировка меняет улучшения внутри одного состава.</p>";
+      return;
+    }
+    const c = coachBuild(r),
+      edits = new Map(),
+      esc = r.esc;
+    const options = (xs, f) =>
+      xs
+        .map((x, i) => '<option value="' + i + '">' + esc(f(x, i)) + "</option>")
+        .join("");
+    const drops = r.summary.rows;
+    root.innerHTML +=
+      '<p>Выберите момент и пересмотрите три секунды перед меню. Навыки фиксированы. Непроверенные карты и карты ХМ без модели пропущены.</p><label>До какого момента<select data-until><option value="-1">До конца</option>' +
+      options(drops, (p) => stamp(p.at) + " · −" + p.drop + " п. п.") +
+      '</select></label><div data-scenes></div><button data-compare>Сравнить продолжение</button> <button data-clear>Сбросить замены</button><div data-result role="status"></div>';
+    const q = (s) => root.querySelector(s),
+      out = q("[data-result]");
+    let token = 0,
+      rows = [];
+    const video = document.createElement("video");
+    video.playsInline = true;
+    video.muted = true;
+    video.preload = "none";
+    video.src = r.v.currentSrc || r.v.src;
+    let stop = () => {};
+    function pause() {
+      stop();
+      video.pause();
+      video.remove();
+    }
+    const clean = () => {
+      pause();
+      video.removeAttribute("src");
+      video.load();
+      r.signal.removeEventListener("abort", clean);
+    };
+    r.signal.addEventListener("abort", clean, { once: true });
+    r.endPractice = clean;
+    root.ontoggle = () => {
+      if (!root.open) pause();
+    };
+    function wipe() {
+      ++token;
+      out.replaceChildren();
+    }
+    function draw() {
+      pause();
+      wipe();
+      edits.clear();
+      const until = drops[+q("[data-until]").value]?.at ?? Infinity;
+      rows = picks.filter((o) => (o.pickedAt ?? o.at) <= until);
+      q("[data-compare]").disabled = !rows.length;
+      q("[data-scenes]").innerHTML =
+        rows
+          .map(
+            (p, i) =>
+              '<article><button data-play="' +
+              i +
+              '">▶ ' +
+              stamp(p.at) +
+              " · меню " +
+              (i + 1) +
+              '</button><div data-film></div><details><summary>Изменить решение</summary><label>Вариант для модели<select data-edit="' +
+              i +
+              '"></select></label></details><small data-grade></small></article>',
+          )
+          .join("") || "<p>До этого момента нет подтверждённых улучшений.</p>";
+      const update = () => {
+        wipe();
+        const path = [];
+        for (const [i, p] of rows.entries()) {
+          const select = q('[data-edit="' + i + '"]');
+          const avail =
+            path.length < c.limit
+              ? Sim.available(c, path, true).filter((k) => !k.startsWith("s"))
+              : [];
+          const keys = [...new Set([p.key, ...avail, edits.get(i)])].filter(
+            Boolean,
+          );
+          select.innerHTML =
+            '<option value="">Пропустить</option>' +
+            keys
+              .map(
+                (k) =>
+                  '<option value="' +
+                  esc(k) +
+                  '">' +
+                  esc(label(k)) +
+                  (k === p.key
+                    ? " · исходная"
+                    : p.keys?.includes(k)
+                      ? " · в меню"
+                      : " · гипотеза") +
+                  (avail.includes(k) ? "" : " · недоступна") +
+                  "</option>",
+              )
+              .join("");
+          const selected = edits.has(i) ? edits.get(i) : p.key;
+          select.value = selected;
+          select.onchange = () => {
+            pause();
+            const key = select.value;
+            if (key === p.key) edits.delete(i);
+            else edits.set(i, key);
+            update();
+          };
+          if (avail.includes(selected)) path.push(selected);
+          select.closest("article").querySelector("[data-grade]").textContent =
+            "";
+        }
+      };
+      update();
+      for (const button of root.querySelectorAll("[data-play]")) {
+        button.onclick = async () => {
+          pause();
+          const i = +button.dataset.play,
+            p = rows[i],
+            el = button.closest("article"),
+            holder = el.querySelector("[data-film]");
+          holder.replaceChildren(video);
+          const end = Math.max(
+            r.start,
+            Math.min(p.at, p.pickedAt ?? p.at) - 0.08,
+          );
+          const dest = el.querySelector("[data-grade]");
+          let frame,
+            active = true;
+          stop = () => {
+            active = false;
+            cancelAnimationFrame(frame);
+          };
+          const ask = () => {
+            if (!active) return;
+            video.pause();
+            video.currentTime = end;
+            const keys = [...new Set([...(p.keys || []), p.key])]
+              .filter((k) => k && !k.startsWith("s"))
+              .sort();
+            dest.innerHTML =
+              keys.length > 1
+                ? "Ваш выбор из меню"
+                : "Соперничающие карты не прочитаны. Можно проверить гипотезу в списке.";
+            for (const key of keys) {
+              const btn = document.createElement("button");
+              btn.textContent = label(key);
+              btn.onclick = () => {
+                const earlier = practiceRoute(
+                  c,
+                  rows.slice(0, i),
+                  r.marks,
+                  edits,
+                );
+                if (earlier.error) {
+                  dest.textContent = earlier.error;
+                  return;
+                }
+                const results = evaluateHand(c, keys, earlier.path, 8);
+                const answer = results.find((x) => x.key === key);
+                const select = el.querySelector("select");
+                if (answer.result) {
+                  select.value = key;
+                  select.onchange();
+                }
+                dest.textContent =
+                  "На видео · " +
+                  label(p.key) +
+                  ". Ваш выбор · " +
+                  label(key) +
+                  ". " +
+                  (answer.why ||
+                    "Модель с картами на старте · " +
+                      score(answer.result) +
+                      (results.filter((x) => x.result).length > 1
+                        ? ". Лучший вариант · " +
+                          label(results[0].key) +
+                          " · " +
+                          score(results[0].result)
+                        : ". Сравнить не с чем."));
+              };
+              dest.append(btn);
+            }
+          };
+          const watch = () => {
+            if (!active) return;
+            if (video.currentTime >= end || video.ended) ask();
+            else frame = requestAnimationFrame(watch);
+          };
+          try {
+            video.currentTime = Math.max(r.start, end - 3);
+            if (end <= r.start) {
+              ask();
+              return;
+            }
+            await video.play();
+            watch();
+          } catch {
+            if (active) ask();
+          }
+        };
+      }
+    }
+    q("[data-until]").onchange = q("[data-clear]").onclick = draw;
+    q("[data-compare]").onclick = async () => {
+      pause();
+      wipe();
+      const job = token;
+      out.textContent = "Сравнение…";
+      const x = await practiceCompare(c, rows, r.marks, edits, async () => {
+        await new Promise((ok) => setTimeout(ok, 1));
+        return root.isConnected && job === token;
+      });
+      if (!x || job !== token) return;
+      if (x.error) {
+        out.textContent = x.error;
+        return;
+      }
+      const [a, b] = x.both;
+      out.innerHTML = lines([
+        "Исходный путь · " + score(a.stats),
+        "После замен · " + score(b.stats),
+        "По 12 парных стартов. Карты действуют с начала соответствующей волны. Волна оценена для " +
+          b.route.estimated +
+          " меню. После выбранного момента новых карт нет.",
+        b.route.lost.length
+          ? "Потеряны зависимости · " + b.route.lost.map(label).join(", ")
+          : "Зависимости соблюдены.",
+      ]);
+      const n = Math.max(a.wall.length, b.wall.length);
+      if (!n) return;
+      const cursor = document.createElement("input"),
+        wall = document.createElement("p");
+      cursor.type = "range";
+      cursor.min = 1;
+      cursor.max = n;
+      cursor.value = n;
+      cursor.setAttribute("aria-label", "Волна симуляции");
+      cursor.oninput = () => {
+        const j = +cursor.value - 1;
+        wall.textContent =
+          "Первый прогон · волна " +
+          (j + 1) +
+          " · стена " +
+          (a.wall[j] ?? 0) +
+          "% → " +
+          (b.wall[j] ?? 0) +
+          "%";
+      };
+      out.append(cursor, wall);
+      cursor.oninput();
+    };
+    draw();
+  }
+  Object.assign(api, { practiceCompare, practiceRoute });
+  stages.push({ render: videoPractice });
   api.nextThree = nextThree;
   return api;
 })();

@@ -2493,3 +2493,4 @@ body:has(.startPanel) .quickbar{display:none}
 #itemReader canvas{max-width:100%;max-height:62vh;cursor:crosshair;outline:1px solid var(--line);margin:10px auto}
 #itemReader canvas:not([hidden]){display:block}
 #itemReader input,#rItems select,#rSkill{max-width:100%;min-width:0}
+#aiPractice article{padding:10px 0;border-bottom:1px solid #d6d6e2}#aiPractice select,#aiPractice input{width:100%;min-width:0}#aiPractice video{display:block;width:100%;max-height:34vh;background:#142230}#aiPractice [data-grade]{display:grid;gap:6px}
