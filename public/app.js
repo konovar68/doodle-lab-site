@@ -187,6 +187,13 @@ function battleCards() {
     cards.map((card, j) => ({ ...card, skill: +id, key: id + "-" + j })),
   );
 }
+function regionalNotes(id) {
+  const notes = catalog.hardNotes[id];
+  if (!notes) return "";
+  return `<aside class="regional-notes"><h3>Сверка с корейскими обновлениями</h3>
+    <small>Доступны фрагменты заметок в поиске Naver. Перевод рабочий, номер сборки неизвестен.</small>
+    ${notes.map(([key, body]) => `<p>${body}</p>${references(key)}`).join("")}</aside>`;
+}
 function battleBranches(id) {
   const learn = catalog.hardLearn[id],
     cards = catalog.hardVideo[id];
@@ -302,7 +309,7 @@ function skill(t, id, focus) {
   if (!t.nodes) {
     main.innerHTML = `<a class="back" href="#hard">${icon("back")} Навыки ХМ</a>
       <div class="title">${skillIcon(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div></div>
-      <section class="sheet"><h2>${t.label}</h2><p>${t.description}</p>${references(...t.refs)}
+      <section class="sheet"><h2>${t.label}</h2><p>${t.description}</p>${references(...t.refs)}${regionalNotes(i)}
       <p>Русское название рабочее. Для расчёта боя пока недостаточно данных.</p>
       ${Creatures.photo("skill-"+i)}</section>${battleBranches(i)}`;
     mountBattle(i,focus);
@@ -316,7 +323,7 @@ function skill(t, id, focus) {
   main.innerHTML = `${t.hard ? `<a class="back" href="#hard">${icon("back")} Навыки ХМ</a>` : back}<div class="title">${skillIcon(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div>${t.hard ? button("#hmplan/" + i, "Сочетания ХМ") : button("#calc/" + i, icon("calc") + " Проверить сочетания")}</div>
  <div class="summary"><p>${t.description}</p>${t.hard ? references(t.guide, ...t.refs) : references("base", ...(i === 1 ? ["june"] : []), t.guide)}<a class="benefit" href="#updates">Как читать схемы →</a></div>
  ${battleBranches(i)}
- ${i===22 ? `<section class="sheet"><h2>Кровожадное извлечение</h2><p>Bloodthirsty Extraction появилось в книге «Извлечение души» в версии 1.8.1. Условия и эффект в описании обновления не указаны. Связь с красной формой требует проверки.</p>${references("soulPatch")}</section>` : ""}
+ ${i===22 ? `<section class="sheet"><h2>Кровожадное извлечение</h2><p>Bloodthirsty Extraction появилось в книге «Извлечение души» в версии 1.8.1. Условия и эффект в описании обновления не указаны. Связь с красной формой требует проверки.</p>${references("soulPatch")}${regionalNotes(i)}</section>` : ""}
  ${t.hard ? Creatures.photo("skill-"+i) : ""}
  <section class="sheet chart">
  <div class="sub"><b>Нажмите на блок, чтобы узнать эффект</b>
@@ -709,7 +716,7 @@ function downloads() {
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 95.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 95.0.1 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>

@@ -2613,7 +2613,7 @@ const catalog = {
   "reviewed": "2026-12-17",
   "gameVersion": "UNKNOWN",
   "status": "TRANSCRIBED",
-  "doodleLab": "95.0.0",
+  "doodleLab": "95.0.1",
   "legend": {
     "source": "Номер изображения с единицы",
     "id": "Номер блока внутри схемы. Ссылки incoming и excludes относятся к той же схеме.",
@@ -7466,6 +7466,22 @@ const catalog = {
     "solo100card": {
       "title": "Solo 100 · 01.02.2026 · 0:51",
       "url": "https://v.redd.it/oxxs3awz0wgg1/CMAF_480.mp4#t=51.42"
+    },
+    "kr5858531": {
+      "title": "Naver · 08.04.2025",
+      "url": "https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/5858531"
+    },
+    "kr6700235": {
+      "title": "Naver · 23.09.2025",
+      "url": "https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/6700235"
+    },
+    "kr6994644": {
+      "title": "Naver · 25.11.2025",
+      "url": "https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/6994644"
+    },
+    "kr8525763": {
+      "title": "Naver · 01.12.2026",
+      "url": "https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/8525763"
     }
   },
   "costs": {
@@ -9172,7 +9188,7 @@ const catalog = {
       {
         "ru": "Дополнительные удары",
         "en": "Bonus Extraction",
-        "effect": "Число попаданий Извлечения души +20.",
+        "effect": "В Solo 120 число попаданий +20. В корейской заметке карту удалили.",
         "seen": [
           [
             120,
@@ -9398,6 +9414,36 @@ const catalog = {
           ]
         ]
       }
+    ]
+  },
+  "hardNotes": {
+    "22": [
+      [
+        "kr5858531",
+        "В апреле 2025 года в корейской заметке сообщили об удалении карты на 20 попаданий и добавлении «Смертельного извлечения» (사망 뽑기). Оно восстанавливает 100 здоровья стены при убийстве врага Извлечением души. В английской записи Solo 120 от февраля 2026 года игрок всё же выбирает Bonus Extraction на 20 попаданий. Доступность может зависеть от версии или режима, точная причина расхождения неизвестна."
+      ],
+      [
+        "kr6700235",
+        "Для «Кровожадного извлечения» на уровне книги 32 упомянуто восстановление здоровья +80. Из фрагмента неясно, что запускает восстановление. Не складывайте это значение с эффектом за убийство."
+      ]
+    ],
+    "25": [
+      [
+        "kr8525763",
+        "В заметке об изменении баланса говорится о повышении коэффициента взрыва на 50%. Для «Солнечного катаклизма» (태양 격변) указано увеличение коэффициента урона на 500%. Также упомянуты снятие предварительного условия «Гнев солнца» (태양의 분노) и повышение вероятности выбора. Направление связи между картами ещё нужно проверить в бою. Это изменения коэффициентов в корейской версии, их нельзя применять как прямые прибавки к урону."
+      ]
+    ],
+    "26": [
+      [
+        "kr6700235",
+        "В корейской заметке о «Сильном ветре» (강풍) гигантская форма на уровне книги 32 отдаёт приоритет самому далёкому от стены монстру. Соответствие этой формы английскому Astral Wind пока предположительно."
+      ]
+    ],
+    "27": [
+      [
+        "kr6994644",
+        "После прохождения ХМ 55 книга огненного круга может появиться при обновлении магазина испытаний. Условие относится к ассортименту магазина. Оно не подтверждает обязательный уровень для боевых карт."
+      ]
     ]
   }
 };
@@ -42103,6 +42149,13 @@ function battleCards() {
     cards.map((card, j) => ({ ...card, skill: +id, key: id + "-" + j })),
   );
 }
+function regionalNotes(id) {
+  const notes = catalog.hardNotes[id];
+  if (!notes) return "";
+  return `<aside class="regional-notes"><h3>Сверка с корейскими обновлениями</h3>
+    <small>Доступны фрагменты заметок в поиске Naver. Перевод рабочий, номер сборки неизвестен.</small>
+    ${notes.map(([key, body]) => `<p>${body}</p>${references(key)}`).join("")}</aside>`;
+}
 function battleBranches(id) {
   const learn = catalog.hardLearn[id],
     cards = catalog.hardVideo[id];
@@ -42218,7 +42271,7 @@ function skill(t, id, focus) {
   if (!t.nodes) {
     main.innerHTML = `<a class="back" href="#hard">${icon("back")} Навыки ХМ</a>
       <div class="title">${skillIcon(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div></div>
-      <section class="sheet"><h2>${t.label}</h2><p>${t.description}</p>${references(...t.refs)}
+      <section class="sheet"><h2>${t.label}</h2><p>${t.description}</p>${references(...t.refs)}${regionalNotes(i)}
       <p>Русское название рабочее. Для расчёта боя пока недостаточно данных.</p>
       ${Creatures.photo("skill-"+i)}</section>${battleBranches(i)}`;
     mountBattle(i,focus);
@@ -42232,7 +42285,7 @@ function skill(t, id, focus) {
   main.innerHTML = `${t.hard ? `<a class="back" href="#hard">${icon("back")} Навыки ХМ</a>` : back}<div class="title">${skillIcon(i)}<div><h1>${t.ru}</h1><div class="en">${t.en}</div></div>${t.hard ? button("#hmplan/" + i, "Сочетания ХМ") : button("#calc/" + i, icon("calc") + " Проверить сочетания")}</div>
  <div class="summary"><p>${t.description}</p>${t.hard ? references(t.guide, ...t.refs) : references("base", ...(i === 1 ? ["june"] : []), t.guide)}<a class="benefit" href="#updates">Как читать схемы →</a></div>
  ${battleBranches(i)}
- ${i===22 ? `<section class="sheet"><h2>Кровожадное извлечение</h2><p>Bloodthirsty Extraction появилось в книге «Извлечение души» в версии 1.8.1. Условия и эффект в описании обновления не указаны. Связь с красной формой требует проверки.</p>${references("soulPatch")}</section>` : ""}
+ ${i===22 ? `<section class="sheet"><h2>Кровожадное извлечение</h2><p>Bloodthirsty Extraction появилось в книге «Извлечение души» в версии 1.8.1. Условия и эффект в описании обновления не указаны. Связь с красной формой требует проверки.</p>${references("soulPatch")}${regionalNotes(i)}</section>` : ""}
  ${t.hard ? Creatures.photo("skill-"+i) : ""}
  <section class="sheet chart">
  <div class="sub"><b>Нажмите на блок, чтобы узнать эффект</b>
@@ -42625,7 +42678,7 @@ function downloads() {
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 95.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 95.0.1 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>

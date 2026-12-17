@@ -8,6 +8,10 @@
 
 Источники с неизвестным номером версии игры включают [Solo 90](https://www.reddit.com/r/Doodle_Magic/comments/1p8vvbd/) от 28.11.2025, [Solo Dragon 100](https://www.reddit.com/r/Doodle_Magic/comments/1qsyyiu/) от 01.02.2026, [110](https://www.reddit.com/r/Doodle_Magic/comments/1qxeyd1/) от 06.02.2026 и [120](https://www.reddit.com/r/Doodle_Magic/comments/1qzx2kv/) от 09.02.2026. Снимок игрока без даты и персональные данные в сборку не входят.
 
+### Уточнение 95.0.1
+
+В карточках ХМ 22, 25, 26 и 27 (номера в атласе) указаны разночтения с корейскими заметками. Например, в [заметке от 08.04.2025](https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/5858531) говорится об удалении карты на 20 попаданий, в [Solo 120 от 09.02.2026](https://v.redd.it/mix20vk8zeig1/CMAF_480.mp4#t=299.08) её выбирают. Это разные источники с неизвестными номерами версий.
+
 В бестиарии теперь 47 записей. По доступным в поиске фрагментам корейских заметок добавлены [Белый тигр](https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/6670459) от 16.09.2025, [Тарбаган](https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/5669619) от 25.02.2025 и [Забытый](https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/6817483) от 21.10.2025. Параметры урона и сопротивлений не менялись.
 
 ## 94.0 · Сверка бестиария по скриншотам
