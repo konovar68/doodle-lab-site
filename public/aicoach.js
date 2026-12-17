@@ -1025,6 +1025,7 @@ const AICoach = (() => {
         );
         const { slots, last, after } = offer;
         if (after) {
+          const votes = [];
           for (
             let q = last + 0.09;
             q <= Math.min(v.duration - 0.01, after + 0.2);
@@ -1036,12 +1037,9 @@ const AICoach = (() => {
             const selected = pick(
               panels(ctx.getImageData(0, 0, w, h).data, w, h, slots),
             );
-            if (selected !== -1) {
-              offer.selected = selected;
-              offer.pickedAt = q;
-              break;
-            }
+            if (selected !== -1) votes.push({ selected, at: q });
           }
+          Object.assign(offer, chooseSlot(votes));
         }
         offer.text = [];
         if (worker && !r.ocrFailed)
@@ -2245,7 +2243,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 84.0 · " + title,
+      "Doodle AI Coach 85.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2382,7 +2380,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 84.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 85.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2398,7 +2396,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-84.0.txt",
+            "Doodle-Coach-85.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -5099,6 +5097,7 @@ const AICoach = (() => {
         if (!(o.selected >= 0)) break;
         const state = confirmed(base, chain);
         const legal = Sim.available(state.config, state.path, true);
+        if (o.observed && o.support < 2) break;
         key = identify(o.text?.[o.selected] || "", legal);
         if (!key) break;
       }
@@ -6594,12 +6593,18 @@ const AICoach = (() => {
       : o.selected >= 0
         ? o.keys[o.selected]
         : "";
+    const selected =
+      chosen && o.keys[o.selected] === chosen
+        ? o.selected
+        : chosen && o.keys.indexOf(chosen) === o.keys.lastIndexOf(chosen)
+          ? o.keys.indexOf(chosen)
+          : -1;
     return Array.from({ length: o.slots || o.keys.length }, (_, i) => {
       const key = o.keys[i] || "";
       return {
         key,
-        selected: !!key && chosen === key && (o.confirmed || o.selected === i),
-        skipped: !!key && !!chosen && o.keys.includes(chosen) && key !== chosen,
+        selected: !!key && selected === i,
+        skipped: !!key && selected >= 0 && i !== selected,
       };
     });
   }
@@ -6642,7 +6647,8 @@ const AICoach = (() => {
         const slots = dealt(o);
         if (!slots.length) continue;
         box.innerHTML =
-          `<button data-seek="${o.at}">${stamp(o.at)} · меню ${i + 1}</button>` +
+          `<button data-seek="${o.pickedAt ?? o.at}">${stamp(o.at)} · меню ${i + 1}</button>
+          <p>${o.confirmed ? "Подтверждено игроком" : o.selected >= 0 ? "Подсветка · " + (o.support || 1) + " из " + (o.observed || 1) + " кадров" : o.observed ? "Подсветка менялась. Выберите карту вручную." : "Подсветка не видна"}</p>` +
           slots
             .map(
               (s, j) =>
@@ -6662,6 +6668,28 @@ const AICoach = (() => {
               r.render();
             }),
         );
+        for (const [j, s] of slots.entries()) {
+          const b = document.createElement("button");
+          b.textContent = "Выбрал карту №" + (j + 1);
+          b.disabled = !s.key;
+          b.onclick = () => {
+            if (j !== o.selected) {
+              delete o.pickedAt;
+              delete o.body;
+              delete o.edited;
+              o.exact = false;
+            }
+            Object.assign(o, {
+              key: s.key,
+              selected: j,
+              confirmed: true,
+              batch: false,
+            });
+            r.handOpen = true;
+            r.render();
+          };
+          box.append(b);
+        }
         el.append(box);
       }
       el.open = !!r.handOpen;
@@ -8219,6 +8247,23 @@ const AICoach = (() => {
     },
   });
   Object.assign(api, { readEnemyTag, sightings });
+
+  function chooseSlot(votes) {
+    const counts = new Map();
+    for (const v of votes)
+      counts.set(v.selected, (counts.get(v.selected) || 0) + 1);
+    const observed = votes.length;
+    const winner = votes.find((v) => counts.get(v.selected) * 2 > observed);
+    return winner
+      ? {
+          selected: winner.selected,
+          pickedAt: winner.at,
+          support: counts.get(winner.selected),
+          observed,
+        }
+      : { selected: -1, support: 0, observed };
+  }
+  Object.assign(api, { chooseSlot });
 
   return api;
 })();

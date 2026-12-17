@@ -858,3 +858,18 @@ assert.deepEqual(
   assert.equal(A.sightings(log)[0].rank, 0);
   assert.equal(A.sightings(log)[0].count, 3);
 }
+
+{
+  const votes = [1, 2, 2].map((selected, at) => ({ selected, at }));
+  assert.equal(A.chooseSlot(votes).pickedAt, 1);
+  assert.equal(A.chooseSlot(votes.slice(0, 2)).selected, -1);
+  assert.equal(A.chooseSlot([]).support, 0);
+  const same = {
+    keys: ["10.1", "10.1"],
+    confirmed: true,
+    key: "10.1",
+    selected: -1,
+  };
+  assert(!A.dealt(same).some((x) => x.selected));
+  assert(A.dealt({ ...same, selected: 1 })[0].skipped);
+}
