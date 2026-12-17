@@ -1097,3 +1097,38 @@ assert.deepEqual(
   assert.equal(trace.length,4);
   assert.equal(stats.wins,trace.filter(Boolean).length);
 })().catch(err => { console.error(err); process.exitCode = 1; });
+
+{
+  const frame = (at, x, tone = [12,20]) => ({
+    at, objects:x == null ? [] : [{foe:3,x,y:350,tone}]
+  });
+  const sequence = [frame(0,40),frame(0.5,45),frame(1)];
+  const recover = (...rest) => A.follow([...sequence,...rest],480);
+  const hits = recover(frame(1.5,55));
+  assert.equal(hits.length,1);
+  assert.equal(hits[0].rejoinedAt,1.5);
+  assert.deepEqual(hits[0].path.map(p=>p.at),[0,0.5,1.5]);
+  assert.equal(recover(frame(1.5,90)).length,0);
+  assert.equal(recover(frame(1.5,55,[180,25])).length,0);
+  assert.equal(recover(frame(1.25),frame(1.5,55)).length,0);
+  assert.equal(recover({at:1.5,objects:[...frame(1.5,55).objects,...frame(1.5,58).objects]}).length,0);
+  assert.equal(recover({at:1.25,menu:true},frame(1.5,55)).length,0);
+  const r={originalTracks:hits,tracks:hits,trackChoices:new Map(),start:0,height:480,
+    summary:{clean:[[1,100],[1.5,70]],rows:[{at:1.5,drop:30}]},
+    offers:[],diagnosis:{config:Sim.config({skills:[1,3]})}};
+  const episode=()=>A.lossWindows(r)[0];
+  assert.deepEqual(episode().ids,[]);
+  assert.equal(episode().traces[0].index,0);
+  A.reviewTrack(r,0,3);
+  assert.deepEqual(episode().impaired,[1,3]);
+  const first=episode();
+  const next={...first,at:5,from:4.5};
+  assert.deepEqual(A.repeatRisks([first,{...first,from:2,at:2.5},next])[0].times,[1.5,5]);
+  r.points=[[1,100],[1.25,null],[1.5,70]];
+  assert.deepEqual(episode().impaired,[]);
+  assert.deepEqual(A.repeatRisks([episode(),next]),[]);
+  A.reviewTrack(r,0,0);
+  assert.equal(episode().traces.length,0);
+  A.reviewTrack(r,0,null);
+  assert.equal(episode().traces[0].verified,false);
+}

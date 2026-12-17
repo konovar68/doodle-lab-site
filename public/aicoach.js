@@ -1928,7 +1928,7 @@ const AICoach = (() => {
             ? `<label class="aiFilter">Показывать
           <select id="aiHitMode">
             <option value="all">Все совпадения</option>
-            <option value="long">От трёх кадров подряд</option>
+            <option value="long">От трёх наблюдений</option>
             <option value="short">Один или два кадра</option>
             <option value="verified">Подтверждённые мной</option>
           </select></label>`
@@ -2041,6 +2041,7 @@ const AICoach = (() => {
                   ? "Подтверждено"
                   : "Проверить";
             check.onclick = () => {
+              r.returnLoss = null;
               r.trackIndex = o.track;
               r.trackOpen = true;
               r.returnFrame = { at: s.at };
@@ -2146,14 +2147,30 @@ const AICoach = (() => {
       }
     return n >= total * 0.24;
   }
+  // Only reconnect after a single miss when position and colour agree.
+  // No synthetic observation is added at the missing timestamp.
+  function reconnect(track, obj, at) {
+    const b = track.path.at(-1), a = track.path.at(-2);
+    const dt = at - b.at;
+    if (!a || dt <= 0 || dt > 1.25 || track.foe !== obj.foe ||
+        !b.tone || !obj.tone || colorGap(b.tone, obj.tone) > 32) return false;
+    const ratio = Math.min(2, dt / (b.at - a.at));
+    return Math.hypot(obj.x - b.x - ratio * (b.x - a.x),
+      obj.y - b.y - ratio * (b.y - a.y)) <= 6 + dt * 5;
+  }
   // Greedy nearest-neighbour matching with one observation per track per sample.
   function follow(samples, height) {
     const all = [];
-    let active = [];
+    let active = [], missed = [];
     for (const s of samples) {
-      if (!s.objects && !s.menu) continue;
+      if (s.menu) {
+        active = [];
+        missed = [];
+        continue;
+      }
+      if (!s.objects) continue;
       const next = [];
-      for (const obj of s.objects || []) {
+      for (const obj of s.objects) {
         let nearest = null,
           dist = Infinity;
         for (const t of active) {
@@ -2177,13 +2194,24 @@ const AICoach = (() => {
             nearest = t;
           }
         }
+        if (!nearest && missed.length) {
+          const candidates = missed.filter(t => reconnect(t, obj, s.at));
+          if (candidates.length === 1 &&
+              s.objects.filter(o => reconnect(candidates[0], o, s.at)).length === 1) {
+            nearest = candidates[0];
+            nearest.rejoinedAt = s.at;
+          }
+        }
         if (!nearest) {
           nearest = { foe: obj.foe, path: [] };
           all.push(nearest);
-        } else active.splice(active.indexOf(nearest), 1);
+        } else if (active.includes(nearest)) active.splice(active.indexOf(nearest), 1);
         nearest.path.push({ ...obj, at: s.at });
         next.push(nearest);
       }
+      missed = active.filter(t => t.path.length >= 2 && t.rejoinedAt == null &&
+        !s.objects.some(o => o.foe === t.foe &&
+          Math.hypot(o.x - t.path.at(-1).x, o.y - t.path.at(-1).y) < 32));
       active = next;
     }
     return all
@@ -2219,7 +2247,7 @@ const AICoach = (() => {
       const tracks = r.tracks;
       r.$("Result").insertAdjacentHTML(
         "beforeend",
-        `<section class="sheet"><h2>Движение · ${tracks.length}</h2><p>От трёх кадров подряд. Путь указан в процентах высоты экрана. Остановка может быть паузой, красная вспышка — эффектом навыка. По ним нельзя измерить точный урон или длительность контроля.</p>${
+        `<section class="sheet"><h2>Движение · ${tracks.length}</h2><p>От трёх наблюдений. Допускается один пропуск при совпадении цвета и движения. Путь указан в процентах высоты экрана. Остановка может быть паузой, красная вспышка — эффектом навыка. По ним нельзя измерить точный урон или длительность контроля.</p>${
           tracks.length
             ? tracks
                 .slice(0, 8)
@@ -2704,7 +2732,7 @@ const AICoach = (() => {
         : "недостаточно данных";
     const title = `${r.demo ? "Демо · " : r.outcome ? outcome[r.outcome] + " · " : ""}${stageOf(r) ? "Этап " + stageOf(r) + " · " + stageSource(r) : "Этап не распознан"} · HP ${hp}`;
     const notes = [
-      "Doodle AI Coach 101.0 · " + title,
+      "Doodle AI Coach 102.0 · " + title,
       stamp(r.start) +
         "–" +
         stamp(r.start + r.len) +
@@ -2721,7 +2749,7 @@ const AICoach = (() => {
       "",
       ...quality(r),
       ...d.findings,
-      ...lossWindows(r).map((w) => "Эпизод · " + w.text),
+      ...episodeReport(r),
       ...d.threats.map((x) => x.text),
       ...(d.config.hm ? [ruleText(d.config)] : []),
       ...d.problems,
@@ -2849,7 +2877,7 @@ const AICoach = (() => {
         open = offers.filter((o) => !o.confirmed).length;
       $("Result").insertAdjacentHTML(
         "afterbegin",
-        `<section class="sheet aiTop"><small>DOODLE AI COACH · 101.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
+        `<section class="sheet aiTop"><small>DOODLE AI COACH · 102.0</small><h2>Итоги боя</h2><p id="aiTitle"></p><div class="aiStats"><div><b>${r.summary.clean.length}/${r.samples.length}</b>замеров HP</div><div><b>${offers.length - open}/${offers.length}</b>карт проверено</div><div><b>${r.tracks.length}</b>траекторий</div></div><p id="aiQuality">${quality(r).join(" ")}</p><div class="tokens" id="aiJump"><button data-go="Plan">План</button><button data-go="Review">Этап</button><button data-go="Wall">Проверить HP</button><button data-go="Feed">Лента</button><button data-go="Cards">Карты · ${open}</button><button data-go="Trials">Замены</button>${stageOf(r) && stageOf(r) <= 100 ? '<button data-go="Search">Подбор</button>' : ""}<button data-go="Player">К видео</button></div><div class="tokens"><button id="aiKeep" class="btn">Сохранить отчёт</button><button id="aiText">Получить текст</button></div><small role="status" id="aiSaved"></small><div id="aiOutput"></div></section>`,
       );
       r.refreshReport = () => {
         if ($("Reasons")) r.showReasons?.();
@@ -2865,7 +2893,7 @@ const AICoach = (() => {
             $("Output"),
             "Скачать отчёт",
             result.body,
-            "Doodle-Coach-101.0.txt",
+            "Doodle-Coach-102.0.txt",
           );
         $("Keep").onclick = () => {
           const training =
@@ -4662,7 +4690,8 @@ const AICoach = (() => {
       });
     if (p) {
       const samples = r.summary.clean.filter(([t]) => t <= p.at).slice(-2);
-      const full = samples.length === 2 && p.at - samples[0][0] <= 1.5;
+      const full = samples.length === 2 && p.at - samples[0][0] <= 1.5 &&
+        !r.points?.some(([at,hp]) => at > samples[0][0] && at < p.at && hp === null);
       const near = (t) => t <= p.at && t >= p.at - 3;
       const marked = (r.notes || []).filter(
         (n) => n.foe && near(n.at) && (n.y + n.side / 2) / n.h >= 0.65,
@@ -6819,6 +6848,7 @@ const AICoach = (() => {
       return [
         {
           ...t,
+          originalIndex: i,
           foe,
           verified: true,
           tinted: foe === t.foe && t.tinted,
@@ -6832,8 +6862,13 @@ const AICoach = (() => {
     });
     return true;
   }
-  function reviewFrames(track) {
+  function reviewFrames(track, at) {
     const p = track.path;
+    if (at != null) {
+      const i = p.findLastIndex(q => q.at <= at);
+      const start = Math.max(0, Math.min(i - 1, p.length - 3));
+      return p.slice(start, start + 3);
+    }
     return [p[0], p[Math.floor(p.length / 2)], p.at(-1)];
   }
   function trackPanel(r) {
@@ -6849,7 +6884,7 @@ const AICoach = (() => {
     const i = r.trackIndex ?? 0,
       t = tracks[i],
       choice = votes.get(i);
-    const pics = reviewFrames(t);
+    const pics = reviewFrames(t, r.returnLoss);
     const box = document.createElement("details");
     box.id = "aiTrackReview";
     box.open = !!r.trackOpen;
@@ -6863,6 +6898,24 @@ const AICoach = (() => {
       <p>${t.path.length} кадров · ${t.close ? "У стены" : "На поле"} · ${choice === undefined ? "Требует проверки" : choice ? "Подтверждено · " + Sim.monsters[choice - 1][0] : "Исключено"}</p>
       <label>Кто на кадрах?<select>${options(["Ложное совпадение", ...Sim.monsters.map((m) => m[0])], choice ?? t.foe)}</select></label>
       <div class="aiTrackActions"><button data-apply>Применить</button><button data-reject>Исключить</button><button data-reset ${choice === undefined ? "disabled" : ""}>Отменить правку</button></div>`;
+    if (t.rejoinedAt != null)
+      box.querySelector("summary").insertAdjacentHTML("afterend",
+        "<p>Один пропуск перед " + stamp(t.rejoinedAt) + ". Проверьте, тот ли это моб после пропуска.</p>");
+    if (r.returnLoss != null) {
+      const back = document.createElement("button");
+      back.id = "aiBackToLoss";
+      back.textContent = "К спаду в " + stamp(r.returnLoss);
+      back.onclick = () => {
+        const panel = $("Episodes");
+        const target = panel?.querySelector('[data-loss-at="' + r.returnLoss + '"]');
+        r.returnLoss = null;
+        r.trackOpen = box.open = false;
+        if (panel) panel.open = true;
+        (target || $("Wall")).scrollIntoView({block:"center"});
+        target?.querySelector("button")?.focus({preventScroll:true});
+      };
+      box.append(back);
+    }
     if (r.returnFrame) {
       const back = document.createElement("button");
       back.id = "aiBackToFrame";
@@ -8765,6 +8818,7 @@ const AICoach = (() => {
 
   function lossWindows(r) {
     const { clean, rows } = r.summary;
+    const indexes = new Map((r.originalTracks || []).map((t, i) => [t, i]));
     const drops = rows.slice(0, 8);
     const last = rows.reduce((a, b) => (a && a.at > b.at ? a : b), null);
     if (last && !drops.includes(last)) drops.push(last);
@@ -8782,18 +8836,24 @@ const AICoach = (() => {
           if (n.foe && near(n.at) && (n.y + n.side / 2) / n.h >= 0.69)
             ids.add(n.foe);
         let signals = 0;
-        for (const t of r.tracks || [])
-          if (t.path.some((q) => near(q.at) && q.y >= 0.69 * r.height)) {
+        const traces = [];
+        for (const t of r.tracks || []) {
+          const point = t.path.findLast((q) => near(q.at) && q.y >= 0.69 * r.height);
+          if (point) {
             if (t.verified) ids.add(t.foe);
             else signals++;
+            const index = t.originalIndex ?? indexes.get(t);
+            if (index != null) traces.push({index, at:point.at, foe:t.foe, verified:!!t.verified});
           }
+        }
+        traces.sort((a,b) => b.at-a.at);
         const burst = rows.filter(
           (q) => q.at <= p.at && q.at > p.at - 6,
         ).length;
         const overlaps = [...ids].flatMap(
           (id) => enemyRisk(id, r.diagnosis.config).bad,
         );
-        const impaired = [...new Set(overlaps)];
+        const impaired = gap ? [] : [...new Set(overlaps)];
         const pick = r.offers
           .filter((o) => o.confirmed && o.key && (o.pickedAt ?? o.at) <= from)
           .at(-1);
@@ -8833,6 +8893,7 @@ const AICoach = (() => {
           drop: p.drop,
           gap: !!gap,
           ids: [...ids],
+          traces,
           impaired,
           burst,
           evidence,
@@ -8843,26 +8904,67 @@ const AICoach = (() => {
       })
       .sort((a, b) => a.at - b.at);
   }
+  // Count non-overlapping intervals only. Nearby losses can share one sighting.
+  function repeatRisks(windows) {
+    const groups = new Map();
+    for (const w of windows) {
+      if (w.gap) continue;
+      for (const id of w.ids) {
+        const times = groups.get(id) || [];
+        if (!times.length || times.at(-1) < w.from - 2) times.push(w.at);
+        groups.set(id, times);
+      }
+    }
+    return [...groups].filter(([, times]) => times.length > 1)
+      .map(([id,times]) => ({id, times, text:Sim.monsters[id-1][0] +
+        " у стены перед спадами · " + times.map(stamp).join(", ")}));
+  }
+  function episodeReport(r) {
+    const windows = lossWindows(r);
+    return [...repeatRisks(windows).map(x => x.text + ". Источник урона не доказан."),
+      ...windows.map(w => "Эпизод · " + w.text)];
+  }
   stages.push({
     render(r) {
       const windows = lossWindows(r);
       if (!windows.length) return;
       const el = document.createElement("details");
       el.id = "aiEpisodes";
+      el.open = r.returnLoss != null || !!r.episodesOpen;
+      el.ontoggle = () => { if (el.isConnected) r.episodesOpen = el.open; };
       el.innerHTML = `<summary>Эпизоды потери HP · ${windows.length}</summary>
         <p>Крупнейшие спады и последний видимый спад. Сверяем две секунды перед потерей. Совпадение по времени не устанавливает причину.</p>
+        ${repeatRisks(windows).map(x => '<p><b>'+x.text+'</b> · '+
+          enemyRisk(x.id, r.diagnosis.config).text+'</p>').join("")}
         ${windows
           .map(
             (
               w,
-            ) => `<article><button data-seek="${Math.max(r.start, w.from - 2)}">▶ ${stamp(w.at)} · −${w.drop} п. п.</button>
-          <b>${w.last ? "Последний спад · " : ""}${w.evidence}</b><p>${w.text}</p></article>`,
+            ) => `<article data-loss-at="${w.at}"><button data-seek="${Math.max(r.start, w.from - 2)}">▶ ${stamp(w.at)} · −${w.drop} п. п.</button>
+          <b>${w.last ? "Последний спад · " : ""}${w.evidence}</b><p>${w.text}</p>
+          ${w.traces.length ? '<label>У стены · '+w.traces.length+'<select>'+w.traces.map(t=>
+            '<option value="'+t.index+'">'+stamp(t.at)+' · '+Sim.monsters[t.foe-1][0]+
+            (t.verified?' ✓':'?')+' · №'+(t.index+1)+'</option>').join("")+
+            '</select></label><button data-check-loss>Проверить моба</button>':""}</article>`,
           )
           .join("")}`;
       r.$("Reasons").after(el);
+      el.onclick = (e) => {
+        const row = e.target.closest("[data-check-loss]")?.closest("article");
+        if (!row) return;
+        r.returnFrame = null;
+        r.returnLoss = +row.dataset.lossAt;
+        r.trackIndex = +row.querySelector("select").value;
+        r.trackOpen = true;
+        r.render();
+        const panel = r.$("TrackReview");
+        panel.querySelector("summary").focus({preventScroll:true});
+        panel.scrollIntoView({block:"center"});
+      };
     },
   });
   api.lossWindows = lossWindows;
+  api.repeatRisks = repeatRisks;
 
   function groupAttempts(rows) {
     const groups = new Map(),
@@ -9448,7 +9550,7 @@ const AICoach = (() => {
         const proof = r.offers.length
           ? count + " / " + r.offers.length + " карт подтверждено"
           : "Нет меню карт";
-        view.innerHTML = `<header><div><small>DOODLE AI COACH · 101.0</small><h2>Три шага на следующий бой</h2></div>
+        view.innerHTML = `<header><div><small>DOODLE AI COACH · 102.0</small><h2>Три шага на следующий бой</h2></div>
         <span>${flag}</span></header>
         <div class="aiProof"><b>${outcome[r.outcome] && r.outcome ? outcome[r.outcome] : "Исход не указан"}</b><span>${proof}</span><span>Шкала HP · ${hp} / ${total} кадров</span></div>
         <div class="aiGauge" aria-hidden="true"><div style="width:${percent}%"></div></div>

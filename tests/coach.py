@@ -427,3 +427,40 @@ with sync_playwright() as pw:
     expect(page.locator("#aiInspect")).to_be_disabled()
     assert not errors,errors
     page.close()
+    # Shift the existing synthetic pattern to the wall in the input buffer.
+    # Hide it once before a 50-point HP drop at the two-second mark.
+    page=browser.new_page(viewport={"width":320,"height":864})
+    page.on("pageerror",lambda e: errors.append(str(e)))
+    page.add_init_script("""{
+      const read=CanvasRenderingContext2D.prototype.getImageData;
+      CanvasRenderingContext2D.prototype.getImageData=function(...args){
+        const image=read.apply(this,args);
+        if(image.width===240 && image.height===480){
+          const t=document.querySelector('#aiPlayer').currentTime;
+          const p=image.data;
+          p.copyWithin(214*240*4,0,205*240*4);
+          p.fill(0,0,214*240*4);
+          if(t>0.85 && t<1.15)p.fill(0);
+          for(let x=0;x<(t<1.9?240:120);x++)p[4*(435*240+x)+1]=255;
+        }
+        return image;
+      };
+    }""")
+    page.goto(f"http://127.0.0.1:{server.server_port}/#aicoach")
+    page.set_input_files("#aiFile","tests/sightings.webm")
+    page.click("#aiGo")
+    page.click("#aiEpisodes summary",timeout=30000)
+    page.click("#aiEpisodes [data-check-loss]",timeout=5000)
+    expect(page.locator("#aiTrackReview")).to_contain_text("Один пропуск")
+    page.select_option("#aiTrackReview select","3")
+    page.click("#aiTrackReview [data-apply]")
+    page.click("#aiBackToLoss")
+    expect(page.locator("#aiEpisodes article")).to_contain_text("Земляной голем")
+    expect(page.locator("#aiEpisodes article")).to_contain_text("Цель подтверждена")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.click("#aiEpisodes [data-check-loss]")
+    page.click("#aiTrackReview [data-reject]")
+    page.click("#aiBackToLoss")
+    expect(page.locator("#aiEpisodes [data-check-loss]")).to_have_count(0)
+    assert not errors,errors
+    page.close()

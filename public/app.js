@@ -173,6 +173,10 @@ function runeIndex() {
   <div class="rune-row">${row([16, 17, 18, 19, 20], 1)}</div>
   <div class="rune-row">${row([21, 22, 24, 23, 26, 27, 0, 0, 0], 6)}</div>
   <small>Первые 11 сопоставлены по виду значков. Последние три подписи описывают рисунок. Для <a href="#skill/25">Солнечного извержения</a> известно условие открытия, место на снимке уточняется.</small>
+  <details id="cubeEvidence"><summary>Что известно о «Пространственном кубе»</summary>
+  <p>В патче 1.22.1 от 30.11.2026 упомянуты чертежи самоцветов для 차원 큐브 / 次元立方. Рабочий перевод — «Пространственный куб». В корейской заметке от 01.12.2026 есть исправление эффекта при взрыве куба. Версия этой заметки не указана.</p>
+  <p>Источники не устанавливают номер значка, уровень открытия, ветку или совместимость. В расчёты куб не добавлен.</p>
+  <a href="https://apps.apple.com/kr/app/id6467103305">App Store · Корея ↗</a> · <a href="https://apps.apple.com/tw/app/id6467103305">App Store · Тайвань ↗</a> · <a href="${Sim.sourceUrl("naver/8525763")}">Naver ↗</a></details>
   </section>`;
 }
 function battleMoment([clip, seconds], label) {
@@ -716,14 +720,14 @@ function downloads() {
   main.innerHTML =
     heading(
       "Скачать Doodle Lab",
-      "APK 101.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
+      "APK 102.0.0 · Android 8 и новее. Для большинства современных телефонов подходит ARM64.",
     ) +
     `<div class="grid"><section class="sheet"><h2>Android</h2>${file("arm64-v8a.apk", "ARM64 · с распознаванием")}${file("armeabi-v7a.apk", "ARM 32 · с распознаванием")}
  <p class="hint">Тестовые сборки с отладочной подписью. Выберите один вариант. Для лаборатории нужен Android System WebView 104 или новее. В нативной тренировке сохранены экспериментальные прибавки. Обновлённый справочник доступен через кнопку «Лаборатория».</p>
  <p><a href="https://github.com/konovar68/doodle-lab-site/releases/tag/apk-archive-60">Архив APK 3.1–60.0 · GitHub Releases ↗</a></p><p>На телефоне можно установить сайт из меню браузера. После первой загрузки и завершения кеширования лаборатория работает без интернета.</p></section>
  <section class="sheet"><h2>Схемы и описания</h2>${file("diagrams.pdf", "Все схемы · PDF")}${file("PNG.zip", `${allTrees.length + Object.keys(catalog.hardVideo).length} изображений · ZIP`)}${file("guide.html", "Офлайн-справочник · HTML")}</section>
- <section class="sheet"><h2>Выпуски тренера</h2><p>Автономные справочники 82.0–100.0 без подключения к сети</p>
- ${Array.from({length:19},(_,i)=>`<a class="file" href="${document.documentElement.hasAttribute("data-offline")?"https://konovar68.github.io/doodle-lab-site/":""}files/DoodleLab-${82+i}.0-guide.html" download>Выпуск ${82+i}.0 · HTML</a>`).join("")}</section>
+ <section class="sheet"><h2>Выпуски тренера</h2><p>Автономные справочники 82.0–101.0 без подключения к сети</p>
+ ${Array.from({length:20},(_,i)=>`<a class="file" href="${document.documentElement.hasAttribute("data-offline")?"https://konovar68.github.io/doodle-lab-site/":""}files/DoodleLab-${82+i}.0-guide.html" download>Выпуск ${82+i}.0 · HTML</a>`).join("")}</section>
  <section class="sheet"><h2>Проверка файлов</h2><p>Сравните контрольную сумму скачанного файла со значением из списка.</p><a href="${document.documentElement.hasAttribute("data-offline") ? "https://konovar68.github.io/doodle-lab-site/" : ""}files/SHA256SUMS">Суммы SHA-256 ↗</a></section></div>`;
 }
 
@@ -791,6 +795,7 @@ function updates() {
     <div class="configs source-filter"><label>Навык<select id="source-skill"><option value="">Все навыки</option>${allTrees.map((t) => `<option value="${t.source}">${t.ru}</option>`).join("")}</select></label></div>
     <div class="grid">${highlights.map(({ t, n }) => `<section class="sheet" data-source="${t.source}">${badge(n)}<h3><a href="#skill/${t.source}/${n.id}">${n.ru} →</a></h3><div class="en">${t.ru}</div><p>${n.detail}</p>${references(...n.refs)}</section>`).join("")}</div>
     <h2 class="group-title">История версий</h2>
+    <section class="sheet"><h2>102.0 · Мобы у стены</h2><p>Откройте эпизод потери HP в <a href="#aicoach">тренере</a>, проверьте моба по трём кадрам и вернитесь к спаду. Повторные встречи учитываются только после проверки. В <a href="#hard">справочнике ХМ</a> добавлены сведения о кубе.</p></section>
     <section class="sheet"><h2>101.0 · Проверка выбора</h2><p>В <a href="#aicoach">тренере</a> спорные кадры можно просмотреть и вернуть в разбор. В <a href="#guide100">плане прохождения</a> закрепляйте обязательные навыки и сравнивайте равные по размеру составы.</p></section>
     <section class="sheet"><h2>100.0 · План прохождения</h2><p><a href="#guide100">Подбор навыков</a> с запасными картами и проверкой на 32 вариантах боя.</p>
     <p>99.0 · <a href="#aicoach">Разбор меню ХМ по видео</a>. 98.0 · <a href="#account">Импорт профиля и база находок</a>. 97.0 · <a href="#runebag">Мешок рун</a>. 96.0 · <a href="#evidence">История изменений и совместимость</a>.</p></section>
