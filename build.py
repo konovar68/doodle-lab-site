@@ -49,6 +49,19 @@ def sync_card(match):
 
 
 def build(refresh=False):
+    skills = catalog['trees'] + catalog['hard'] + catalog['hardExtras']
+    assert all(t['source'] == i for i,t in enumerate(skills,1))
+    choices = set()
+    for key, cards in catalog['hardVideo'].items():
+        assert key in catalog['hardLearn'] and 16 <= int(key) <= len(skills)
+        for card in cards:
+            assert card['en'] and card['ru'] and card['effect'] and card['seen']
+            for clip, seconds, chosen in card['seen']:
+                assert str(clip) in catalog['hardClips'] and seconds >= 0
+                assert 'solo'+str(clip) in catalog['sources'] and chosen in (0,1)
+                if chosen:
+                    assert (clip,seconds) not in choices
+                    choices.add((clip,seconds))
     charts = {}
     for number, tree in enumerate(catalog['trees'] + catalog['hard'], 1):
         assert tree['source'] == number and tree['nodes']

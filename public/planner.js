@@ -9,7 +9,7 @@ const Planner = (() => {
     pupils: "Ученики",
   };
   const source = (id, label) =>
-    `<a href="https://www.reddit.com/r/Doodle_Magic/comments/${id}/">${label}</a>`;
+    `<a href="${Sim.sourceUrl(id)}">${label}</a>`;
   // Community Gear Level Cost table, 2025-11-02. First row is an exception.
   function gearCost(from, to) {
     let coins = 0,
@@ -788,7 +788,7 @@ const Planner = (() => {
  ${i >= 19 && !m[8] ? "<p>В симуляторе действуют базовые параметры. Особые свойства пока не учтены.</p>" : risks.length ? `<p><b>Под риском</b> · ${links(risks)}</p>` : "<p>Для выбранных атак нет известного запрета на урон.</p>"}
  ${good.length ? `<p>Рекомендуют · ${links(good)}</p>` : ""}
  <details><summary>Что учитывается в бою</summary><p>${trialInfo(i + 1)}</p></details>
- <small>${source(id, (m[8]?.screen ? "Снимок в игре ↗" : id === "1f6wzfn" ? "Обновление игры" : id.includes("comment") || i >= 19 ? "Сообщение игрока" : "Monster Handbook") + " · " + date)}</small>
+ <small>${source(id, (id.startsWith("naver/") ? "Naver · фрагмент заметки в поиске, перевод рабочий" : m[8]?.screen ? "Снимок в игре ↗" : id === "1f6wzfn" ? "Обновление игры" : id.includes("comment") || i >= 19 ? "Сообщение игрока" : "Monster Handbook") + " · " + date)}</small>
  <details data-match="${i + 1}"><summary>Рейтинг навыков в модели</summary><div></div></details>
  <button data-trial="${i + 1}">Проверить в бою →</button></article>`;
             })

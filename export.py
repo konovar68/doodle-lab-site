@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 from build import build, catalog, public
 
 files = public / 'files'
-prefix = 'DoodleLab-94.0-'
+prefix = 'DoodleLab-95.0-'
 site = 'https://konovar68.github.io/doodle-lab-site/'
 
 
@@ -49,8 +49,14 @@ def diagrams(charts):
     with sync_playwright() as pw, zipfile.ZipFile(files / (prefix + 'PNG.zip'), 'w') as archive:
         browser = pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
         page = browser.new_page()
-        for tree in catalog['trees'] + catalog['hard']:
-            svg = charts[tree['kind']]
+        skills = catalog['trees'] + catalog['hard'] + catalog['hardExtras']
+        page.set_content((files / (prefix + 'guide.html')).read_text(encoding='utf-8'))
+        sheets = [(t, charts[t['kind']]) for t in skills if 'kind' in t]
+        for key, cards in catalog['hardVideo'].items():
+            skill = skills[int(key) - 1]
+            svg = page.evaluate('([name,cards])=>branchImage(name,cards)', [skill['ru'], cards])
+            sheets.append((dict(skill, ru=skill['ru']+' · карты боя', en=skill['en']+'-Solo'), svg))
+        for tree, svg in sheets:
             root = ET.fromstring(svg)
             w, h = root.get('width'), root.get('height')
             page.set_content(f'<style>@page{{size:{w}px {h}px;margin:0}}body{{margin:0}}svg{{display:block}}</style>{svg}')

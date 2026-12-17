@@ -1,4 +1,4 @@
-// Doodle Lab 94.0 • independent experimental model, 2026-12-17.
+// Doodle Lab 95.0 • independent experimental model, 2026-12-17.
 // One tick = 100 ms. Spell and enemy base values are laboratory parameters.
 // Keys in effects point to catalog.js (tree and card), never parsed from prose.
 const Sim = (() => {
@@ -630,6 +630,36 @@ const Sim = (() => {
       [],
       "1aikjnq",
       "04.02.2024",
+    ],
+    [
+      "Белый тигр",
+      "White Tiger",
+      "Босс ассоциации",
+      "В корейском объявлении о смене босса ассоциации указан Белый тигр (백호). Этапы ХМ и сопротивления не указаны.",
+      [],
+      [],
+      "naver/6670459",
+      "16.09.2025",
+    ],
+    [
+      "Тарбаган",
+      "Tarbagan",
+      "Исправление попаданий",
+      "В заметке об исправлении упоминается проблема с попаданиями Призрачного удара по Тарбагану (타르바간). Постоянный иммунитет к этому навыку не подтверждён.",
+      [],
+      [],
+      "naver/5669619",
+      "25.02.2025",
+    ],
+    [
+      "Забытый",
+      "Forgotten One",
+      "Уточнение описания",
+      "Для монстра 잊힌 자 поправили текст описания. В заметке отдельно указано, что сам эффект не менялся. Его величина пока неизвестна.",
+      [],
+      [],
+      "naver/6817483",
+      "21.10.2025",
     ],
   ];
   // Stable one-based IDs in shares and records. Zero keeps the original lab waves.
@@ -2055,6 +2085,9 @@ const Sim = (() => {
     chainPath,
     interval,
     monsters,
+    sourceUrl: (id) => String(id).startsWith("naver/")
+      ? "https://game.naver.com/lounge/Doodle_Magic_Wizard_vs_Slime/board/detail/" + id.slice(6)
+      : "https://www.reddit.com/r/Doodle_Magic/comments/" + id + "/",
     traits,
     traitResistance,
     rageStarts,

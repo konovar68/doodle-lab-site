@@ -323,7 +323,7 @@ const Creatures = (() => {
   }
   // Categories for grouping practice fights, not a confirmed in-game roster.
   const role = (id) =>
-    [1, 6, 9, 13, 15, 20, 21, 24, 33, 34, 38, 41, 43].includes(id)
+    [1, 6, 9, 13, 15, 20, 21, 24, 33, 34, 38, 41, 43, 45].includes(id)
       ? "Босс"
       : [8, 10, 14, 22].includes(id)
         ? "Элита"

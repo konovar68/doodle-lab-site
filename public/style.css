@@ -2408,3 +2408,42 @@ body:has(.startPanel) .quickbar{display:none}
 .game-photo,.hm-label {border-radius:16px;aspect-ratio:1;object-fit:cover}
 .hm-label {display:grid;place-items:center;background:#ede9ff;color:#583cb7;font-weight:800}
 #aiSpecies .game-photo {max-width:112px}
+
+.rune-row {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px,100%),1fr));
+  margin: 14px 0;
+}
+.rune-row > * {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.rune-row b { display:block; font-size:12px; color:var(--gray) }
+.rune-row span { border-style:dashed; color:var(--gray) }
+.film-tree .fields > *, .film-tree select { min-width:0; max-width:100%; width:100% }
+.film-path { margin: 18px 0; border-left: 2px solid var(--purple) }
+.film-path strong { padding: 6px 12px; background:#583cb7; color:white; border-radius:0 12px 12px 0 }
+.film-path details {
+  position:relative;
+  margin: 12px 0 0 18px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.film-path details::before {
+  content:"";
+  position:absolute;
+  top:25px;
+  left:-20px;
+  width:20px;
+  border-top:2px solid var(--purple);
+}
+.film-path summary { cursor:pointer; font-weight:800 }
+.film-path small,.film-path a,.film-path span {display:block; margin-top:4px}
+.film-path span {font-weight:500; color:var(--text)}
+.film-path a {padding:6px 0}
+#battle-proof {padding:0 12px; border-left:3px solid var(--purple)}

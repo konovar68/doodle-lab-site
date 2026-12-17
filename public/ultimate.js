@@ -9,7 +9,7 @@ const Ultimate = (() => {
       `<label>${label}<select id="${id}">${items.map(([v, t]) => `<option value="${v}" ${v === current ? "selected" : ""}>${t}</option>`).join("")}</select></label>`,
     wait = () => new Promise((resolve) => setTimeout(resolve, 0)),
     source = (url, text) =>
-      `<a href="https://www.reddit.com/r/Doodle_Magic/comments/${url}/" rel="noreferrer">${text} ↗</a>`,
+      `<a href="${Sim.sourceUrl(url)}" rel="noreferrer">${text} ↗</a>`,
     draw = (root, name, title, desc, html) => {
       root.innerHTML = heading(title, desc) + `<div id="${name}">${html}</div>`;
       return (id) => root.querySelector("#" + id);
